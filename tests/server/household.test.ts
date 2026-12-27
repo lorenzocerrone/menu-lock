@@ -30,10 +30,19 @@ async function start(): Promise<void> {
 	throw new Error("the server did not start; try `npm run dev:server`");
 }
 async function stop(): Promise<void> {
-	if (!server?.pid || server.exitCode !== null) return;
-	const closed = new Promise((done) => server.once("exit", done));
-	process.kill(-server.pid, "SIGTERM"); // npm, wrangler and the runtime
-	await closed;
+	const group = server?.pid;
+	if (!group) return;
+	try {
+		process.kill(-group, "SIGTERM"); // npm, wrangler and the runtime
+		// npm goes first; the runtime holds the data until it is gone too.
+		for (let i = 0; i < 200; i++) {
+			await new Promise((done) => setTimeout(done, 50));
+			process.kill(-group, 0);
+		}
+	} catch {
+		return; // none of them is left
+	}
+	throw new Error("the server did not stop");
 }
 beforeAll(start);
 afterAll(async () => {

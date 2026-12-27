@@ -49,6 +49,12 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **Extras ticked in the previous version** leave the list when the server first reads its
   old data, without a purchase, as nobody knows when they were bought.
 
+**Restoring the server's data** was tried on a throwaway Worker (2026-12-27): Cloudflare
+can put a Durable Object back to an earlier moment, up to 30 days ago
+(`getBookmarkForTime`, `onNextSessionRestoreBookmark`, then `ctx.abort()`). By time it is
+approximate: it went back a little further than asked. The app has no button for it; it
+takes a small temporary change to `worker/household.ts`.
+
 ## Roadmap phase 2a: the shared list (started 2026-12-27)
 
 **Stable ids** (the first step; nothing visible changes):
