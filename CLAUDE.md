@@ -25,6 +25,8 @@ app as it is now; update it in the pull request that ships a phase.
   light + dark). **Run after any visual change and look at the images.** New screen:
   add it to `SCREENS` in `scripts/shots.ts`.
 - `npm run build`: production build into `dist/`.
+- `npm run deploy` / `npm run deploy:preview`: what Cloudflare runs after a push (see the
+  README). Not needed by hand.
 - `npm run schema`: regenerate `schema/*.json` after changing `src/lib/schema.ts`.
 - `npm run icons`: regenerate the icon PNGs after changing `public/icons/icon.svg`.
 
