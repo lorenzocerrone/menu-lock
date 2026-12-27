@@ -17,6 +17,24 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## The roadmap rethought around the server (2026-12-27)
+
+Before cooking mode, the user stopped to rethink the app: it felt like three things in
+one, and it now has a server. [`ROADMAP.md`](ROADMAP.md) has the steps. What they decided:
+
+- **It should feel like one app** before anything new is added. Cooking mode is on hold.
+- **For a handful of people they know, not a product**: no open sign-up, and nothing that
+  brings upkeep, cost or security worries. Sharing their Cloudflare account is fine.
+- **Several households**, independent of each other, each with its people.
+- **Recipes become dynamic**: shared ones for everyone, and a household's own recipes and
+  versions, which no other household sees. This reverses "recipes are static files in the
+  repo" and "no accounts" (plan §1 and §2) once those steps ship.
+- **Recipes are edited through an AI app over MCP**, not in the app. Not Claude only.
+- **Every edit is kept, with who made it**, so it can be rolled back.
+- **Scoring is very simple for now.**
+- **The roadmap isn't followed blindly**: each major step starts by checking the direction
+  and the context again, and open questions are discussed with the user before any code.
+
 ## Roadmap phase 2b: Bought and Have it (started 2026-12-27)
 
 **The Household aisle** (the first step):
