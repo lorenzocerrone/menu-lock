@@ -44,6 +44,10 @@ export default defineConfig({
 				// fallback, the worker never answers for addresses it doesn't own.
 				navigateFallback: null,
 				cleanupOutdatedCaches: true,
+				// A new version takes over at once instead of waiting for every window to
+				// close. "autoUpdate" sets these only when the plugin registers the worker.
+				skipWaiting: true,
+				clientsClaim: true,
 			},
 		}),
 	],

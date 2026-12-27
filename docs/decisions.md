@@ -88,6 +88,9 @@ go when the phones connect. Why and what it means: `ROADMAP.md`, "One version".
 - **Plan links, the Share button and the import from cooking-rs are gone.** An old link
   opens the app and changes nothing.
 - **Two people changing the same thing**: the change that reaches the server last wins.
+- **Updates were stuck** (found when the phones kept the Share button, 2026-12-27): a new
+  version was downloaded but waited until every window was closed. It now takes over at
+  once, and the app looks for one whenever it is looked at again.
 - **Known limit**: two tabs open in one browser, both offline, can lose one tab's unsent
   changes, as they share the storage. The home-screen app has one.
 
