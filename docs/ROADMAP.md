@@ -21,6 +21,22 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Cooking mode sits after 2b because purchase history needs weeks to build up anyway. It
 needs no backend, so it can move.
 
+## Two versions, one codebase
+
+The user kept the static version (2026-12-27). It gives friends the app without accounts
+and keeps the plan-is-a-link idea.
+
+|                                             | Static (GitHub Pages)         | Household (Cloudflare)                |
+| ------------------------------------------- | ----------------------------- | ------------------------------------- |
+| Who can open it                             | Anyone                        | The invited emails                    |
+| Where the plan lives                        | On the device and in the link | On the server, shared live            |
+| Opening a plan link                         | Loads that plan               | Asks before replacing the shared plan |
+| Purchase history, suggestions, agent access | No                            | Yes                                   |
+
+**The rule:** the static version gets whatever works without a server, and nothing is
+built specially for it. Sharing is an optional layer over the app that works on the phone
+alone; `VITE_LOCAL_ONLY` marks the static build.
+
 ## Phase 1: private hosting
 
 Changes where the app lives, not what it does. The repo is public, so the recipes are
@@ -38,10 +54,8 @@ too: the login is there for the household data that arrives in phase 2.
 - **Previews.** One per pull request with
   [`wrangler preview`](https://developers.cloudflare.com/workers/previews/), which gives
   each its own Durable Object data. Not version URLs: Workers that implement a Durable
-  Object don't get them. This replaces the `gh-pages` previews and their link rule in
-  `CLAUDE.md`.
-- **GitHub Pages** redirects to the new address, carrying the plan over and removing the
-  old service worker, as cooking-rs does.
+  Object don't get them. These replace the `gh-pages` previews.
+- **GitHub Pages stays**, as the public static version (below).
 - Test on an iPhone from the home screen: first login, expired login, update, offline.
 
 ## Phase 2a: one live list
@@ -59,8 +73,9 @@ too: the login is there for the household data that arrives in phase 2.
   only when nothing from today on needs it.
 - If the plan needs more than was ticked, the whole line comes back with its full amount,
   as now.
-- The link stops being the plan. It becomes a way to export or import a copy, and
-  importing asks first, because it replaces the household's plan.
+- In the household version the link stops being the plan. It becomes a way to export or
+  import a copy, and importing asks first, because it replaces the household's plan. The
+  static version keeps its links as they are.
 - "Today" is the phone's date, not the server's.
 - From here on there is real data: the "no users, no migrations" rule in `CLAUDE.md` ends.
 
