@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { iso, open, planParam } from "./helpers";
+import { iso, open } from "./helpers";
 
 test("the three tabs navigate with hash routes", async ({ page }) => {
 	await page.goto("/");
@@ -15,18 +15,6 @@ test("the three tabs navigate with hash routes", async ({ page }) => {
 	await page.getByRole("link", { name: "Grocery" }).click();
 	await expect(page).toHaveURL(/#\/grocery$/);
 	await expect(page.getByRole("link", { name: "Grocery" })).toHaveAttribute("aria-current", "page");
-});
-
-test("the plan travels with every route", async ({ page }) => {
-	const plan = { dates: { [iso(1)]: ["carbonara"] } };
-	const param = planParam(plan);
-	await open(page, "/planner", plan);
-	await page.getByRole("link", { name: /^Grocery/ }).click();
-	await expect(page).toHaveURL(new RegExp(`#/grocery\\?plan=${param}$`));
-	await page.getByRole("link", { name: "Recipes" }).click();
-	await expect(page).toHaveURL(new RegExp(`#/\\?plan=${param}$`));
-	await page.getByRole("link", { name: /Beef Stew with Wine and Olives/ }).click();
-	await expect(page).toHaveURL(new RegExp(`#/recipe/beef_stew_wine_olives\\?plan=${param}$`));
 });
 
 test("a deep link survives a reload", async ({ page }) => {
@@ -56,10 +44,10 @@ test("a sheet takes the keyboard focus, keeps it, and gives it back", async ({ p
 test("an address that is no page has the tabs and a way back, keeping the plan", async ({
 	page,
 }) => {
-	const param = planParam({ dates: { [iso(1)]: ["carbonara"] } });
-	await page.goto(`/#/shopping?plan=${param}`);
+	await open(page, "/shopping", { dates: { [iso(1)]: ["carbonara"] } });
 	await expect(page.getByRole("heading", { name: "No such page" })).toBeVisible();
 	await page.getByRole("link", { name: "‹ All recipes" }).click();
 	await expect(page.getByText("39 of 39")).toBeVisible();
-	await expect(page).toHaveURL(new RegExp(`plan=${param}`));
+	await page.getByRole("link", { name: "Plan" }).click();
+	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 });

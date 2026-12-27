@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Edit, Shared } from "./edits";
 import { fixtureData, recipeFile } from "./fixtures";
-import { applyBatch, batchSchema, phoneDay } from "./household";
+import { applyBatch, batchSchema, phoneDay, rebuild } from "./household";
 import { EMPTY_PLAN } from "./plan";
 import { NO_TICKS } from "./ticks";
 
@@ -11,7 +11,7 @@ const TUE = "2026-10-27";
 const data = fixtureData([recipeFile("dal", 4, [{ ingredient: "onion", amount: 1 }])]);
 const nothing: Shared = { plan: EMPTY_PLAN, ticks: NO_TICKS };
 const send = (shared: Shared, today: string, ...edits: Edit[]) =>
-	applyBatch(shared, { id: "b", today, edits }, today, data);
+	applyBatch(shared, { id: "b", edits }, today, data);
 
 const dal = (id: string, date: string): Edit => ({ do: "addMeal", id, date, recipe: "dal" });
 const onion: Edit = { do: "tick", key: "onion", quantities: { total: 150 } };
@@ -97,4 +97,32 @@ it("goes by the phone's date, unless its clock is wrong", () => {
 	expect(phoneDay(TUE, MON)).toBe(TUE);
 	expect(phoneDay("2027-10-26", MON)).toBe(MON);
 	expect(phoneDay("2020-01-01", MON)).toBe(MON);
+});
+
+describe("a plan from before it was shared", () => {
+	const plan: Shared = send(
+		nothing,
+		SUN,
+		{ do: "addMeal", id: "a", date: SUN, recipe: "dal", servings: 6 },
+		{ do: "changeMeal", id: "a", change: { kind: "set", key: "onion", amount: 3 } },
+		dal("b", TUE),
+		{ do: "addItem", id: "c", date: MON, item: { kind: "catalog", key: "milk" }, buy: true },
+		{ do: "addItem", id: "d", date: MON, item: { kind: "catalog", key: "egg" }, buy: false },
+		{ do: "addExtra", id: "e", item: { kind: "custom", name: "Soap", quantity: "2" } },
+		onion,
+	);
+
+	it("is made again from edits, ids and ticks included", () => {
+		expect(send(nothing, SUN, ...rebuild(plan))).toEqual(plan);
+		expect(rebuild(nothing)).toEqual([]);
+	});
+
+	it("is not held back by one thing the server would refuse", () => {
+		const odd = structuredClone(plan);
+		odd.plan.extras.push({
+			id: "f",
+			item: { kind: "custom", name: "x".repeat(999), quantity: null },
+		});
+		expect(send(nothing, SUN, ...rebuild(odd))).toEqual(plan);
+	});
 });

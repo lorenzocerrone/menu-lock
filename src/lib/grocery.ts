@@ -237,7 +237,7 @@ export function rangeEnd(range: GroceryRange, plan: Plan, today: IsoDate): IsoDa
 	return last !== null && last > today ? last : today;
 }
 
-/** The ticks, and the days this device's list covers. Neither is in the URL. */
+/** The household's ticks, and the days this phone's list covers. */
 export type GroceryState = { ticks: Ticks; range: GroceryRange };
 
 export const DEFAULT_GROCERY: GroceryState = { ticks: NO_TICKS, range: "all" };

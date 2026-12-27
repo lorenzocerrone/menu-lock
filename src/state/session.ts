@@ -34,17 +34,18 @@ export async function askSignedOut(fetcher: typeof fetch): Promise<boolean | nul
 
 const session = createStore<{ signedOut: boolean }>()(() => ({ signedOut: false }));
 
-async function check(): Promise<void> {
+/** Look whether the login still holds. */
+export async function checkSession(): Promise<void> {
 	const signedOut = await askSignedOut(fetch);
 	if (signedOut !== null) session.setState({ signedOut });
 }
 
 /** Check now, and whenever the app is looked at again or is back online. */
 export function startSessionCheck(): void {
-	void check();
-	window.addEventListener("online", () => void check());
+	void checkSession();
+	window.addEventListener("online", () => void checkSession());
 	document.addEventListener("visibilitychange", () => {
-		if (document.visibilityState === "visible") void check();
+		if (document.visibilityState === "visible") void checkSession();
 	});
 }
 

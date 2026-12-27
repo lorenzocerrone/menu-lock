@@ -17,9 +17,10 @@ function iso(days: number): string {
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** A fixture plan in the wire format, so the plan and the grocery list have something on them. */
-const PLAN = Buffer.from(
-	JSON.stringify({
+/** A plan already on the phone (src/lib/stored.ts), so the plan and the grocery list have something on them. */
+const PLAN = JSON.stringify({
+	version: 1,
+	plan: {
 		dates: {
 			[iso(0)]: ["carbonara", "fennel_orange_salad"],
 			[iso(1)]: [{ recipe: "beef_stew_wine_olives", servings: 6 }],
@@ -33,17 +34,17 @@ const PLAN = Buffer.from(
 			{ name: "egg", amount: 6 },
 			{ name: "Toilet paper", quantity: "1 pack" },
 		],
-	}),
-).toString("base64url");
+	},
+});
 
-/** Add a line here for every new screen. `hash` is the route, with any fixture plan. */
+/** Add a line here for every new screen. `plan`: with the fixture plan. */
 const SCREENS = [
 	{ name: "recipes", hash: "#/" },
 	{ name: "recipes-filtered", hash: "#/?diet=veg&time=20" },
 	{ name: "recipe", hash: "#/recipe/carbonara" },
-	{ name: "planner", hash: `#/planner?plan=${PLAN}` },
+	{ name: "planner", hash: "#/planner", plan: true },
 	{ name: "planner-empty", hash: "#/planner" },
-	{ name: "grocery", hash: `#/grocery?plan=${PLAN}` },
+	{ name: "grocery", hash: "#/grocery", plan: true },
 	{ name: "grocery-empty", hash: "#/grocery" },
 	{ name: "not-found", hash: "#/shopping" },
 ];
@@ -77,6 +78,8 @@ try {
 					reducedMotion: "reduce",
 				});
 				const page = await context.newPage();
+				if ("plan" in screen)
+					await page.addInitScript((plan) => localStorage.setItem("menu-lock.state", plan), PLAN);
 				await page.goto(origin + screen.hash);
 				await page.evaluate(async () => {
 					await document.fonts.ready;

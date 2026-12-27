@@ -52,16 +52,17 @@ export class Household extends DurableObject<Env> {
 			const id = typeof sent === "object" && sent && "id" in sent ? String(sent.id) : "";
 			return this.refuse(phone, id);
 		}
-		const { id } = batch.data;
+		const { id, first } = batch.data;
 
 		const now = Date.now();
 		const { sql } = this.ctx.storage;
-		if (sql.exec("SELECT 1 FROM batches WHERE id = ?", id).toArray().length > 0) {
+		const { rev, shared } = this.read();
+		const seen = sql.exec("SELECT 1 FROM batches WHERE id = ?", id).toArray().length > 0;
+		if (seen || (first && rev > 0)) {
 			phone.send(JSON.stringify(this.message(id)));
 			return;
 		}
 
-		const { rev, shared } = this.read();
 		const today = phoneDay(batch.data.today, new Date(now).toISOString().slice(0, 10));
 		const json = JSON.stringify(applyBatch(shared, batch.data, today, DATA));
 		if (json.length > MAX_STATE) return this.refuse(phone, id);

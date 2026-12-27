@@ -135,6 +135,16 @@ it("knows the recipes: a tick nothing needs is dropped, one for a planned meal s
 	expect(ticks).not.toHaveProperty("tofu");
 });
 
+it("takes a phone's old plan only while the household has nothing", async () => {
+	const a = await phone();
+	const { rev } = await a.next();
+	expect(rev).toBeGreaterThan(0);
+	a.raw(JSON.stringify({ id: "old-plan", today, edits: [add("from-before")], first: true }));
+	const answer = await a.next();
+	expect(answer).toMatchObject({ rev, done: "old-plan" });
+	expect(extras(answer)).not.toContain("from-before");
+});
+
 it("refuses what it can't read, says which, and carries on", async () => {
 	const a = await phone();
 	const { rev } = await a.next();

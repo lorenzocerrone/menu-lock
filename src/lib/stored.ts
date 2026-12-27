@@ -1,23 +1,31 @@
 /**
- * What is kept in localStorage (REWRITE_PLAN §5.7), as pure encode/decode:
- * the last plan opened on this device (so the home-screen icon comes back to
- * it) and this device's grocery state, which is never shared.
+ * What is kept in localStorage (REWRITE_PLAN §5.7), as pure encode/decode: the
+ * household's plan and ticks as the server last sent them, this phone's changes
+ * that the server doesn't have yet, and the days its grocery list covers. With
+ * those the app starts, and works, without a connection.
  *
- *   { "version": 1, "plan": <wire plan, with ids>,
- *     "grocery": { "ticks": { <line>: { <unit>: amount } }, "range": "all" | { "days": n } } }
+ *   { "version": 1, "plan": <planCodec.ts>,
+ *     "grocery": { "ticks": { <line>: { <unit>: amount } }, "range": "all" | { "days": n } },
+ *     "waiting": [{ "id", "edits": [<edits.ts>] }] }
  */
 import { z } from "zod";
 import type { Dictionary } from "./data";
 import type { IsoDate } from "./dates";
 import { DEFAULT_GROCERY, type GroceryState } from "./grocery";
-import { EMPTY_PLAN, type EntryId, isRelated, type Plan } from "./plan";
-import { encodePlan, fromWire, toStored } from "./planCodec";
-import { NO_TICKS } from "./ticks";
+import { type WaitingBatch, waitingSchema } from "./household";
+import { EMPTY_PLAN, type EntryId, type Plan } from "./plan";
+import { fromWire, toWire } from "./planCodec";
 
 /** Bump when the stored shape changes incompatibly; a build refuses payloads newer than it knows. */
 export const STORED_VERSION = 1;
 
-export type StoredState = { plan: Plan; grocery: GroceryState };
+export type StoredState = { plan: Plan; grocery: GroceryState; waiting: WaitingBatch[] };
+
+export const NOTHING_STORED: StoredState = {
+	plan: EMPTY_PLAN,
+	grocery: DEFAULT_GROCERY,
+	waiting: [],
+};
 
 const storedGrocery = z.object({
 	// What was bought, per line, by unit (ticks.ts).
@@ -29,13 +37,16 @@ const stored = z.object({
 	version: z.number().int().min(0).catch(0),
 	plan: z.unknown().optional(),
 	grocery: storedGrocery.catch(DEFAULT_GROCERY),
+	// Missing in what was stored before the plan was shared.
+	waiting: z.array(z.unknown()).catch([]),
 });
 
 export function encodeStored(state: StoredState): string {
 	return JSON.stringify({
 		version: STORED_VERSION,
-		plan: toStored(state.plan),
+		plan: toWire(state.plan),
 		grocery: state.grocery,
+		waiting: state.waiting,
 	});
 }
 
@@ -50,7 +61,7 @@ function parseJson(raw: string): unknown {
 /**
  * Read a stored payload as of `today` (past days drop off the plan). `null`
  * for garbage, or for a payload newer than this build understands. A plan that
- * can't be read comes back empty; the grocery state is kept.
+ * can't be read comes back empty, a change that can't is dropped; the rest is kept.
  */
 export function decodeStored(
 	raw: string,
@@ -63,37 +74,9 @@ export function decodeStored(
 	return {
 		plan: fromWire(parsed.data.plan ?? {}, today, dictionary, newId) ?? EMPTY_PLAN,
 		grocery: parsed.data.grocery,
+		waiting: parsed.data.waiting.flatMap((raw) => {
+			const batch = waitingSchema.safeParse(raw);
+			return batch.success ? [batch.data] : [];
+		}),
 	};
-}
-
-/**
- * The plan from cooking-rs's stored state (`cooking-rs.state`, same origin),
- * for the one-time import. Only the plan: its grocery state had other rules.
- * `null` when there is nothing usable, including its old weekday plans.
- */
-export function importCookingRsPlan(
-	raw: string,
-	today: IsoDate,
-	dictionary: Dictionary,
-	newId: () => EntryId,
-): Plan | null {
-	const json = parseJson(raw);
-	if (typeof json !== "object" || json === null || !("plan" in json)) return null;
-	return fromWire(json.plan, today, dictionary, newId);
-}
-
-/**
- * Startup precedence: a plan in the URL wins (a link someone sent, or the
- * address bar on reload); otherwise the last plan stored on this device;
- * otherwise an empty plan. The grocery state is always this device's, but its
- * ticks are dropped when the URL brings an unrelated plan
- * (`isRelated`), so nothing shows as bought that wasn't bought for it.
- */
-export function resolveInitial(urlPlan: Plan | null, storedState: StoredState | null): StoredState {
-	const grocery = storedState?.grocery ?? DEFAULT_GROCERY;
-	if (urlPlan === null) return { plan: storedState?.plan ?? EMPTY_PLAN, grocery };
-	// The plan this device already has (any reload): the stored copy, which has the ids.
-	if (storedState && encodePlan(urlPlan) === encodePlan(storedState.plan)) return storedState;
-	const related = storedState !== null && isRelated(urlPlan, storedState.plan);
-	return { plan: urlPlan, grocery: related ? grocery : { ...grocery, ticks: NO_TICKS } };
 }

@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { addExtra, addMeal, bare, fixtureData, recipeFile, testId } from "./fixtures";
+import { addExtra, addMeal, fixtureData, recipeFile, testId } from "./fixtures";
 import { DEFAULT_GROCERY, type GroceryState } from "./grocery";
 import { EMPTY_PLAN } from "./plan";
-import {
-	decodeStored,
-	encodeStored,
-	importCookingRsPlan,
-	resolveInitial,
-	type StoredState,
-} from "./stored";
+import { decodeStored, encodeStored, NOTHING_STORED, type StoredState } from "./stored";
 
 /** A Sunday. */
 const TODAY = "2026-10-25";
@@ -24,7 +18,11 @@ function sample(): StoredState {
 		ticks: { onion: { total: 250 }, "custom:bread": { '"1 loaf"': 1 } },
 		range: { days: 3 },
 	};
-	return { plan, grocery };
+	const waiting: StoredState["waiting"] = [
+		{ id: "b1", edits: [{ do: "untick", key: "onion" }], first: true },
+		{ id: "b2", edits: [{ do: "addMeal", id: "m", date: d(2), recipe: "soup" }] },
+	];
+	return { plan, grocery, waiting };
 }
 
 describe("stored state", () => {
@@ -38,12 +36,9 @@ describe("stored state", () => {
 		expect(raw).toContain('"range":{"days":3}');
 		expect(raw).toContain('"onion":{"total":250}');
 		expect(decode(raw)).toEqual(state);
-		expect(decode(encodeStored({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY }))).toEqual({
-			plan: EMPTY_PLAN,
-			grocery: DEFAULT_GROCERY,
-		});
-		expect(encodeStored({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY })).toBe(
-			'{"version":1,"plan":{},"grocery":{"ticks":{},"range":"all"}}',
+		expect(decode(encodeStored(NOTHING_STORED))).toEqual(NOTHING_STORED);
+		expect(encodeStored(NOTHING_STORED)).toBe(
+			'{"version":1,"plan":{},"grocery":{"ticks":{},"range":"all"},"waiting":[]}',
 		);
 	});
 
@@ -52,70 +47,23 @@ describe("stored state", () => {
 		expect(decode("not json")).toBeNull();
 		expect(decode("null")).toBeNull();
 		expect(decode("[]")).toBeNull();
-		expect(decode("{}")).toEqual({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY });
+		expect(decode("{}")).toEqual(NOTHING_STORED);
 		const partial = decode('{"plan":{"dates":{"2026-10-26":["soup"]}}}');
 		expect(partial?.plan.dates[d(1)]).toMatchObject([{ recipe: "soup" }]);
 		expect(partial?.grocery).toEqual(DEFAULT_GROCERY);
 		// An unreadable part falls back on its own; the rest is kept.
 		const odd = decode(
-			'{"version":1,"plan":{"days":[["oats"]]},"grocery":{"ticks":{"onion":{"total":"lots"}},"range":{"days":0}}}',
+			'{"version":1,"plan":{"days":[["oats"]]},"grocery":{"ticks":{"onion":{"total":"lots"}},"range":{"days":0}},"waiting":[{"id":"b","edits":[{"do":"explode"}]},{"id":"c","edits":[{"do":"untick","key":"egg"}]}]}',
 		);
-		expect(odd).toEqual({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY });
+		expect(odd).toEqual({
+			...NOTHING_STORED,
+			waiting: [{ id: "c", edits: [{ do: "untick", key: "egg" }] }],
+		});
 	});
 
 	it("drops the days that passed since it was stored", () => {
 		const raw = encodeStored(sample());
 		expect(decode(raw, d(2))?.plan.dates).toEqual({});
 		expect(decode(raw, d(2))?.plan.extras).toHaveLength(1);
-	});
-
-	it("starts from the URL plan, else the stored one, always with this device's grocery state", () => {
-		const storedState = sample();
-		const shared = addMeal(EMPTY_PLAN, d(6), "dal");
-		expect(resolveInitial(shared, storedState)).toEqual({
-			plan: shared,
-			grocery: storedState.grocery,
-		});
-		expect(resolveInitial(shared, null)).toEqual({ plan: shared, grocery: DEFAULT_GROCERY });
-		expect(resolveInitial(null, storedState)).toEqual(storedState);
-		expect(resolveInitial(null, null)).toEqual({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY });
-	});
-
-	it("keeps the stored copy, with its ids, when the URL has the same plan (a reload)", () => {
-		const storedState = sample();
-		const reread = sample().plan; // the same plan, read from the address: other ids
-		expect(reread).not.toEqual(storedState.plan);
-		expect(resolveInitial(reread, storedState)).toEqual(storedState);
-	});
-
-	it("drops the ticks when the URL brings an unrelated plan, and keeps the range", () => {
-		const storedState = sample();
-		const unrelated = addMeal(EMPTY_PLAN, d(6), "pancakes");
-		expect(resolveInitial(unrelated, storedState)).toEqual({
-			plan: unrelated,
-			grocery: { ticks: {}, range: { days: 3 } },
-		});
-	});
-
-	it("imports only the plan from cooking-rs's stored state", () => {
-		// As cooking-rs writes it (version 3, its own grocery state).
-		const raw =
-			'{"version":3,"plan":{"dates":{"2026-10-24":["old"],"2026-10-26":["dal",{"recipe":"soup","servings":6}]},' +
-			'"extras":[{"name":"milk","amount":1.0,"unit":"l"},{"name":"Bread","quantity":"1 loaf"}]},' +
-			'"grocery":{"checked":[{"key":"onion","subtotals":[["Mass",250.0]]}],"omitted":["salt"],"hide_to_taste":true,"range":{"days":3}}}';
-		const imported = importCookingRsPlan(raw, TODAY, dictionary, testId);
-		expect(imported && bare(imported)).toEqual({
-			dates: { "2026-10-26": [{ recipe: "dal" }, { recipe: "soup", servings: 6 }] },
-			extras: [
-				{ kind: "catalog", key: "milk", amount: 1, unit: "l" },
-				{ kind: "custom", name: "Bread", quantity: "1 loaf" },
-			],
-		});
-		// Its older weekday plans are not read.
-		expect(
-			importCookingRsPlan('{"version":2,"plan":{"days":[["oats"]]}}', TODAY, dictionary, testId),
-		).toBeNull();
-		expect(importCookingRsPlan("{}", TODAY, dictionary, testId)).toBeNull();
-		expect(importCookingRsPlan("nope", TODAY, dictionary, testId)).toBeNull();
 	});
 });

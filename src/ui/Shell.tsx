@@ -1,9 +1,11 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
-import { useGrocery } from "../state/app";
+import { formatOffline } from "../lib/format";
+import { useApp, useGrocery } from "../state/app";
 import { SIGN_IN, useSignedOut } from "../state/session";
 import { PREVIEW } from "../state/storage";
+import { useOffline } from "../state/sync";
 import { spring } from "./motion";
 import { Roll } from "./Roll";
 import { Toasts } from "./Toasts";
@@ -23,6 +25,8 @@ export function Shell({ children }: { children?: ReactNode }) {
 	const { pathname } = useLocation();
 	const { left } = useGrocery();
 	const signedOut = useSignedOut();
+	const offline = useOffline();
+	const waiting = useApp((s) => s.waiting.length);
 	// A recipe is read without the tabs: its "Add to week" button takes their place.
 	const tabs = !pathname.startsWith("/recipe/");
 	return (
@@ -43,6 +47,10 @@ export function Shell({ children }: { children?: ReactNode }) {
 						>
 							Sign in again
 						</a>
+					) : offline ? (
+						<span role="status" className="ml-auto font-mono text-muted text-xs">
+							{formatOffline(waiting)}
+						</span>
 					) : null}
 				</header>
 

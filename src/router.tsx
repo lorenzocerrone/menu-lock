@@ -3,7 +3,6 @@ import {
 	createRootRoute,
 	createRoute,
 	createRouter,
-	retainSearchParams,
 } from "@tanstack/react-router";
 import { z } from "zod";
 import { type QuerySearch, queryFromSearch, queryToSearch } from "./lib/filters";
@@ -14,17 +13,7 @@ import { RecipePage } from "./routes/recipe";
 import { RecipesPage } from "./routes/recipes";
 import { Shell } from "./ui/Shell";
 
-/**
- * `plan` is the lockfile: the whole meal plan, base64url, carried on every
- * route (REWRITE_PLAN §5.4). Anything that isn't a string reads as "no plan".
- */
-const rootSearch = z.object({
-	plan: z.string().optional().catch(undefined),
-});
-
 const rootRoute = createRootRoute({
-	validateSearch: rootSearch,
-	search: { middlewares: [retainSearchParams(["plan"])] },
 	// An address that is no page: still the app, with its tabs and a way back.
 	notFoundComponent: () => (
 		<Shell>
@@ -81,7 +70,7 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
 	routeTree,
-	// Hash routing: URLs look like /#/planner?plan=…, so the only page is index.html
+	// Hash routing: URLs look like /#/planner, so the only page is index.html
 	// and no 404 fallback is needed.
 	history: createHashHistory(),
 });

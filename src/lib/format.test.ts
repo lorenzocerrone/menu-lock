@@ -17,6 +17,7 @@ import {
 	formatLineQuantity,
 	formatMealDetails,
 	formatMovedTo,
+	formatOffline,
 	formatOption,
 	formatPlanCaption,
 	formatPlannedAmount,
@@ -343,4 +344,9 @@ describe("format", () => {
 		expect(formatAmountInput(0.333)).toBe("0.33");
 		expect(formatAmountInput(null)).toBe("");
 	});
+});
+
+it("says how many changes wait for a connection", () => {
+	expect(formatOffline(0)).toBe("offline");
+	expect(formatOffline(2)).toBe("offline · 2 to send");
 });

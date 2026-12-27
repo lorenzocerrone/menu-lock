@@ -1,6 +1,7 @@
 /**
- * The running app's state: the store, created once from the URL and this
- * device's storage, kept in storage as it changes, and kept on today's date.
+ * The running app's state: the store, created once from what this
+ * phone has stored, kept in storage as it changes, and kept on today's date.
+ * What connects it to the household's server is sync.ts.
  * Components read it with `useApp` and `useGrocery`.
  */
 import { useMemo } from "react";
@@ -8,39 +9,29 @@ import { useStore } from "zustand";
 import { DATA } from "../dataset";
 import { localIsoDate } from "../lib/dates";
 import { type GroceryAisle, progress } from "../lib/grocery";
-import { readPlanParam } from "../lib/planCodec";
-import { resolveInitial } from "../lib/stored";
+import { NOTHING_STORED } from "../lib/stored";
 import { NO_TICKS } from "../lib/ticks";
-import { toast } from "../ui/toast";
 import { newId } from "./newId";
 import { browserStorage, loadStored, saveStored } from "./storage";
 import { type AppState, createAppStore, groceryList } from "./store";
-import { PASSED_LINK } from "./urlSync";
 
-/** The `plan` parameter of the address the app was opened with, if any. */
-function planInAddress(): string | null {
-	const [, search = ""] = window.location.hash.split("?");
-	return new URLSearchParams(search).get("plan");
-}
-
-const today = localIsoDate(new Date());
 const storage = browserStorage();
-const inAddress = planInAddress();
-const opened = inAddress === null ? null : readPlanParam(inAddress, today, DATA.dictionary, newId);
+const today = localIsoDate(new Date());
 
-/**
- * A plan in the URL wins; else the last plan stored on this device; else empty.
- * A link whose days have all passed opens nothing: the stored plan stays.
- */
 export const store = createAppStore(
 	DATA,
 	today,
-	resolveInitial(opened?.plan ?? null, loadStored(storage, today, DATA.dictionary)),
+	loadStored(storage, today, DATA.dictionary) ?? NOTHING_STORED,
 	newId,
 );
-if (opened?.passed) toast(PASSED_LINK);
 
-const save = ({ plan, grocery }: AppState) => saveStored(storage, { plan, grocery });
+/** What the server last sent and what it still has to get, not what is shown: that follows from them. */
+const save = ({ base, waiting, grocery }: AppState) =>
+	saveStored(storage, {
+		plan: base.plan,
+		grocery: { ticks: base.ticks, range: grocery.range },
+		waiting,
+	});
 save(store.getState());
 store.subscribe(save);
 

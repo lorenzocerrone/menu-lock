@@ -8,15 +8,31 @@ export function iso(days = 0): string {
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** The `plan` parameter for a wire-format plan (REWRITE_PLAN §5.4), given as JSON text or a value. */
-export function planParam(wire: unknown): string {
-	const json = typeof wire === "string" ? wire : JSON.stringify(wire);
-	return Buffer.from(json).toString("base64url");
-}
+let seeds = 0;
 
-/** Open a route with a plan in the address: `open(page, "/grocery", { dates: … })`. */
-export async function open(page: Page, route: string, wire?: unknown): Promise<void> {
-	await page.goto(`/#${route}${wire === undefined ? "" : `?plan=${planParam(wire)}`}`);
+/**
+ * Open a route on a phone that already has a plan (as src/lib/planCodec.ts
+ * stores it; ids may be left out): `open(page, "/grocery", { dates: … })`.
+ * These flows have no server: the app works on what it has.
+ */
+export async function open(page: Page, route: string, plan?: unknown): Promise<void> {
+	if (plan !== undefined) {
+		// Before the app starts, and only once: a reload keeps what it stored since.
+		await page.addInitScript(
+			([seed, stored]) => {
+				try {
+					if (sessionStorage.getItem(seed)) return;
+					sessionStorage.setItem(seed, "done");
+					localStorage.setItem("menu-lock.state", stored);
+				} catch {
+					// about:blank has no storage
+				}
+			},
+			[`seed-${++seeds}`, JSON.stringify({ version: 1, plan })] as const,
+		);
+		await page.goto("about:blank"); // a new hash alone would not start the app again
+	}
+	await page.goto(`/#${route}`);
 }
 
 /** The grocery receipt row of an ingredient, by its exact name. */

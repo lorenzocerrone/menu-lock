@@ -1,0 +1,121 @@
+import {
+	type Browser,
+	devices,
+	expect,
+	type Page,
+	test,
+	type WebSocketRoute,
+} from "@playwright/test";
+import { iso, open, row } from "./helpers";
+
+// Two phones and the household's real server. One story, in order: they share one plan.
+test.describe.configure({ mode: "serial" });
+
+/** A phone of its own, whose connection can be cut and restored. */
+async function phone(browser: Browser, baseURL: string | undefined) {
+	const context = await browser.newContext({ ...devices["Pixel 7"], baseURL: baseURL ?? "" });
+	const page = await context.newPage();
+	let connected = true;
+	const connections = new Set<WebSocketRoute>();
+	await page.routeWebSocket("**/api/household", (socket) => {
+		if (!connected) return void socket.close();
+		connections.add(socket);
+		socket.connectToServer();
+	});
+	return {
+		page,
+		cut: async () => {
+			connected = false;
+			await Promise.all([...connections].map((socket) => socket.close()));
+			connections.clear();
+		},
+		restore: async () => {
+			connected = true;
+			await page.evaluate(() => window.dispatchEvent(new Event("online")));
+		},
+	};
+}
+type Phone = Awaited<ReturnType<typeof phone>>;
+
+let a: Phone;
+let b: Phone;
+test.beforeAll(async ({ browser }, { project }) => {
+	a = await phone(browser, project.use.baseURL);
+	b = await phone(browser, project.use.baseURL);
+});
+const addExtra = async (page: Page, text: string) => {
+	await page.getByLabel("Add an extra").fill(text);
+	await page.getByLabel("Add an extra").press("Enter");
+};
+const ticked = (page: Page, name: string) =>
+	expect(row(page, name)).toHaveAttribute("aria-pressed", "true");
+
+test("the first phone's plan becomes the household's, and the second one's doesn't", async () => {
+	await open(a.page, "/grocery", {
+		dates: { [iso(0)]: ["carbonara"], [iso(5)]: ["beef_stew_wine_olives"] },
+		extras: [{ name: "Soap", quantity: null }],
+	});
+	await expect(row(a.page, "Soap")).toBeVisible();
+	await open(b.page, "/planner", { dates: { [iso(1)]: ["lasagna"] } });
+	await expect(
+		b.page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }),
+	).toBeVisible();
+	await expect(b.page.getByRole("button", { name: "Lasagna", exact: true })).toHaveCount(0);
+});
+
+test("a tick, an extra and a meal on one phone show on the other", async () => {
+	await b.page.getByRole("link", { name: /^Grocery/ }).click();
+	await row(a.page, "Spaghetti").click();
+	await ticked(b.page, "Spaghetti");
+	await addExtra(b.page, "Candles");
+	await expect(row(a.page, "Candles")).toBeVisible();
+	await b.page.getByRole("link", { name: "Plan" }).click();
+	await a.page.getByRole("link", { name: "Plan" }).click();
+	await b.page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }).click();
+	await b.page.getByRole("button", { name: "More servings" }).click();
+	await b.page.getByRole("button", { name: "Close" }).click();
+	await expect(a.page.getByRole("button", { name: /^Spaghetti Carbonara serves/ })).toBeVisible();
+	for (const { page } of [a, b]) await page.getByRole("link", { name: /^Grocery/ }).click();
+});
+
+test("each phone keeps its own days, and the other's ticks survive them", async () => {
+	await a.page.getByRole("button", { name: "Today", exact: true }).click();
+	await expect(row(a.page, "Stewing beef")).toHaveCount(0);
+	await row(b.page, "Stewing beef").click();
+	await ticked(b.page, "Stewing beef");
+	await addExtra(a.page, "Matches"); // a change from the phone that doesn't show the beef
+	await expect(row(b.page, "Matches")).toBeVisible();
+	await ticked(b.page, "Stewing beef");
+	await a.page.getByRole("button", { name: "All planned" }).click();
+	await ticked(a.page, "Stewing beef");
+});
+
+test("changes made without a connection arrive later, and both phones agree", async () => {
+	await a.cut();
+	await row(a.page, "Soap").click();
+	await addExtra(a.page, "Foil");
+	await expect(a.page.getByRole("banner").getByRole("status")).toHaveText("offline · 2 to send");
+	await b.page.getByRole("button", { name: "Remove Candles" }).click();
+	await addExtra(b.page, "Sponges");
+
+	await a.page.reload(); // even when the app was closed in between
+	await ticked(a.page, "Soap");
+	await expect(row(a.page, "Foil")).toBeVisible();
+	await expect(row(b.page, "Foil")).toHaveCount(0);
+
+	await a.restore();
+	for (const { page } of [a, b]) {
+		await ticked(page, "Soap");
+		await expect(row(page, "Foil")).toBeVisible();
+		await expect(row(page, "Sponges")).toBeVisible();
+		await expect(row(page, "Candles")).toHaveCount(0);
+		await expect(page.getByRole("banner").getByRole("status")).toHaveCount(0);
+	}
+});
+
+test("a phone that is new to the household gets everything", async ({ browser }, { project }) => {
+	const c = await phone(browser, project.use.baseURL);
+	await open(c.page, "/grocery");
+	await expect(row(c.page, "Foil")).toBeVisible();
+	await ticked(c.page, "Soap");
+});

@@ -318,3 +318,8 @@ export function formatPlannedFor(date: IsoDate, today: IsoDate): string {
 export function formatAmountInput(amount: number | null): string {
 	return amount === null ? "" : trimDecimals(amount, 2);
 }
+
+/** What the header says without a connection: how many changes the other phone can't see yet. */
+export function formatOffline(waiting: number): string {
+	return waiting === 0 ? "offline" : `offline · ${waiting} to send`;
+}

@@ -8,20 +8,30 @@ import type { Data } from "./data";
 import { daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared } from "./edits";
 import { aggregate, allLines, rangeEnd } from "./grocery";
-import { dropBefore, type Plan } from "./plan";
+import { day, dropBefore, isItem, type Plan, plannedDates } from "./plan";
 import { pruneTicks, type Ticks } from "./ticks";
 
 /**
  * Edits sent together. `id` is the batch's own: a phone that never heard back
  * sends the same batch again, and the server applies it only once. `today` is
- * the date on that phone.
+ * the date on that phone when it is sent. `first`: a phone's plan from before it
+ * was shared, which counts only while the household has nothing yet.
  */
-export type Batch = { id: string; today: IsoDate; edits: Edit[] };
+export type Batch = { id: string; today: IsoDate; edits: Edit[]; first?: true };
+/** A batch on the phone, waiting for the server to say it has it. */
+export type WaitingBatch = Omit<Batch, "today">;
 
-export const batchSchema = z.object({
+/** The most edits in a batch. */
+const MAX_EDITS = 1000;
+
+export const waitingSchema = z.object({
 	id: z.string().regex(/^[\w-]{1,64}$/),
+	edits: z.array(editSchema).min(1).max(MAX_EDITS),
+	first: z.literal(true).exactOptional(),
+}) satisfies z.ZodType<WaitingBatch>;
+
+export const batchSchema = waitingSchema.extend({
 	today: z.string().refine(isIsoDate),
-	edits: z.array(editSchema).min(1).max(1000),
 }) satisfies z.ZodType<Batch>;
 
 /** What the server sends. */
@@ -46,7 +56,12 @@ export function settle(shared: Shared, today: IsoDate, data: Data): Shared {
  * The state after a batch. Settled first as well: what was bought for a meal
  * that is over must not count for one that is only being added now.
  */
-export function applyBatch(shared: Shared, batch: Batch, today: IsoDate, data: Data): Shared {
+export function applyBatch(
+	shared: Shared,
+	batch: WaitingBatch,
+	today: IsoDate,
+	data: Data,
+): Shared {
 	return settle(batch.edits.reduce(applyEdit, settle(shared, today, data)), today, data);
 }
 
@@ -56,4 +71,30 @@ export function applyBatch(shared: Shared, batch: Batch, today: IsoDate, data: D
  */
 export function phoneDay(claimed: IsoDate, utc: IsoDate): IsoDate {
 	return Math.abs(daysUntil(utc, claimed)) <= 1 ? claimed : utc;
+}
+
+/**
+ * The edits that make this state out of nothing, to give the household the plan
+ * a phone had before it was shared. One the server would refuse is left out, so
+ * it can't take the rest down with it.
+ */
+export function rebuild({ plan, ticks }: Shared): Edit[] {
+	const edits: Edit[] = [];
+	for (const date of plannedDates(plan)) {
+		for (const meal of day(plan, date)) {
+			const { id } = meal;
+			if (isItem(meal)) {
+				edits.push({ do: "addItem", id, date, item: meal.item, buy: meal.buy ?? false });
+				continue;
+			}
+			const { recipe, servings, changes = [] } = meal;
+			const add = { do: "addMeal", id, date, recipe } as const;
+			edits.push(servings === undefined ? add : { ...add, servings });
+			for (const change of changes) edits.push({ do: "changeMeal", id, change });
+		}
+	}
+	for (const { id, item } of plan.extras) edits.push({ do: "addExtra", id, item });
+	for (const [key, quantities] of Object.entries(ticks))
+		edits.push({ do: "tick", key, quantities });
+	return edits.filter((edit) => editSchema.safeParse(edit).success).slice(0, MAX_EDITS);
 }

@@ -2,9 +2,9 @@
 
 Recipes, a meal plan for the coming days, and the grocery list resolved from it.
 
-**The plan is a lockfile.** The whole plan lives in the URL: bookmarking it, copying the
-address bar or pressing Share all give the same link, and opening it gives the same plan.
-No accounts, no server, no database.
+**One plan for the household.** Everyone in it sees the same plan and grocery list, live,
+and changes made without a connection are sent later. It started as a lockfile kept in the
+URL; the frozen static version still works that way.
 
 > **Status: being built.** This is the TypeScript rewrite of the proof of concept
 > [`cooking-rs`](https://github.com/lorenzocerrone/cooking-rs). The brief is

@@ -2,7 +2,7 @@
  * A planned meal can change its recipe for that one meal: swap an ingredient,
  * leave one out, use more or less, add one. The recipe itself never changes.
  * The changes live on the meal in the plan, so the grocery list follows them
- * and they travel with the link.
+ * and everyone in the household sees them.
  */
 import { type Dictionary, makeLine, normalizeName, type Recipe, type RecipeLine } from "./data";
 import type { MealChange } from "./plan";

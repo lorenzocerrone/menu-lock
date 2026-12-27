@@ -72,8 +72,24 @@ go when the phones connect. Why and what it means: `ROADMAP.md`, "One version".
   doesn't work in a Worker that serves static files.
 - **No new libraries.** The server is tested by running it with `wrangler dev`, and the
   few Cloudflare types are in `worker/cloudflare.d.ts`.
-- **Still to do for live previews:** their login rule covers the Worker, and that kind
-  blocks WebSockets. The live app's rule is by hostname and doesn't.
+- **Previews** have a login rule by address (`*-menu-lock…`) on top of the one that covers
+  the Worker, because that kind blocks WebSockets. The rule by address wins.
+
+**The phones connected** (the fourth and last step):
+
+- **What a phone shows** is the server's last state with its own unsent changes on top
+  (`src/state/store.ts`). A change shows at once and is forgotten only when the server
+  says it has it; until then it is in localStorage and is sent again under the same id.
+- **The first phone to connect gives the household its plan.** A phone that comes later
+  drops the plan it had before and shows the household's.
+- **A dead connection is noticed** by asking for a sign of life when the app is looked at
+  and every 25 seconds. After three seconds without one the header says "offline", with
+  the number of changes to send.
+- **Plan links, the Share button and the import from cooking-rs are gone.** An old link
+  opens the app and changes nothing.
+- **Two people changing the same thing**: the change that reaches the server last wins.
+- **Known limit**: two tabs open in one browser, both offline, can lose one tab's unsent
+  changes, as they share the storage. The home-screen app has one.
 
 ## Roadmap phase 1: private hosting (started 2026-12-27)
 

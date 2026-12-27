@@ -54,7 +54,7 @@ import { Sheet } from "../ui/Sheet";
 import { Stamp } from "../ui/Stamp";
 import { Stepper } from "../ui/Stepper";
 import { buttonDanger, buttonPaper, rowButton } from "../ui/styles";
-import { copyText, toast } from "../ui/toast";
+import { toast } from "../ui/toast";
 import { Underline } from "../ui/Underline";
 
 /** Where a dragged meal can land: on a meal (its id) or on a day. */
@@ -391,13 +391,6 @@ export function PlannerPage() {
 			<div className="mb-4 flex gap-2">
 				<button
 					type="button"
-					onClick={() => copyText(window.location.href, "Link copied")}
-					className={`${buttonPaper} flex-1`}
-				>
-					Share
-				</button>
-				<button
-					type="button"
 					disabled={isEmpty(plan)}
 					onClick={() => setClearing(true)}
 					className={`${buttonPaper} flex-1`}
@@ -497,7 +490,9 @@ export function PlannerPage() {
 			{open ? <MealSheet id={open} onClose={() => setOpen(null)} /> : null}
 
 			<Sheet open={clearing} onClose={() => setClearing(false)} title="Clear plan">
-				<p className="mb-3 text-muted">Both also untick the grocery list.</p>
+				<p className="mb-3 text-muted">
+					This clears it for the whole household. Both also untick the grocery list.
+				</p>
 				<div className="space-y-3">
 					<button
 						type="button"
