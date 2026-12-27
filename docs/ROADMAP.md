@@ -149,14 +149,20 @@ application (`ACCESS_AUD`); an MCP address needs POST and its own. `run_worker_f
 `wrangler.jsonc` sends only `/api/*` to the server. `worker/access.ts` checks the login but
 gives back yes or no: here it starts to say who.
 
-**Open questions**
+**Looked up on 2026-12-27**: others report that this works, with the emailed code, in
+Claude on the web, on the desktop and on phones, with free and paid accounts
+([one](https://github.com/jfdg01/examenes/issues/80),
+[two](https://github.com/johnmathews/sre-agent/issues/92)). The
+[reports of failures](https://github.com/anthropics/claude-ai-mcp/issues/410) are from June.
+When the sign-in expires, Claude drops the tools without saying so in the chat.
 
-- An MCP library, or the few messages needed written by hand? A library is a new
-  dependency, so the user decides.
-- Where to try it: the live app's address, or a separate throwaway Worker?
-- Which Claude plans do the people have? Anthropic's pages disagree on whether free ones
-  can add a connector.
-- Changing the login settings in Cloudflare needs the user's yes each time.
+**Decided with the user** (2026-12-27; these win over the points above)
+
+- **The login there is gets Managed OAuth**, not a second Access application: one list of
+  emails. The previews' login first; the live one once the trial has worked.
+- The MCP messages are written by hand (`worker/mcp.ts`), at `/api/mcp`.
+- Claude stays signed in for a month, if Cloudflare allows it.
+- Only Claude's callback, `https://claude.ai/api/mcp/auth_callback`, is allowed.
 
 ## C. One app: your week
 

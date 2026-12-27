@@ -20,33 +20,38 @@ const bytes = (part: string) =>
 const json = (part: string): Record<string, unknown> =>
 	JSON.parse(new TextDecoder().decode(bytes(part)));
 
-/** Whether `token` was signed by Access for this application and is valid at `now` (ms). */
-export async function isSignedIn(
+/**
+ * The email of the person `token` is for, or `null` unless Access signed it for
+ * this application and it is valid at `now` (ms).
+ */
+export async function signedInAs(
 	token: string | null,
 	access: Access,
 	fetchKeys: FetchKeys,
 	now: number,
-): Promise<boolean> {
-	if (!access.team || !access.aud) return false;
+): Promise<string | null> {
+	if (!access.team || !access.aud) return null;
 	const [head, body, signature, ...rest] = token?.split(".") ?? [];
-	if (!head || !body || !signature || rest.length > 0) return false;
+	if (!head || !body || !signature || rest.length > 0) return null;
 	try {
 		const { alg, kid } = json(head);
-		if (alg !== "RS256" || typeof kid !== "string") return false;
+		if (alg !== "RS256" || typeof kid !== "string") return null;
 		const claims = json(body);
 		const seconds = now / 1000;
 		const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
-		if (claims.iss !== access.team || !audience.includes(access.aud)) return false;
-		if (typeof claims.exp !== "number" || claims.exp <= seconds) return false;
-		if (typeof claims.nbf === "number" && claims.nbf > seconds + 60) return false;
+		if (claims.iss !== access.team || !audience.includes(access.aud)) return null;
+		if (typeof claims.email !== "string" || !claims.email) return null;
+		if (typeof claims.exp !== "number" || claims.exp <= seconds) return null;
+		if (typeof claims.nbf === "number" && claims.nbf > seconds + 60) return null;
 
 		const jwk = (await fetchKeys(access.team)).find((key) => key.kid === kid);
-		if (!jwk) return false;
+		if (!jwk) return null;
 		const key = await crypto.subtle.importKey("jwk", jwk, RSA, false, ["verify"]);
 		const signed = new TextEncoder().encode(`${head}.${body}`);
-		return await crypto.subtle.verify(RSA, key, bytes(signature), signed);
+		const genuine = await crypto.subtle.verify(RSA, key, bytes(signature), signed);
+		return genuine ? claims.email : null;
 	} catch {
-		return false; // not a token, or its keys can't be had: closed
+		return null; // not a token, or its keys can't be had: closed
 	}
 }
 
