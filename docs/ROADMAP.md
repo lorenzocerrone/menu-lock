@@ -12,15 +12,15 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **Next: A.** Keep this line true.
 
-| Step                  | What it adds                                                    | Done when                                                        |
-| --------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- |
-| A. Meal history       | A record of what was cooked                                     | A meal whose day has passed is in the history                    |
-| B. Can Claude connect | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user         |
-| C. One app            | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away |
-| D. Households         | People, each in one household                                   | Two households see different plans; a stranger sees nothing      |
+| Step                  | What it adds                                                    | Done when                                                               |
+| --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| A. Meal history       | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
+| B. Can Claude connect | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
+| C. One app            | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
+| D. Households         | People, each in one household                                   | Two households see different plans; a stranger sees nothing             |
 | E. Household recipes  | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
-| F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                  |
-| Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                  |
+| F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
+| Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
 
 A comes first because it can't be made up afterwards: today the server forgets a day's
 meals once it has passed. B is early because E depends on it: recipes are edited only
