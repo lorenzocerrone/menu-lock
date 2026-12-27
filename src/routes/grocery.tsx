@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { memo } from "react";
 import { DATA } from "../dataset";
 import {
+	formatCleared,
 	formatDay,
 	formatExtra,
 	formatLeft,
@@ -32,7 +33,7 @@ import { PageTitle } from "../ui/PageTitle";
 import { Roll } from "../ui/Roll";
 import { Stamp } from "../ui/Stamp";
 import { buttonPaper } from "../ui/styles";
-import { copyText } from "../ui/toast";
+import { copyText, toast } from "../ui/toast";
 
 /**
  * Things to buy that are in no recipe: one line to type them, and the list of
@@ -93,22 +94,33 @@ function Extras() {
 	);
 }
 
-/** One line of the receipt: tap anywhere on it to stamp it. Re-renders only when its own tick changes. */
+/** A line is bought or at home: a tap you can feel, a longer one when it was the last to buy. */
+function clear(line: GroceryLine, how: "bought" | "have") {
+	const undo = store.getState().clearLine(line, how);
+	const { grocery } = store.getState();
+	const done = progress(groceryList(store.getState(), DATA), grocery.ticks).left === 0;
+	navigator.vibrate?.(done ? [10, 50, 25] : 8);
+	// Its extra has left the list, so there is no line to tap again.
+	if (undo) toast(formatCleared(line, how), { label: "Undo", run: undo });
+}
+
+/**
+ * One line of the receipt: tap it when it is bought, or "have it" when it is at
+ * home already. Struck through, a tap brings it back. Re-renders only when its
+ * own tick changes.
+ */
 const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) {
 	return (
-		<motion.li layout transition={spring}>
+		<motion.li layout transition={spring} className="flex items-center gap-2">
 			<button
 				type="button"
 				aria-pressed={on}
 				onClick={() => {
-					store.getState().toggleTick(line);
-					// A tap you can feel; a longer one when it was the last line to buy.
-					const { grocery } = store.getState();
-					const done =
-						!on && progress(groceryList(store.getState(), DATA), grocery.ticks).left === 0;
-					navigator.vibrate?.(done ? [10, 50, 25] : 8);
+					if (!on) return clear(line, "bought");
+					store.getState().bringBack(line);
+					navigator.vibrate?.(8);
 				}}
-				className={`flex min-h-11 w-full items-center gap-2.5 py-1 text-left ${on ? "text-faint" : ""}`}
+				className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 py-1 text-left ${on ? "text-faint" : ""}`}
 			>
 				<Stamp on={on} />
 				<span className="min-w-0 flex-1">
@@ -122,6 +134,20 @@ const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) 
 					<span className="block truncate text-[0.65rem] text-muted">{formatSources(line)}</span>
 				</span>
 			</button>
+			{on ? null : (
+				<button
+					type="button"
+					aria-label={`Have it: ${line.name}`}
+					onClick={() => clear(line, "have")}
+					className="group -mr-1 flex size-11 shrink-0 items-center justify-center text-muted"
+				>
+					<span className="border border-rule px-1 py-0.5 text-center text-[0.65rem] leading-tight group-active:text-sienna">
+						have
+						<br />
+						it
+					</span>
+				</button>
+			)}
 		</motion.li>
 	);
 });
@@ -132,6 +158,7 @@ export function GroceryPage() {
 	const grocery = useApp((s) => s.grocery);
 	const today = useApp((s) => s.today);
 	const setRange = useApp((s) => s.setRange);
+	const shopped = useApp((s) => s.purchases.length > 0);
 	const { aisles, left, total } = useGrocery();
 
 	const end = rangeEnd(grocery.range, plan, today);
@@ -157,7 +184,9 @@ export function GroceryPage() {
 
 			{total === 0 ? (
 				<div className="rounded-card border border-rule-soft bg-inset p-4 shadow-card">
-					<p className="font-mono text-muted text-sm">0 to buy. Suspicious.</p>
+					<p className="font-mono text-muted text-sm">
+						{shopped ? "0 to buy. All done." : "0 to buy. Suspicious."}
+					</p>
 					<Link to="/planner" className={`${buttonPaper} mt-3`}>
 						Pin some meals
 					</Link>
@@ -166,6 +195,7 @@ export function GroceryPage() {
 				<div className="receipt px-4 font-mono text-sm">
 					<p className="text-center font-bold tracking-[0.3em]">MENU.LOCK</p>
 					<p className="mt-1 text-center text-muted text-xs">{formatResolvedFrom(meals)}</p>
+					<p className="mt-1 text-center text-[0.65rem] text-muted">tap a line when it's bought</p>
 					{arrange(aisles, grocery.ticks).map((aisle) => (
 						<section key={aisle.name} aria-label={aisle.name}>
 							<h3 className="mt-4 border-rule border-t border-dashed pt-3 text-muted text-xs uppercase tracking-[0.2em]">

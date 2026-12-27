@@ -1,20 +1,31 @@
 /**
  * The household: one Durable Object that holds the plan, the extras and the
  * ticks, applies the changes phones send, one batch at a time, and tells every
- * connected phone. What a change means is in src/lib; this only stores and sends.
+ * connected phone. It also keeps every purchase. What a change means is in src/lib; this only stores and sends.
  */
 import { DurableObject } from "cloudflare:workers";
 import { DATA } from "../src/dataset";
 import type { Shared } from "../src/lib/edits";
-import { applyBatch, batchSchema, phoneDay, type ServerMessage } from "../src/lib/household";
+import {
+	applyBatch,
+	batchSchema,
+	notLater,
+	phoneDay,
+	type ServerMessage,
+	withoutTickedExtras,
+} from "../src/lib/household";
 import { EMPTY_PLAN } from "../src/lib/plan";
+import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { NO_TICKS } from "../src/lib/ticks";
-import type { Env } from "./handle";
+import { type Env, PURCHASES } from "./handle";
 
 /** Far more than any plan; a stored row may be 2 MB. */
 const MAX_STATE = 1_000_000;
 /** How long a batch is remembered, so that sending it again does nothing. */
 const REMEMBER_MS = 90 * 24 * 60 * 60_000;
+
+/** 2: with today's purchases, and extras leave when they are bought. */
+const SHAPE = 2;
 
 type Stored = { rev: number; shared: Shared };
 
@@ -30,14 +41,18 @@ export class Household extends DurableObject<Env> {
 				json TEXT NOT NULL
 			);
 			CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+			CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 		`);
 		// Answered without waking this object, so an open phone costs nothing.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 	}
 
 	override async fetch(request: Request): Promise<Response> {
-		if (request.headers.get("Upgrade") !== "websocket")
-			return Response.json(this.message(), { headers: { "Cache-Control": "no-store" } });
+		if (request.headers.get("Upgrade") !== "websocket") {
+			const bought = new URL(request.url).pathname === PURCHASES;
+			const body = bought ? this.purchases() : this.message();
+			return Response.json(body, { headers: { "Cache-Control": "no-store" } });
+		}
 		const { 0: phone, 1: server } = new WebSocketPair();
 		this.ctx.acceptWebSocket(server);
 		server.send(JSON.stringify(this.message()));
@@ -63,16 +78,29 @@ export class Household extends DurableObject<Env> {
 			return;
 		}
 
-		const today = phoneDay(batch.data.today, new Date(now).toISOString().slice(0, 10));
-		const json = JSON.stringify(applyBatch(shared, batch.data, today, DATA));
+		const today = phoneDay(batch.data.today, utcDate(now));
+		const edits = notLater(batch.data.edits, today);
+		const json = JSON.stringify(applyBatch(shared, { id, edits }, today, DATA));
 		if (json.length > MAX_STATE) return this.refuse(phone, id);
 
 		this.ctx.storage.transactionSync(() => {
 			sql.exec(
-				"INSERT OR REPLACE INTO state (id, shape, rev, json) VALUES (1, 1, ?, ?)",
+				"INSERT OR REPLACE INTO state (id, shape, rev, json) VALUES (1, ?, ?, ?)",
+				SHAPE,
 				rev + 1,
 				json,
 			);
+			for (const edit of edits) {
+				if (edit.do === "buy")
+					sql.exec(
+						"INSERT OR IGNORE INTO purchases (id, date, json) VALUES (?, ?, ?)",
+						edit.purchase.id,
+						edit.purchase.date,
+						JSON.stringify(edit.purchase),
+					);
+				if (edit.do === "unbuy")
+					for (const id of edit.ids) sql.exec("DELETE FROM purchases WHERE id = ?", id);
+			}
 			sql.exec("INSERT INTO batches (id, at) VALUES (?, ?)", id, now);
 			sql.exec("DELETE FROM batches WHERE at < ?", now - REMEMBER_MS);
 		});
@@ -94,19 +122,33 @@ export class Household extends DurableObject<Env> {
 
 	private read(): Stored {
 		const [row] = this.ctx.storage.sql
-			.exec<{ rev: number; json: string }>("SELECT rev, json FROM state")
+			.exec<{ shape: number; rev: number; json: string }>("SELECT shape, rev, json FROM state")
 			.toArray();
-		return row
-			? { rev: row.rev, shared: JSON.parse(row.json) }
-			: { rev: 0, shared: { plan: EMPTY_PLAN, ticks: NO_TICKS } };
+		if (!row)
+			return { rev: 0, shared: { plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: NO_PURCHASES } };
+		const shared = { purchases: NO_PURCHASES, ...JSON.parse(row.json) } as Shared;
+		const { rev } = row;
+		if (row.shape >= SHAPE) return { rev, shared };
+		// The day before, so no phone's own day is dropped early.
+		const day = utcDate(Date.now() - 24 * 60 * 60_000);
+		return { rev, shared: withoutTickedExtras(shared, day, DATA) };
+	}
+
+	/** Every purchase, oldest first. */
+	private purchases(): Purchase[] {
+		return this.ctx.storage.sql
+			.exec<{ json: string }>("SELECT json FROM purchases ORDER BY date, rowid")
+			.toArray()
+			.map(({ json }) => JSON.parse(json));
 	}
 
 	private message(done?: string): ServerMessage {
 		const { rev, shared } = this.read();
-		const { plan, ticks } = shared;
-		return { type: "state", rev, plan, ticks, ...(done === undefined ? {} : { done }) };
+		return { type: "state", rev, ...shared, ...(done === undefined ? {} : { done }) };
 	}
 }
+
+const utcDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 
 function parse(raw: string | ArrayBuffer): unknown {
 	if (typeof raw !== "string") return null;

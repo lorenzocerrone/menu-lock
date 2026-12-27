@@ -54,6 +54,7 @@ function line(over: Partial<GroceryLine> = {}): GroceryLine {
 		optional: false,
 		sources: [],
 		extra: false,
+		pending: false,
 		customQuantities: [],
 		...over,
 	};

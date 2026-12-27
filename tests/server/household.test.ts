@@ -4,12 +4,14 @@
  * storing, sending and sending again.
  */
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { globSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import type { Edit } from "../../src/lib/edits";
 import type { ServerMessage } from "../../src/lib/household";
+import type { Purchase } from "../../src/lib/purchases";
 
 const PORT = 8799;
 const HTTP = `http://localhost:${PORT}`;
@@ -87,6 +89,7 @@ it("starts empty, and tells every phone about a change", async () => {
 		rev: 0,
 		plan: { dates: {}, extras: [] },
 		ticks: {},
+		purchases: [],
 	});
 	expect((await b.next()).rev).toBe(0);
 
@@ -145,6 +148,30 @@ it("takes a phone's old plan only while the household has nothing", async () => 
 	expect(extras(answer)).not.toContain("from-before");
 });
 
+const history = async (): Promise<Purchase[]> => (await fetch(`${HTTP}/api/purchases`)).json();
+const buy = (id: string, date = today): Edit => ({
+	do: "buy",
+	purchase: { id, date, key: "milk", name: "Milk", unit: "ml", quantities: { total: 1000 } },
+});
+
+it("keeps every purchase with its date, and an undone one is gone", async () => {
+	const a = await phone();
+	await a.next();
+	a.send("buy-old", buy("last-week", "2026-01-02")); // sent late, from a phone without a connection
+	expect((await a.next()).purchases).toEqual([]); // phones get today's only
+	a.send("buy-now", buy("now"), buy("mistake"), buy("tomorrow", "2999-01-01"));
+	expect((await a.next()).purchases?.map((p) => p.id)).toEqual(["now", "mistake", "tomorrow"]);
+	a.send("buy-now", buy("now")); // the answer got lost
+	await a.next();
+	a.send("unbuy", { do: "unbuy", ids: ["mistake"] });
+	expect((await a.next()).purchases?.map((p) => p.id)).toEqual(["now", "tomorrow"]);
+	expect((await history()).map(({ id, date }) => [id, date])).toEqual([
+		["last-week", "2026-01-02"],
+		["now", today],
+		["tomorrow", today], // that phone's clock was wrong
+	]);
+});
+
 it("refuses what it can't read, says which, and carries on", async () => {
 	const a = await phone();
 	const { rev } = await a.next();
@@ -168,4 +195,31 @@ it("still serves the app, and has everything after a restart", async () => {
 	await stop();
 	await start();
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(before);
+	expect(await history()).toHaveLength(3);
+});
+
+it("opens what was stored before phase 2b, when ticked extras stayed on the list", async () => {
+	await stop();
+	const files = globSync(join(data, "**/*.sqlite")).filter((file) => !file.includes("metadata"));
+	let changed = 0;
+	for (const file of files) {
+		const db = new DatabaseSync(file);
+		if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'state'").get()) {
+			const extra = (id: string) => ({ id, item: { kind: "custom", name: id, quantity: null } });
+			const plan = { dates: {}, extras: [extra("ticked"), extra("to-buy")] };
+			const json = JSON.stringify({ plan, ticks: { "custom:ticked": {} } });
+			db.prepare("UPDATE state SET shape = 1, json = ?").run(json);
+			db.exec("DROP TABLE purchases");
+			changed++;
+		}
+		db.close();
+	}
+	expect(changed).toBe(1);
+	await start();
+	const a = await phone();
+	const state = await a.next();
+	expect(extras(state)).toEqual(["to-buy"]);
+	expect(state).toMatchObject({ ticks: {}, purchases: [] });
+	a.send("after", add("new"));
+	expect(extras(await a.next())).toEqual(["to-buy", "new"]);
 });

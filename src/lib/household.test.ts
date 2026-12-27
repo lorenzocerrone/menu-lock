@@ -1,20 +1,37 @@
 import { describe, expect, it } from "vitest";
 import type { Edit, Shared } from "./edits";
 import { fixtureData, recipeFile } from "./fixtures";
-import { applyBatch, batchSchema, phoneDay, rebuild } from "./household";
+import {
+	applyBatch,
+	batchSchema,
+	notLater,
+	phoneDay,
+	rebuild,
+	withoutTickedExtras,
+} from "./household";
 import { EMPTY_PLAN } from "./plan";
+import type { Purchase } from "./purchases";
 import { NO_TICKS } from "./ticks";
 
 const SUN = "2026-10-25";
 const MON = "2026-10-26";
 const TUE = "2026-10-27";
 const data = fixtureData([recipeFile("dal", 4, [{ ingredient: "onion", amount: 1 }])]);
-const nothing: Shared = { plan: EMPTY_PLAN, ticks: NO_TICKS };
+const nothing: Shared = { plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [] };
 const send = (shared: Shared, today: string, ...edits: Edit[]) =>
 	applyBatch(shared, { id: "b", edits }, today, data);
 
 const dal = (id: string, date: string): Edit => ({ do: "addMeal", id, date, recipe: "dal" });
 const onion: Edit = { do: "tick", key: "onion", quantities: { total: 150 } };
+
+const onions = (date: string): Purchase => ({
+	id: "p",
+	date,
+	key: "onion",
+	name: "Onion",
+	unit: "g",
+	quantities: { total: 150 },
+});
 
 describe("a batch", () => {
 	it("is applied in order, and past days drop off", () => {
@@ -33,6 +50,35 @@ describe("a batch", () => {
 	it("drops ticks for what nothing needs", () => {
 		expect(send(nothing, SUN, onion).ticks).toEqual({});
 	});
+});
+
+describe("purchases", () => {
+	it("are today's only; the server keeps the others", () => {
+		const sunday = send(nothing, SUN, { do: "buy", purchase: onions(SUN) });
+		expect(sunday.purchases).toHaveLength(1);
+		expect(send(sunday, MON, dal("a", MON)).purchases).toEqual([]);
+	});
+
+	it("can't be from the future", () => {
+		const buy = (date: string): Edit => ({ do: "buy", purchase: onions(date) });
+		expect(notLater([buy(TUE), buy(SUN), onion], MON)).toEqual([buy(MON), buy(SUN), onion]);
+	});
+});
+
+it("extras ticked before phase 2b leave the list, what else was ticked stays", () => {
+	const old = send(
+		nothing,
+		SUN,
+		dal("a", MON),
+		onion,
+		{ do: "addExtra", id: "soap", item: { kind: "custom", name: "Soap", quantity: null } },
+		{ do: "addExtra", id: "foil", item: { kind: "custom", name: "Foil", quantity: null } },
+		{ do: "tick", key: "custom:soap", quantities: {} },
+	);
+	const now = withoutTickedExtras(old, SUN, data);
+	expect(now.plan.extras.map((e) => e.id)).toEqual(["foil"]);
+	expect(now.ticks).toEqual({ onion: { total: 150 } });
+	expect(now.plan.dates).toEqual(old.plan.dates);
 });
 
 describe("what a phone sends", () => {
@@ -66,6 +112,9 @@ describe("what a phone sends", () => {
 			onion,
 			{ do: "tick", key: "custom:toilet paper", quantities: { '"1 pack"': 1 } },
 			{ do: "untick", key: "onion" },
+			{ do: "buy", purchase: onions(SUN) },
+			{ do: "buy", purchase: { ...onions(SUN), unit: null, planned: true, extra: true } },
+			{ do: "unbuy", ids: ["p"] },
 		];
 		expect(parse(edits).data?.edits).toEqual(edits);
 	});

@@ -6,25 +6,33 @@
  *
  *   { "version": 1, "plan": <planCodec.ts>,
  *     "grocery": { "ticks": { <line>: { <unit>: amount } }, "range": "all" | { "days": n } },
- *     "waiting": [{ "id", "edits": [<edits.ts>] }] }
+ *     "waiting": [{ "id", "edits": [<edits.ts>] }], "purchases": [<today's, purchases.ts>] }
  */
 import { z } from "zod";
 import type { Dictionary } from "./data";
 import type { IsoDate } from "./dates";
+import { purchaseSchema } from "./edits";
 import { DEFAULT_GROCERY, type GroceryState } from "./grocery";
 import { type WaitingBatch, waitingSchema } from "./household";
 import { EMPTY_PLAN, type EntryId, type Plan } from "./plan";
 import { fromWire, toWire } from "./planCodec";
+import { NO_PURCHASES, type Purchase } from "./purchases";
 
 /** Bump when the stored shape changes incompatibly; a build refuses payloads newer than it knows. */
 export const STORED_VERSION = 1;
 
-export type StoredState = { plan: Plan; grocery: GroceryState; waiting: WaitingBatch[] };
+export type StoredState = {
+	plan: Plan;
+	grocery: GroceryState;
+	waiting: WaitingBatch[];
+	purchases: readonly Purchase[];
+};
 
 export const NOTHING_STORED: StoredState = {
 	plan: EMPTY_PLAN,
 	grocery: DEFAULT_GROCERY,
 	waiting: [],
+	purchases: NO_PURCHASES,
 };
 
 const storedGrocery = z.object({
@@ -39,6 +47,8 @@ const stored = z.object({
 	grocery: storedGrocery.catch(DEFAULT_GROCERY),
 	// Missing in what was stored before the plan was shared.
 	waiting: z.array(z.unknown()).catch([]),
+	// Missing in what was stored before phase 2b.
+	purchases: z.array(purchaseSchema).catch([]),
 });
 
 export function encodeStored(state: StoredState): string {
@@ -47,6 +57,7 @@ export function encodeStored(state: StoredState): string {
 		plan: toWire(state.plan),
 		grocery: state.grocery,
 		waiting: state.waiting,
+		purchases: state.purchases,
 	});
 }
 
@@ -78,5 +89,6 @@ export function decodeStored(
 			const batch = waitingSchema.safeParse(raw);
 			return batch.success ? [batch.data] : [];
 		}),
+		purchases: parsed.data.purchases,
 	};
 }

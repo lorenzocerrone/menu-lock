@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyEdit, type Edit, type Shared } from "./edits";
 import { EMPTY_PLAN } from "./plan";
+import type { Purchase } from "./purchases";
 import { NO_TICKS } from "./ticks";
 
 const MON = "2026-10-26";
@@ -8,9 +9,19 @@ const TUE = "2026-10-27";
 const soap = { kind: "custom", name: "Soap", quantity: null } as const;
 const milk = { kind: "catalog", key: "milk", amount: 1, unit: "l" } as const;
 
+const bought: Purchase = {
+	id: "p1",
+	date: MON,
+	key: "onion",
+	name: "Onion",
+	unit: "g",
+	quantities: { total: 250 },
+	planned: true,
+};
+
 const apply = (shared: Shared, ...edits: Edit[]) => edits.reduce(applyEdit, shared);
 const start = apply(
-	{ plan: EMPTY_PLAN, ticks: NO_TICKS },
+	{ plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [] },
 	{ do: "addMeal", id: "dal", date: MON, recipe: "dal", servings: 6 },
 	{ do: "addMeal", id: "soup", date: MON, recipe: "soup" },
 	{ do: "addItem", id: "milk", date: TUE, item: milk, buy: false },
@@ -18,6 +29,7 @@ const start = apply(
 	{ do: "tick", key: "onion", quantities: { total: 250 } },
 	{ do: "addMeal", id: "changed", date: TUE, recipe: "dal" },
 	{ do: "changeMeal", id: "changed", change: { kind: "skip", key: "salt" } },
+	{ do: "buy", purchase: bought },
 );
 
 /** One of each, all of which change `start`. */
@@ -33,6 +45,8 @@ const EVERY: { [K in Edit["do"]]: Extract<Edit, { do: K }> } = {
 	resetChange: { do: "resetChange", id: "changed", key: "salt" },
 	tick: { do: "tick", key: "salt", quantities: {} },
 	untick: { do: "untick", key: "onion" },
+	buy: { do: "buy", purchase: { ...bought, id: "p2", extra: true } },
+	unbuy: { do: "unbuy", ids: ["p1"] },
 };
 
 describe("edits", () => {
@@ -52,6 +66,7 @@ describe("edits", () => {
 				extras: [{ id: "soap", item: soap }],
 			},
 			ticks: { onion: { total: 250 } },
+			purchases: [bought],
 		});
 	});
 

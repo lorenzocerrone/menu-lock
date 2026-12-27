@@ -44,6 +44,7 @@ describe("stored state", () => {
 			range: { days: 3 },
 		},
 		waiting: [],
+		purchases: [],
 	};
 
 	it("saves and loads under its key", () => {

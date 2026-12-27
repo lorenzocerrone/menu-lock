@@ -28,10 +28,17 @@ import {
 	setServings,
 } from "./plan";
 import { MAX_SERVINGS } from "./planCodec";
+import { addPurchase, keepPurchases, type Purchase } from "./purchases";
+import { SHOPPING_UNITS } from "./schema";
 import { type Quantities, type Ticks, tick, untick } from "./ticks";
 
 /** What the household shares. The day range is each phone's own. */
-export type Shared = { plan: Plan; ticks: Ticks };
+export type Shared = {
+	plan: Plan;
+	ticks: Ticks;
+	/** Today's only, so that they can be taken back. The server keeps them all. */
+	purchases: readonly Purchase[];
+};
 
 export type Edit =
 	/** `servings` absent: the recipe's own. */
@@ -52,7 +59,11 @@ export type Edit =
 	| { do: "resetChange"; id: EntryId; key: string }
 	/** Tick a grocery line, for the amounts it showed. */
 	| { do: "tick"; key: string; quantities: Quantities }
-	| { do: "untick"; key: string };
+	| { do: "untick"; key: string }
+	/** Record a purchase. It ticks nothing by itself. */
+	| { do: "buy"; purchase: Purchase }
+	/** Forget purchases that were a mistake. */
+	| { do: "unbuy"; ids: string[] };
 
 /*
  * Edits as they arrive from a phone. Only their shape is checked: a recipe or an
@@ -79,7 +90,20 @@ const change = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("swapFree"), key, name: text, quantity }),
 	z.object({ kind: z.literal("addFree"), key, name: text, quantity }),
 ]);
+const quantities = z.record(key, z.number().nonnegative());
+const yes = z.literal(true).exactOptional();
 const servings = z.number().int().min(1).max(MAX_SERVINGS);
+
+export const purchaseSchema = z.object({
+	id,
+	date,
+	key,
+	name: text,
+	unit: z.enum(SHOPPING_UNITS).nullable(),
+	quantities,
+	planned: yes,
+	extra: yes,
+}) satisfies z.ZodType<Purchase>;
 
 export const editSchema = z.discriminatedUnion("do", [
 	z.object({
@@ -110,18 +134,34 @@ export const editSchema = z.discriminatedUnion("do", [
 	z.object({
 		do: z.literal("tick"),
 		key,
-		quantities: z.record(key, z.number().nonnegative()),
+		quantities,
 	}),
 	z.object({ do: z.literal("untick"), key }),
+	z.object({
+		do: z.literal("buy"),
+		purchase: purchaseSchema,
+	}),
+	z.object({ do: z.literal("unbuy"), ids: z.array(id) }),
 ]) satisfies z.ZodType<Edit>;
 
 /** The state after an edit; the same one when it changes nothing. */
 export function applyEdit(shared: Shared, edit: Edit): Shared {
 	const plan = editPlan(shared.plan, edit);
-	let { ticks } = shared;
+	let { ticks, purchases } = shared;
 	if (edit.do === "tick") ticks = tick(ticks, edit.key, edit.quantities);
 	if (edit.do === "untick") ticks = untick(ticks, edit.key);
-	return plan === shared.plan && ticks === shared.ticks ? shared : { plan, ticks };
+	if (edit.do === "buy") purchases = addPurchase(purchases, edit.purchase);
+	if (edit.do === "unbuy") purchases = keepPurchases(purchases, (p) => !edit.ids.includes(p.id));
+	return same(shared, { plan, ticks, purchases });
+}
+
+/** `next`, or `shared` itself when nothing in it changed. */
+export function same(shared: Shared, next: Shared): Shared {
+	return next.plan === shared.plan &&
+		next.ticks === shared.ticks &&
+		next.purchases === shared.purchases
+		? shared
+		: next;
 }
 
 function editPlan(plan: Plan, edit: Edit): Plan {
@@ -148,6 +188,8 @@ function editPlan(plan: Plan, edit: Edit): Plan {
 			return editChanges(plan, edit.id, (changes) => withoutChange(changes, edit.key));
 		case "tick":
 		case "untick":
+		case "buy":
+		case "unbuy":
 			return plan;
 	}
 }

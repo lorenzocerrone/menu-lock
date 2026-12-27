@@ -350,7 +350,7 @@ test("household things have their own aisle and one name, and are not a meal's i
 	await field.fill("toilet paper 1 pack");
 	await field.press("Enter");
 	const household = page.getByRole("region", { name: "Household" });
-	await expect(household.getByRole("button")).toHaveCount(1);
+	await expect(household.getByRole("listitem")).toHaveCount(1);
 	await expect(row(page, "Toilet paper")).toContainText("2 packs");
 	await field.fill("dish soap");
 	await field.press("Enter");
@@ -435,20 +435,70 @@ test("a recipe's illustration travels between its card and its page", async ({ p
 });
 
 test("everything bought gets a stamp", async ({ page }) => {
+	const item = { name: "Matches", quantity: null };
 	await open(page, "/grocery", {
-		extras: [
-			{ name: "Matches", quantity: null },
-			{ name: "milk", amount: 1, unit: "l" },
-		],
+		dates: { [iso(1)]: [{ item, buy: true }] },
+		extras: [{ name: "milk", amount: 1, unit: "l" }],
 	});
 	await expect(page.getByText("ALL BOUGHT")).toHaveCount(0);
-	await row(page, "Matches").click();
+	await row(page, "Matches").click(); // on a day of the plan: it stays, struck through
 	await expect(page.getByText("1 / 2")).toBeVisible();
-	await row(page, "Milk").click();
+	await row(page, "Milk").click(); // on no day: it leaves
+	await expect(row(page, "Milk")).toHaveCount(0);
 	await expect(page.getByText("ALL BOUGHT")).toBeVisible();
 	await expect(page.getByRole("link", { name: "Grocery", exact: true })).toBeVisible(); // no badge left
-	await row(page, "Milk").click();
+	await row(page, "Matches").click();
 	await expect(page.getByText("ALL BOUGHT")).toHaveCount(0);
+});
+
+test("bought and have it: an extra leaves with an undo, a recipe's ingredient stays", async ({
+	page,
+}) => {
+	// 1 onion (150 g) for the stew, and 100 g more.
+	await open(page, "/grocery", {
+		dates: { [iso(0)]: ["beef_stew_wine_olives"] },
+		extras: [
+			{ name: "onion", amount: 100, unit: "g" },
+			{ name: "dish_soap", amount: 1 },
+		],
+	});
+	const extras = page.getByRole("list", { name: "Extras" }).getByRole("listitem");
+	const toast = page.getByTestId("toast");
+	const haveIt = (name: string) =>
+		page.getByRole("button", { name: `Have it: ${name}`, exact: true });
+
+	await row(page, "Dish soap").click();
+	await expect(row(page, "Dish soap")).toHaveCount(0);
+	await expect(extras).toHaveCount(1);
+	await expect(toast).toContainText("Dish soap: bought");
+	await toast.getByRole("button", { name: "Undo" }).click();
+	await expect(row(page, "Dish soap")).toContainText("1 bottle");
+	await expect(extras).toHaveCount(2);
+	await expect(toast).toBeEmpty();
+
+	await haveIt("Onion").click();
+	await expect(toast).toContainText("Onion: have it");
+	await expect(row(page, "Onion")).toHaveAttribute("aria-pressed", "true");
+	await expect(row(page, "Onion")).toContainText("150 g");
+	await expect(haveIt("Onion")).toHaveCount(0);
+	await expect(extras).toHaveCount(1);
+
+	// Only for the recipe: nothing left the list, so tapping it again is the undo.
+	await row(page, "Stewing beef").click();
+	await expect(row(page, "Stewing beef")).toHaveAttribute("aria-pressed", "true");
+	await expect(toast).toContainText("Onion");
+	await page.reload();
+	await expect(row(page, "Stewing beef")).toHaveAttribute("aria-pressed", "true");
+	await row(page, "Stewing beef").click();
+	await expect(row(page, "Stewing beef")).toHaveAttribute("aria-pressed", "false");
+});
+
+test("when the last extra is bought the list is done, not suspicious", async ({ page }) => {
+	await open(page, "/grocery", { extras: [{ name: "Matches", quantity: null }] });
+	await row(page, "Matches").click();
+	await expect(page.getByText("0 to buy. All done.")).toBeVisible();
+	await page.getByRole("button", { name: "Undo" }).click();
+	await expect(row(page, "Matches")).toBeVisible();
 });
 
 test.describe("with reduced motion", () => {

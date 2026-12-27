@@ -30,8 +30,13 @@ export function quantitiesOf(line: GroceryLine): Quantities {
 	return all;
 }
 
-/** Whether what was bought covers the line as it is now. */
+/** Whether a line is done with: what was bought covers it, and no extra on it is still to buy. */
 export function isTicked(ticks: Ticks, line: GroceryLine): boolean {
+	return !line.pending && covers(ticks, line);
+}
+
+/** Whether what was bought is as much as the line asks for. */
+export function covers(ticks: Ticks, line: GroceryLine): boolean {
 	const bought = ticks[line.key];
 	if (!bought) return false;
 	return Object.entries(quantitiesOf(line)).every(([unit, n]) => n <= (bought[unit] ?? -1));

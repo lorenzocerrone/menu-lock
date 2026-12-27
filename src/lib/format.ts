@@ -112,6 +112,11 @@ export function formatSources(line: GroceryLine): string {
 	return [...line.sources, ...(line.extra ? ["extra"] : [])].join(", ");
 }
 
+/** What just happened to a line that left the list: "Dish soap: bought". */
+export function formatCleared(line: Pick<GroceryLine, "name">, how: "bought" | "have"): string {
+	return `${line.name}: ${how === "bought" ? "bought" : "have it"}`;
+}
+
 /** The whole list as plain text, for copying. */
 export function formatText(aisles: readonly GroceryAisle[]): string {
 	if (aisles.length === 0) return "No meals selected yet.";
