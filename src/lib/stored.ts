@@ -70,7 +70,7 @@ function parseJson(raw: string): unknown {
 }
 
 /**
- * Read a stored payload as of `today` (past days drop off the plan). `null`
+ * Read a stored payload as of `today` (long past days drop off the plan). `null`
  * for garbage, or for a payload newer than this build understands. A plan that
  * can't be read comes back empty, a change that can't is dropped; the rest is kept.
  */

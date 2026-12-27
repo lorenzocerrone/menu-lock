@@ -22,6 +22,7 @@ import {
 	type ExtraEntry,
 	isEmpty,
 	isItem,
+	KEEP_PAST_DAYS,
 	type MealChange,
 	type MealEntry,
 	type Plan,
@@ -254,7 +255,7 @@ function readExtra(raw: z.infer<typeof wireExtra>, dictionary: Dictionary): Extr
 }
 
 /**
- * Read a stored plan as of `today`: days before today, days more than
+ * Read a stored plan as of `today`: days more than KEEP_PAST_DAYS ago or
  * PLAN_HORIZON_DAYS ahead and days without meals are dropped; a day, meal or
  * extra that can't be read is dropped and the rest kept; unknown recipe ids
  * are kept. `null` for anything that isn't a dated plan, and when nothing at
@@ -275,6 +276,7 @@ export function fromWire(
 
 	const idOf = idReader(newId);
 	const horizon = addDays(today, PLAN_HORIZON_DAYS);
+	const oldest = addDays(today, -KEEP_PAST_DAYS);
 	const dates: Record<IsoDate, MealEntry[]> = {};
 	for (const date of Object.keys(wire.dates ?? {}).sort()) {
 		const raw = wire.dates?.[date];
@@ -282,7 +284,7 @@ export function fromWire(
 			unreadable++;
 			continue;
 		}
-		if (raw.length === 0 || date < today) continue;
+		if (raw.length === 0 || date < oldest) continue;
 		if (date > horizon) {
 			unreadable++;
 			continue;

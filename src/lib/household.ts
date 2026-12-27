@@ -5,10 +5,10 @@
  */
 import { z } from "zod";
 import type { Data } from "./data";
-import { daysUntil, type IsoDate, isIsoDate } from "./dates";
+import { addDays, daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
 import { aggregate, allLines, lineKey, rangeEnd } from "./grocery";
-import { day, dropBefore, isItem, type Plan, plannedDates } from "./plan";
+import { day, dropBefore, isItem, KEEP_PAST_DAYS, type Plan, plannedDates } from "./plan";
 import { keepPurchases, type Purchase } from "./purchases";
 import { covers, pruneTicks, type Ticks } from "./ticks";
 
@@ -53,9 +53,12 @@ export type ServerMessage =
 	/** The batch can't be applied, now or later: don't send it again. */
 	| { type: "refused"; id: string };
 
-/** Without past days and purchases, and without the ticks of what nothing needs any more. */
+/**
+ * Without long past days and past purchases, and without the ticks of what nothing
+ * from today on needs. The last two weeks stay, for changes that arrive late.
+ */
 export function settle(shared: Shared, today: IsoDate, data: Data): Shared {
-	const plan = dropBefore(shared.plan, today);
+	const plan = dropBefore(shared.plan, addDays(today, -KEEP_PAST_DAYS));
 	const ticks = pruneTicks(shared.ticks, everything(plan, today, data));
 	const purchases = keepPurchases(shared.purchases, ({ date }) => date >= today);
 	return same(shared, { plan, ticks, purchases });

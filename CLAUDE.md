@@ -104,6 +104,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - No new features beyond the parity checklist unless the user asks. The non-goals in
   plan §1 are deliberate, except where `docs/ROADMAP.md` changes them.
 - Commits: small, `feat(scope): …` / `fix(scope): …` / `docs: …`.
+- When you find a bug, open a GitHub issue for it. Fix it in a pull request of its own that
+  closes the issue, never together with a feature (the user, 2026-12-27).
 - Every pull request body starts with its preview site:
   `**Preview:** https://<branch>-menu-lock.lorenzocerrone.workers.dev/`, with the branch
   name's `/` written as `-` (the user asked for this, 2026-11-14). Cloudflare builds it a

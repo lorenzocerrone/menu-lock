@@ -28,6 +28,7 @@ import {
 	type WaitingBatch,
 } from "../lib/household";
 import {
+	dropBefore,
 	type EntryId,
 	type Extra,
 	entries,
@@ -115,9 +116,10 @@ export function createAppStore(
 			(shared, batch) => applyBatch(shared, batch, today, data),
 			settle(base, today, data),
 		);
+		const shown = dropBefore(next.plan, today);
 		return {
 			...core,
-			plan: sameJson(plan, next.plan) ? plan : next.plan,
+			plan: sameJson(plan, shown) ? plan : shown,
 			grocery: sameJson(grocery.ticks, next.ticks) ? grocery : { ...grocery, ticks: next.ticks },
 			purchases: sameJson(purchases, next.purchases) ? purchases : next.purchases,
 		};
@@ -158,7 +160,7 @@ export function createAppStore(
 					const { rev, plan, ticks, purchases = NO_PURCHASES, done } = message;
 					let waiting = state.waiting.filter((batch) => batch.id !== done);
 					// Nobody has shared anything yet: this phone's plan is the household's.
-					const mine = rev === 0 ? rebuild(settle(state.base, state.today, data)) : [];
+					const mine = rev === 0 ? rebuild(upcoming(state.base, state.today, data)) : [];
 					if (mine.length > 0) waiting = [{ id: newId(), edits: mine, first: true }, ...waiting];
 					if (waiting.length === state.waiting.length) waiting = state.waiting;
 					return show({ ...state, base: { plan, ticks, purchases }, waiting });
@@ -213,6 +215,12 @@ export function createAppStore(
 		};
 	});
 }
+
+/** What there is from today on. */
+const upcoming = (shared: Shared, today: IsoDate, data: Data): Shared => {
+	const settled = settle(shared, today, data);
+	return { ...settled, plan: dropBefore(settled.plan, today) };
+};
 
 /** Plain data that says the same thing. */
 const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);

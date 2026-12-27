@@ -64,9 +64,10 @@ describe("stored state", () => {
 		});
 	});
 
-	it("drops the days that passed since it was stored", () => {
+	it("keeps days for two weeks after they passed, for late changes", () => {
 		const raw = encodeStored(sample());
-		expect(decode(raw, d(2))?.plan.dates).toEqual({});
-		expect(decode(raw, d(2))?.plan.extras).toHaveLength(1);
+		expect(decode(raw, d(2))?.plan.dates).toEqual(decode(raw, d(0))?.plan.dates);
+		expect(decode(raw, d(30))?.plan.dates).toEqual({});
+		expect(decode(raw, d(30))?.plan.extras).toHaveLength(1);
 	});
 });

@@ -226,7 +226,13 @@ export function clearMeals(plan: Plan): Plan {
 	return { ...plan, dates: {} };
 }
 
-/** Forget the days before `today`. Past meals are never shown or shopped for. */
+/**
+ * How long the shared plan keeps a day after it has passed. Nobody sees it, but a
+ * phone that was offline may still send a change to it: dinner moved to Friday.
+ */
+export const KEEP_PAST_DAYS = 14;
+
+/** The plan without the days before `today`: past meals are never shown or shopped for. */
 export function dropBefore(plan: Plan, today: IsoDate): Plan {
 	const kept = Object.entries(plan.dates).filter(([date]) => date >= today);
 	if (kept.length === Object.keys(plan.dates).length) return plan;

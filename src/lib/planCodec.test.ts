@@ -57,11 +57,14 @@ describe("plan wire format", () => {
 		expect(read(json)).toEqual(bare(plan));
 	});
 
-	it("drops past dates and empty days on decode, and rejects bad dates", () => {
+	it("drops days more than two weeks past and empty days on decode, and rejects bad dates", () => {
 		const plan = read(
-			'{"dates":{"2026-10-20":["old"],"2026-10-24":["yesterday"],"2026-10-25":["today"],"2026-10-28":[]}}',
+			'{"dates":{"2026-10-10":["old"],"2026-10-11":["two weeks"],"2026-10-25":["today"],"2026-10-28":[]}}',
 		);
-		expect(plan).toEqual({ dates: { "2026-10-25": [{ recipe: "today" }] }, extras: [] });
+		expect(plan).toEqual({
+			dates: { "2026-10-11": [{ recipe: "two weeks" }], "2026-10-25": [{ recipe: "today" }] },
+			extras: [],
+		});
 		expect(read('{"dates":{"tomorrow":[]}}')).toBeNull();
 		expect(read('{"dates":{"2026-02-30":["x"]}}')).toBeNull();
 	});
