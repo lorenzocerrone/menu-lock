@@ -111,7 +111,7 @@ function clear(line: GroceryLine, how: "bought" | "have") {
  */
 const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) {
 	return (
-		<motion.li layout transition={spring} className="flex items-center gap-2">
+		<motion.li layout transition={spring} className="relative">
 			<button
 				type="button"
 				aria-pressed={on}
@@ -120,7 +120,7 @@ const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) 
 					store.getState().bringBack(line);
 					navigator.vibrate?.(8);
 				}}
-				className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 py-1 text-left ${on ? "text-faint" : ""}`}
+				className={`flex min-h-13 w-full items-center gap-2.5 py-1 text-left ${on ? "text-faint" : ""}`}
 			>
 				<Stamp on={on} />
 				<span className="min-w-0 flex-1">
@@ -131,7 +131,9 @@ const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) 
 						<span className="mx-1.5 min-w-3 flex-1 -translate-y-1 border-rule border-b-2 border-dotted" />
 						<span className="shrink-0">{formatLineQuantity(line)}</span>
 					</span>
-					<span className="block truncate text-[0.65rem] text-muted">{formatSources(line)}</span>
+					<span className={`block truncate text-[0.65rem] text-muted ${on ? "" : "pr-16"}`}>
+						{formatSources(line)}
+					</span>
 				</span>
 			</button>
 			{on ? null : (
@@ -139,13 +141,9 @@ const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) 
 					type="button"
 					aria-label={`Have it: ${line.name}`}
 					onClick={() => clear(line, "have")}
-					className="group -mr-1 flex size-11 shrink-0 items-center justify-center text-muted"
+					className="absolute right-0 bottom-0 flex h-11 w-16 items-end justify-end pb-1.5 text-[0.65rem] text-muted active:text-sienna"
 				>
-					<span className="border border-rule px-1 py-0.5 text-center text-[0.65rem] leading-tight group-active:text-sienna">
-						have
-						<br />
-						it
-					</span>
+					<span className="border-rule border-b border-dotted">have it</span>
 				</button>
 			)}
 		</motion.li>
