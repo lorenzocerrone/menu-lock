@@ -12,6 +12,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { router } from "./router";
 import { store } from "./state/app";
+import { startSessionCheck } from "./state/session";
 import { startUrlSync } from "./state/urlSync";
 
 startUrlSync(router, store);
@@ -19,6 +20,7 @@ startUrlSync(router, store);
 // Offline after the first visit; a new version installs itself and reloads the page.
 // (The plan is in the address and in storage, so a reload loses nothing.)
 registerSW({ immediate: true });
+startSessionCheck();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");

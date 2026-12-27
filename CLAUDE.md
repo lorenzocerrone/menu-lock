@@ -11,6 +11,10 @@ parity checklist (§6), the phases (§8). Read the section you are working on be
 start. `docs/decisions.md` records what was decided and where the project stands; update
 it at the end of each phase and whenever a decision is made.
 
+**`docs/ROADMAP.md` is what comes next** (hosting on Cloudflare, a shared live list,
+cooking mode) and wins over the rewrite plan where they disagree. This file describes the
+app as it is now; update it in the pull request that ships a phase.
+
 ## Commands
 
 - `npm run dev`: dev server.
@@ -21,6 +25,8 @@ it at the end of each phase and whenever a decision is made.
   light + dark). **Run after any visual change and look at the images.** New screen:
   add it to `SCREENS` in `scripts/shots.ts`.
 - `npm run build`: production build into `dist/`.
+- `npm run deploy` / `npm run deploy:preview`: what Cloudflare runs after a push (see the
+  README). Not needed by hand.
 - `npm run schema`: regenerate `schema/*.json` after changing `src/lib/schema.ts`.
 - `npm run icons`: regenerate the icon PNGs after changing `public/icons/icon.svg`.
 
@@ -84,7 +90,7 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   `text-danger` (`text-faint` is for decoration and done things only).
 - Keep the dependency list as it is. Ask before adding a library.
 - No new features beyond the parity checklist unless the user asks. The non-goals in
-  plan §1 are deliberate.
+  plan §1 are deliberate, except where `docs/ROADMAP.md` changes them.
 - Commits: small, `feat(scope): …` / `fix(scope): …` / `docs: …`.
 - Every pull request body starts with its preview site:
   `**Preview:** https://lorenzocerrone.github.io/menu-lock/pr-preview/pr-<number>/`. The

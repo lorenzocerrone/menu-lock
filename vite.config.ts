@@ -8,6 +8,10 @@ import { defineConfig } from "vitest/config";
 // It only affects asset URLs: routing is in the hash, so links never need it.
 const base = process.env.BASE_PATH ?? "/";
 
+// Cloudflare builds every branch; all but main are previews and say so under the logo.
+const branch = process.env.WORKERS_CI_BRANCH;
+if (branch && branch !== "main") process.env.VITE_PREVIEW ??= branch;
+
 export default defineConfig({
 	base,
 	plugins: [
@@ -20,6 +24,9 @@ export default defineConfig({
 			// service worker of its own and can't be mistaken for the real app.
 			disable: !!process.env.VITE_PREVIEW,
 			registerType: "autoUpdate",
+			// Browsers fetch the manifest without cookies unless told to, and the login
+			// in front of the app would refuse it.
+			useCredentials: true,
 			injectRegister: false, // registered in src/main.tsx
 			includeAssets: ["icons/*", "images/*"],
 			manifest: {

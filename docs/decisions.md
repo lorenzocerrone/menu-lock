@@ -17,6 +17,32 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap phase 1: private hosting (started 2026-12-27)
+
+- **`workers.dev`**, not a domain of our own (the user). Static files only until phase 2a.
+- **Cloudflare builds from GitHub** (Workers Builds), so the public repo holds no deploy
+  secret. Wrangler is run at a pinned version through `npx`, not added as a dependency.
+- **Two Access rules**: the live address by hostname, because the per-Worker rule blocks
+  WebSockets; previews by the per-Worker "Previews only" rule. Phase 2a must revisit the
+  second one, or previews can't sync live.
+- **An expired login** is noticed by asking for `sw.js`, which is never cached
+  (`src/state/session.ts`): a redirect or a 401 shows "Sign in again" in the header. The
+  link goes to `/signin`, which the service worker doesn't answer, so it reaches the
+  login, and `public/_redirects` then returns to the app.
+- **Still to do**: test on both iPhones (first login, expired login, update, offline, the
+  home-screen icon), then redirect GitHub Pages and drop its previews.
+
+## The roadmap after the rewrite (2026-12-27)
+
+[`ROADMAP.md`](ROADMAP.md) holds the phases. What the user decided:
+
+- The shared list comes before cooking mode. Both phones are iPhones.
+- What a recipe needs stays on the list, struck through, until its meal is past; an extra
+  leaves as soon as it is marked bought, unless it is on a day of the plan: then it
+  stays struck through until that day has passed.
+- When the plan needs more than was bought, the whole line comes back, as now.
+- The day range stays per phone; the ticks are shared.
+
 ## Phase 1: design direction (2026-11-14)
 
 The brief was: paper and receipt texture dominant, with a sprinkle of lockfile /
