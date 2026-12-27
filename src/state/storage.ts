@@ -20,9 +20,6 @@ export function storageKey(preview: string | undefined): string {
 /** The branch in a preview build, undefined otherwise. */
 export const PREVIEW: string | undefined = import.meta.env.VITE_PREVIEW || undefined;
 
-/** True in the public static version: everything stays on this device and in the link. */
-export const LOCAL_ONLY: boolean = !!import.meta.env.VITE_LOCAL_ONLY;
-
 export const STORAGE_KEY = storageKey(PREVIEW);
 
 /** Where cooking-rs (same origin) kept its state; read once, for the import. */

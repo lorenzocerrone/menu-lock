@@ -64,12 +64,9 @@ One-time setup, in the Cloudflare dashboard:
 
 The emails are entered in Cloudflare only, never in this repo.
 
-## Deploy (GitHub Pages, the public static version)
+## The old static version
 
-The same code without a server: the plan stays on the device and in the link, and the
-header says "local only". Pushing to `main` runs `.github/workflows/deploy.yml`, which
-builds with the repo's base path and `VITE_LOCAL_ONLY`, and publishes `dist/` to the
-`gh-pages` branch.
-
-One-time setup: **Settings → Pages → Build and deployment → Source: Deploy from a
-branch → `gh-pages`, `/ (root)`**. The branch appears after the first deploy from `main`.
+`lorenzocerrone.github.io/menu-lock/` is a frozen copy from 2026-12-27, before the shared
+list: it keeps the plan on the device and in the link, and gets no updates. GitHub Pages
+serves it from the `gh-pages` branch, so keep that branch. Its last source is commit
+`dc6528e`.

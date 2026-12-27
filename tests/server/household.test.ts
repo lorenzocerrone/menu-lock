@@ -1,0 +1,161 @@
+/**
+ * The household server, run as Cloudflare runs it but on this machine, with its
+ * data in a folder of its own. What edits do is tested in src/lib; this is about
+ * storing, sending and sending again.
+ */
+import { type ChildProcess, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import type { Edit } from "../../src/lib/edits";
+import type { ServerMessage } from "../../src/lib/household";
+
+const PORT = 8799;
+const HTTP = `http://localhost:${PORT}`;
+const today = new Date().toISOString().slice(0, 10);
+const data = mkdtempSync(join(tmpdir(), "menu-lock-server-"));
+let server: ChildProcess;
+
+async function start(): Promise<void> {
+	const args = `run dev:server -- --port ${PORT} --persist-to ${data}`.split(" ");
+	server = spawn("npm", args, { stdio: "ignore", detached: true });
+	for (let i = 0; i < 200; i++) {
+		const up = await fetch(`${HTTP}/api/household`).catch(() => null);
+		if (up?.ok) return;
+		await new Promise((done) => setTimeout(done, 250));
+	}
+	throw new Error("the server did not start; try `npm run dev:server`");
+}
+async function stop(): Promise<void> {
+	if (!server?.pid || server.exitCode !== null) return;
+	const closed = new Promise((done) => server.once("exit", done));
+	process.kill(-server.pid, "SIGTERM"); // npm, wrangler and the runtime
+	await closed;
+}
+beforeAll(start);
+afterAll(async () => {
+	await stop();
+	rmSync(data, { recursive: true, force: true });
+});
+
+const open = new Set<WebSocket>();
+afterEach(() => {
+	for (const socket of open) socket.close();
+	open.clear();
+});
+
+/** A phone: what it sends, and what it is told, in order. */
+async function phone(origin = HTTP) {
+	const inbox: unknown[] = [];
+	const waiting: ((message: unknown) => void)[] = [];
+	// Node's WebSocket takes headers, unlike a browser's.
+	const socket = new WebSocket(`${HTTP.replace("http", "ws")}/api/household`, {
+		headers: { Origin: origin },
+	} as never);
+	open.add(socket);
+	socket.onmessage = ({ data }) => {
+		const message = data === "pong" ? data : JSON.parse(data);
+		const next = waiting.shift();
+		if (next) next(message);
+		else inbox.push(message);
+	};
+	await new Promise((done, failed) => {
+		socket.onopen = done;
+		socket.onerror = () => failed(new Error("refused"));
+	});
+	const next = <T = Extract<ServerMessage, { type: "state" }>>() =>
+		new Promise<T>((done) => {
+			if (inbox.length > 0) done(inbox.shift() as T);
+			else waiting.push(done as (message: unknown) => void);
+		});
+	const send = (id: string, ...edits: Edit[]) => socket.send(JSON.stringify({ id, today, edits }));
+	return { next, send, raw: (text: string) => socket.send(text) };
+}
+const add = (id: string): Edit => ({
+	do: "addExtra",
+	id,
+	item: { kind: "custom", name: id, quantity: null },
+});
+const extras = (state: { plan: { extras: { id: string }[] } }) =>
+	state.plan.extras.map((e) => e.id);
+
+it("starts empty, and tells every phone about a change", async () => {
+	const [a, b] = await Promise.all([phone(), phone()]);
+	expect(await a.next()).toEqual({
+		type: "state",
+		rev: 0,
+		plan: { dates: {}, extras: [] },
+		ticks: {},
+	});
+	expect((await b.next()).rev).toBe(0);
+
+	a.send("batch-1", add("soap"), { do: "tick", key: "custom:soap", quantities: {} });
+	const [toA, toB] = await Promise.all([a.next(), b.next()]);
+	expect(toA).toMatchObject({ rev: 1, done: "batch-1", ticks: { "custom:soap": {} } });
+	expect(extras(toA)).toEqual(["soap"]);
+	expect(toB).toEqual(toA);
+});
+
+it("applies a batch once, even when it is sent again after someone undid it", async () => {
+	const a = await phone();
+	const { rev } = await a.next();
+	a.send("add-candles", add("candles"));
+	await a.next();
+	a.send("remove-candles", { do: "remove", ids: ["candles"] });
+	await a.next();
+	a.send("add-candles", add("candles")); // the first answer got lost
+	const again = await a.next();
+	expect(again).toMatchObject({ rev: rev + 2, done: "add-candles" });
+	expect(extras(again)).not.toContain("candles");
+});
+
+it("keeps the changes two phones make at the same moment", async () => {
+	const phones = await Promise.all([phone(), phone()]);
+	await Promise.all(phones.map((p) => p.next()));
+	phones[0]?.send("at-once-1", add("left"));
+	phones[1]?.send("at-once-2", add("right"));
+	for (const p of phones) {
+		await p.next();
+		expect(extras(await p.next())).toEqual(expect.arrayContaining(["left", "right"]));
+	}
+});
+
+it("knows the recipes: a tick nothing needs is dropped, one for a planned meal stays", async () => {
+	const a = await phone();
+	await a.next();
+	a.send(
+		"plan-stew",
+		{ do: "addMeal", id: "stew", date: today, recipe: "beef_stew_wine_olives" },
+		{ do: "tick", key: "onion", quantities: { total: 1000 } },
+		{ do: "tick", key: "tofu", quantities: { total: 1000 } },
+	);
+	const { ticks } = await a.next();
+	expect(ticks.onion).toEqual({ total: 1000 });
+	expect(ticks).not.toHaveProperty("tofu");
+});
+
+it("refuses what it can't read, says which, and carries on", async () => {
+	const a = await phone();
+	const { rev } = await a.next();
+	a.raw("not json");
+	expect(await a.next<ServerMessage>()).toEqual({ type: "refused", id: "" });
+	a.raw(JSON.stringify({ id: "odd", today, edits: [add("ok"), { do: "explode" }] }));
+	expect(await a.next<ServerMessage>()).toEqual({ type: "refused", id: "odd" });
+	a.raw("ping");
+	expect(await a.next<string>()).toBe("pong");
+	expect(await (await fetch(`${HTTP}/api/household`)).json()).toMatchObject({ rev });
+});
+
+it("doesn't let another site connect", async () => {
+	await expect(phone("https://evil.example")).rejects.toThrow("refused");
+});
+
+it("still serves the app, and has everything after a restart", async () => {
+	expect(await (await fetch(HTTP)).text()).toContain("<title>");
+	const before = await (await fetch(`${HTTP}/api/household`)).json();
+	expect(extras(before)).toContain("soap");
+	await stop();
+	await start();
+	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(before);
+});

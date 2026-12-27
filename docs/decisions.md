@@ -50,6 +50,31 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   with salt "to taste" brought back salt that was already ticked.
 - Ticks stored by the previous version are not read: ticked lines come back once.
 
+**Cloudflare only** (the user): the static version is frozen, not deleted, and plan links
+go when the phones connect. Why and what it means: `ROADMAP.md`, "One version".
+
+**The server** (the third step; the app doesn't use it yet):
+
+- **One address, `/api/household`.** A WebSocket gives the whole state on connecting and
+  after every change; a plain GET gives it once. A plan is a few KB, so sending all of it
+  is simpler than sending differences and can't drift.
+- **Phones send batches of edits**, each with its own id. The server remembers the ids for
+  90 days and applies a batch once. Edits alone are safe to repeat only straight away:
+  "add candles", sent again after the other phone removed them, would bring them back.
+- **The server knows the recipes**, bundled with it (`vite.worker.config.ts`), so it can
+  drop the ticks of what nothing needs. It does so before a batch too, so last week's
+  onions don't count for a meal added today. It goes by the date on the phone, if that is
+  within a day of its own.
+- **A batch it can't read is refused whole**, and says so, so a phone doesn't send it for
+  ever.
+- **The server checks Cloudflare's login token itself** (`worker/access.ts`), so the data
+  stays closed if the login page is ever switched off by mistake. Cloudflare's `ctx.access`
+  doesn't work in a Worker that serves static files.
+- **No new libraries.** The server is tested by running it with `wrangler dev`, and the
+  few Cloudflare types are in `worker/cloudflare.d.ts`.
+- **Still to do for live previews:** their login rule covers the Worker, and that kind
+  blocks WebSockets. The live app's rule is by hostname and doesn't.
+
 ## Roadmap phase 1: private hosting (started 2026-12-27)
 
 - **`workers.dev`**, not a domain of our own (the user). Static files only until phase 2a.
@@ -64,8 +89,7 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   login, and `public/_redirects` then returns to the app.
 - **Live** at `menu-lock.lorenzocerrone.workers.dev` since 2026-12-27; the user reports it
   works.
-- **The static version stays** on GitHub Pages (the user), instead of redirecting. Its
-  header says "local only". Terms in `ROADMAP.md`, "Two versions, one codebase".
+- **The static version** on GitHub Pages is frozen; see phase 2a.
 - **Login sessions** last a month for the live app; previews have their own Access
   application with the same policy.
 - **Previews moved to Cloudflare**; the `pr-preview/` folder on `gh-pages` is gone.

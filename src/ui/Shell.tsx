@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { useGrocery } from "../state/app";
 import { SIGN_IN, useSignedOut } from "../state/session";
-import { LOCAL_ONLY, PREVIEW } from "../state/storage";
+import { PREVIEW } from "../state/storage";
 import { spring } from "./motion";
 import { Roll } from "./Roll";
 import { Toasts } from "./Toasts";
@@ -34,8 +34,6 @@ export function Shell({ children }: { children?: ReactNode }) {
 					</h1>
 					{PREVIEW ? (
 						<span className="font-mono text-muted text-xs">preview · {PREVIEW}</span>
-					) : LOCAL_ONLY ? (
-						<span className="font-mono text-muted text-xs">local only</span>
 					) : null}
 					{signedOut ? (
 						// A real page load, not a route: it has to reach the login.

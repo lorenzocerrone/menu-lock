@@ -3,17 +3,11 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
-// BASE_PATH is where the site is served from: "/" locally, "/menu-lock/" on
-// GitHub Pages.
-// It only affects asset URLs: routing is in the hash, so links never need it.
-const base = process.env.BASE_PATH ?? "/";
-
 // Cloudflare builds every branch; all but main are previews and say so under the logo.
 const branch = process.env.WORKERS_CI_BRANCH;
 if (branch && branch !== "main") process.env.VITE_PREVIEW ??= branch;
 
 export default defineConfig({
-	base,
 	plugins: [
 		react(),
 		tailwindcss(),
@@ -56,6 +50,6 @@ export default defineConfig({
 	],
 	preview: { port: 4173, strictPort: true },
 	test: {
-		include: ["src/**/*.test.{ts,tsx}"],
+		include: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts"],
 	},
 });

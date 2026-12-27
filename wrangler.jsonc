@@ -1,13 +1,27 @@
 {
 	"$schema": "https://www.unpkg.com/wrangler@4/config-schema.json",
-	// The Worker that serves the app at menu-lock.<subdomain>.workers.dev. Static files
-	// only: the server code arrives with the shared list (docs/ROADMAP.md, phase 2a).
-	// Who may open it is set in Cloudflare Access, not here.
+	// The Worker that serves the app at menu-lock.<subdomain>.workers.dev: the static files,
+	// and the household's shared list under /api (worker/). Who may open it is set in
+	// Cloudflare Access, not here.
 	"name": "menu-lock",
+	"main": "./dist-worker/index.js",
 	"compatibility_date": "2026-12-25",
-	"assets": { "directory": "./dist" },
+	"assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
 	"workers_dev": true,
 	"preview_urls": true,
-	// One preview per branch, with its own address (`wrangler preview`).
-	"previews": {}
+	"durable_objects": { "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }] },
+	"exports": { "Household": { "type": "durable-object", "storage": "sqlite" } },
+	// Which login to trust (worker/access.ts). Not secret: they are in the login page's address.
+	"vars": {
+		"ACCESS_TEAM": "https://damp-fire-1577.cloudflareaccess.com",
+		"ACCESS_AUD": "f49e71567ec275a3ff795ee185e38fd8446991be73dd5db9e9fdfe137599400e"
+	},
+	// One preview per branch, with its own address and its own empty household.
+	"previews": {
+		"durable_objects": { "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }] },
+		"vars": {
+			"ACCESS_TEAM": "https://damp-fire-1577.cloudflareaccess.com",
+			"ACCESS_AUD": "2496ba576ed6ed4e92a29a44637ad0a1f2eeacfc6f36eef847c2e50fe4142d24"
+		}
+	}
 }
