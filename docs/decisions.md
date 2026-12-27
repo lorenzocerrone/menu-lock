@@ -17,6 +17,22 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap phase 2a: the shared list (started 2026-12-27)
+
+**Stable ids** (the first step; nothing visible changes):
+
+- **Every meal and extra has an id**, 64 random bits from `src/state/newId.ts`. The plan's
+  operations and the store's actions take that id, never a day and a position, so a change
+  still finds its meal after someone else moved or removed others. One for a meal that is
+  gone does nothing. `src/lib` stays pure: whoever adds something passes the id in.
+- **Moving and reordering are one operation**, `moveMeal(plan, id, day, position)`.
+- **Links carry no ids** and are the same bytes as before; the copy in localStorage has
+  them. When the address holds the plan this device has stored (any reload), the stored
+  copy is used, so ids survive. A plan read from a link gets new ones.
+- **A planned meal's recipe page** is `#/recipe/<id>?meal=<meal id>` instead of a day and a
+  position. On another device that id means nothing, so the page shows the recipe's own
+  servings there; the plan in the link still opens.
+
 ## Roadmap phase 1: private hosting (started 2026-12-27)
 
 - **`workers.dev`**, not a domain of our own (the user). Static files only until phase 2a.
@@ -33,6 +49,8 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   works.
 - **The static version stays** on GitHub Pages (the user), instead of redirecting. Its
   header says "local only". Terms in `ROADMAP.md`, "Two versions, one codebase".
+- **Login sessions** last a month for the live app; previews have their own Access
+  application with the same policy.
 - **Previews moved to Cloudflare**; the `pr-preview/` folder on `gh-pages` is gone.
 
 ## The roadmap after the rewrite (2026-12-27)

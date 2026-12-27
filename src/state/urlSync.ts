@@ -15,6 +15,7 @@ import { DATA } from "../dataset";
 import { encodePlan, readPlanParam } from "../lib/planCodec";
 import type { router as appRouter } from "../router";
 import { toast } from "../ui/toast";
+import { newId } from "./newId";
 import { browserSessionStorage, loadAddresses, saveAddresses } from "./storage";
 import type { AppStore } from "./store";
 
@@ -70,7 +71,7 @@ export function startUrlSync(router: typeof appRouter, store: AppStore): void {
 		if (found === wanted()) return;
 		if (found !== undefined && (outside || !ours.has(found))) {
 			remember(found);
-			const { plan, passed } = readPlanParam(found, store.getState().today, DATA.dictionary);
+			const { plan, passed } = readPlanParam(found, store.getState().today, DATA.dictionary, newId);
 			if (passed) toast(PASSED_LINK);
 			if (plan) {
 				store.getState().loadPlan(plan);

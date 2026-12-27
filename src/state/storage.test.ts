@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fixtureData, recipeFile } from "../lib/fixtures";
+import { addMeal, bare, fixtureData, recipeFile } from "../lib/fixtures";
 import { DEFAULT_GROCERY } from "../lib/grocery";
-import { addMeal, EMPTY_PLAN } from "../lib/plan";
+import { EMPTY_PLAN } from "../lib/plan";
 import {
 	COOKING_RS_KEY,
 	loadAddresses,
@@ -81,7 +81,8 @@ describe("stored state", () => {
 			'{"version":3,"plan":{"dates":{"2026-10-26":["dal"]}},"grocery":{"omitted":["salt"]}}';
 		const storage = fakeStorage({ [COOKING_RS_KEY]: old });
 		const imported = loadStored(storage, TODAY, dictionary, "menu-lock.state");
-		expect(imported).toEqual({ plan: state.plan, grocery: DEFAULT_GROCERY });
+		expect(imported && bare(imported.plan)).toEqual(bare(state.plan));
+		expect(imported?.grocery).toEqual(DEFAULT_GROCERY);
 		// A preview never reads the real app's data.
 		expect(loadStored(storage, TODAY, dictionary, "menu-lock.pr-12.state")).toBeNull();
 		// Once menu.lock has its own state, cooking-rs's is ignored.

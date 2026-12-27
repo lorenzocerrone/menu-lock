@@ -138,3 +138,21 @@ test("ticks on a list of extras alone survive a reload", async ({ page }) => {
 	await page.reload();
 	await expect(row(page, "Milk")).toHaveAttribute("aria-pressed", "true");
 });
+
+test("a planned meal's recipe page survives a reload, and the meal being moved", async ({
+	page,
+}) => {
+	await open(page, "/planner", {
+		dates: { [iso(0)]: ["carbonara", { recipe: "carbonara", servings: 7 }] },
+	});
+	await page.getByRole("button", { name: "Spaghetti Carbonara serves 7" }).click();
+	await page.getByRole("button", { name: "Move up" }).click();
+	await page.getByRole("link", { name: "View recipe and steps" }).click();
+	const servings = page.getByRole("group", { name: "Servings" });
+	await expect(servings).toContainText("7");
+	await page.reload();
+	await expect(servings).toContainText("7");
+	// The link itself says nothing of ids.
+	const plan = new URLSearchParams(page.url().split("?")[1]).get("plan") ?? "";
+	expect(Buffer.from(plan, "base64url").toString()).not.toContain('"id"');
+});

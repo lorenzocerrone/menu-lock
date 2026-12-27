@@ -46,16 +46,17 @@ function Extras() {
 	const removeMeal = useApp((s) => s.removeMeal);
 	// The extras on a day that are to be bought, with where they are.
 	const planned = plannedDates(plan).flatMap((date) =>
-		day(plan, date).flatMap((meal, index) =>
-			isItem(meal) && meal.buy ? [{ date, index, item: meal.item }] : [],
+		day(plan, date).flatMap((meal) =>
+			isItem(meal) && meal.buy ? [{ id: meal.id, date, item: meal.item }] : [],
 		),
 	);
 	const rows = [
-		...plan.extras.map((item, index) => ({ item, when: null, remove: () => removeExtra(index) })),
-		...planned.map(({ item, date, index }) => ({
+		...plan.extras.map(({ id, item }) => ({ id, item, when: null, remove: () => removeExtra(id) })),
+		...planned.map(({ id, item, date }) => ({
+			id,
 			item,
 			when: formatDay(date, today),
-			remove: () => removeMeal(date, index),
+			remove: () => removeMeal(id),
 		})),
 	];
 
@@ -68,10 +69,10 @@ function Extras() {
 			<ExtraInput onAdd={addExtra} />
 			{rows.length > 0 ? (
 				<ul aria-label="Extras" className="mt-3">
-					{rows.map(({ item, when, remove }, i) => {
+					{rows.map(({ id, item, when, remove }) => {
 						const { name, quantity } = formatExtra(item, DATA.dictionary);
 						return (
-							<li key={i} className="flex min-h-11 items-center gap-3 border-rule-soft border-b">
+							<li key={id} className="flex min-h-11 items-center gap-3 border-rule-soft border-b">
 								<span className="min-w-0 flex-1 truncate">
 									{name}
 									{when ? <span className="font-mono text-muted text-xs"> · {when}</span> : null}

@@ -28,8 +28,20 @@ export type MealChange =
 	/** Add something that is not in the dictionary, as typed. `key` is `custom:<name>`. */
 	| { kind: "addFree"; key: string; name: string; quantity: string | null };
 
+/**
+ * What a meal or an extra is known by, for as long as it is on the plan: it
+ * stays the same when the meal moves or changes, and no two in a plan share
+ * one. Made by whoever adds it (src/state/newId.ts), so it is a parameter here.
+ */
+export type EntryId = string;
+
 /** A planned recipe. `servings` absent means the recipe's own; `changes` absent means none. */
-export type RecipeMeal = { recipe: string; servings?: number; changes?: MealChange[] };
+export type RecipeMeal = {
+	id: EntryId;
+	recipe: string;
+	servings?: number;
+	changes?: MealChange[];
+};
 
 /**
  * An extra on a day: the same thing as a grocery extra (a dictionary
@@ -37,7 +49,7 @@ export type RecipeMeal = { recipe: string; servings?: number; changes?: MealChan
  * plan. `buy`: it is on the grocery list, as extras are; without it, it is on
  * the plan only.
  */
-export type ItemMeal = { item: Extra; buy?: true };
+export type ItemMeal = { id: EntryId; item: Extra; buy?: true };
 
 /** One thing planned on a day. */
 export type MealEntry = RecipeMeal | ItemMeal;
@@ -53,8 +65,11 @@ export type Extra =
 	/** Anything else. The quantity is free text, shown as typed. */
 	| { kind: "custom"; name: string; quantity: string | null };
 
+/** An extra on the plan but on no day. */
+export type ExtraEntry = { id: EntryId; item: Extra };
+
 /** Days without meals are never stored. */
-export type Plan = { dates: Record<IsoDate, MealEntry[]>; extras: Extra[] };
+export type Plan = { dates: Record<IsoDate, MealEntry[]>; extras: ExtraEntry[] };
 
 export const EMPTY_PLAN: Plan = { dates: {}, extras: [] };
 
@@ -70,6 +85,19 @@ export function plannedDates(plan: Plan): IsoDate[] {
 /** The meals planned for `date` (empty when none). */
 export function day(plan: Plan, date: IsoDate): readonly MealEntry[] {
 	return plan.dates[date] ?? [];
+}
+
+/** Where a meal is on the plan, or `null` when it isn't (any more). */
+export function findMeal(
+	plan: Plan,
+	id: EntryId,
+): { date: IsoDate; index: number; meal: MealEntry } | null {
+	for (const [date, meals] of Object.entries(plan.dates)) {
+		const index = meals.findIndex((meal) => meal.id === id);
+		const meal = meals[index];
+		if (meal) return { date, index, meal };
+	}
+	return null;
 }
 
 /** Every meal, in date order and each day's order. */
@@ -108,11 +136,12 @@ function withDay(plan: Plan, date: IsoDate, meals: MealEntry[]): Plan {
 export function addMeal(
 	plan: Plan,
 	date: IsoDate,
+	id: EntryId,
 	recipe: string,
 	servings?: number,
 	recipeServings?: number,
 ): Plan {
-	const meal: RecipeMeal = { recipe };
+	const meal: RecipeMeal = { id, recipe };
 	if (servings !== undefined && servings !== recipeServings) meal.servings = servings;
 	return withDay(plan, date, [...day(plan, date), meal]);
 }
@@ -150,9 +179,8 @@ export function isRelated(a: Plan, b: Plan): boolean {
 	const recipes = (plan: Plan) =>
 		entries(plan).flatMap((meal) => (isItem(meal) ? [] : [meal.recipe]));
 	const extras = (plan: Plan) =>
-		[...entries(plan).flatMap((meal) => (isItem(meal) ? [meal.item] : [])), ...plan.extras].map(
-			(extra) =>
-				extra.kind === "catalog" ? extra.key : `custom:${extra.name.trim().toLowerCase()}`,
+		[...entries(plan).filter(isItem), ...plan.extras].map(({ item }) =>
+			item.kind === "catalog" ? item.key : `custom:${item.name.trim().toLowerCase()}`,
 		);
 	const both = recipes(a).length > 0 && recipes(b).length > 0;
 	const ids = both ? recipes : extras;
@@ -160,88 +188,60 @@ export function isRelated(a: Plan, b: Plan): boolean {
 	return ids(b).some((id) => inA.has(id));
 }
 
+/** The plan with one meal replaced, or taken out (`null`). The same plan when it isn't there. */
+function withMeal(plan: Plan, id: EntryId, change: (meal: MealEntry) => MealEntry | null): Plan {
+	const found = findMeal(plan, id);
+	if (!found) return plan;
+	const next = change(found.meal);
+	if (next === found.meal) return plan;
+	const meals = [...day(plan, found.date)];
+	meals.splice(found.index, 1, ...(next ? [next] : []));
+	return withDay(plan, found.date, meals);
+}
+
 /** Append an extra to a day. */
-export function addItem(plan: Plan, date: IsoDate, item: Extra, buy: boolean): Plan {
+export function addItem(plan: Plan, date: IsoDate, id: EntryId, item: Extra, buy: boolean): Plan {
 	if (item.kind === "custom" && item.name.trim() === "") return plan;
-	return withDay(plan, date, [...day(plan, date), buy ? { item, buy: true } : { item }]);
+	return withDay(plan, date, [...day(plan, date), buy ? { id, item, buy: true } : { id, item }]);
 }
 
 /** Replace a day's ingredient (its amount or quantity changed), or whether it is on the grocery list. */
-export function setItem(
-	plan: Plan,
-	date: IsoDate,
-	index: number,
-	change: { item?: Extra; buy?: boolean },
-): Plan {
-	const meals = day(plan, date);
-	const meal = meals[index];
-	if (!meal || !isItem(meal)) return plan;
-	const item = change.item ?? meal.item;
-	const buy = change.buy ?? meal.buy ?? false;
-	if (item === meal.item && buy === (meal.buy ?? false)) return plan;
-	const next: ItemMeal = buy ? { item, buy: true } : { item };
-	return withDay(
-		plan,
-		date,
-		meals.map((m, i) => (i === index ? next : m)),
-	);
+export function setItem(plan: Plan, id: EntryId, change: { item?: Extra; buy?: boolean }): Plan {
+	return withMeal(plan, id, (meal) => {
+		if (!isItem(meal)) return meal;
+		const item = change.item ?? meal.item;
+		const buy = change.buy ?? meal.buy ?? false;
+		if (item === meal.item && buy === (meal.buy ?? false)) return meal;
+		return buy ? { id, item, buy: true } : { id, item };
+	});
 }
 
 /** Replace a planned recipe's ingredient changes (an empty list means none). */
-export function setChanges(plan: Plan, date: IsoDate, index: number, changes: MealChange[]): Plan {
-	const meals = day(plan, date);
-	const meal = meals[index];
-	if (!meal || isItem(meal)) return plan;
-	const next: RecipeMeal = { recipe: meal.recipe };
-	if (meal.servings !== undefined) next.servings = meal.servings;
-	if (changes.length > 0) next.changes = changes;
-	return withDay(
-		plan,
-		date,
-		meals.map((m, i) => (i === index ? next : m)),
-	);
+export function setChanges(plan: Plan, id: EntryId, changes: MealChange[]): Plan {
+	return withMeal(plan, id, (meal) => {
+		if (isItem(meal)) return meal;
+		const { changes: _, ...rest } = meal;
+		return changes.length > 0 ? { ...rest, changes } : rest;
+	});
 }
 
-/** Remove the `index`-th meal of a day. A day left without meals is dropped. */
-export function removeMeal(plan: Plan, date: IsoDate, index: number): Plan {
-	const meals = day(plan, date);
-	if (!meals[index]) return plan;
-	return withDay(
-		plan,
-		date,
-		meals.filter((_, i) => i !== index),
-	);
+/** Remove a meal. A day left without meals is dropped. */
+export function removeMeal(plan: Plan, id: EntryId): Plan {
+	return withMeal(plan, id, () => null);
 }
 
 /**
- * Move the `index`-th meal of `from` to another day, keeping its servings: to
- * the end, or to position `toIndex`. Returns the new plan and where the meal
- * landed, or `null` (nothing to do) for a missing meal or the same day.
+ * Put a meal on a day, keeping everything about it: at position `toIndex` among
+ * that day's other meals, or at the end. Its own day is fine: that reorders it.
  */
-export function moveMeal(
-	plan: Plan,
-	from: IsoDate,
-	index: number,
-	to: IsoDate,
-	toIndex?: number,
-): { plan: Plan; index: number } | null {
-	const meal = day(plan, from)[index];
-	if (from === to || !meal) return null;
-	const target = [...day(plan, to)];
+export function moveMeal(plan: Plan, id: EntryId, to: IsoDate, toIndex?: number): Plan {
+	const found = findMeal(plan, id);
+	if (!found) return plan;
+	const target = day(plan, to).filter((meal) => meal.id !== id);
 	const at = Math.max(0, Math.min(toIndex ?? target.length, target.length));
-	target.splice(at, 0, meal);
-	const without = removeMeal(plan, from, index);
-	return { plan: withDay(without, to, target), index: at };
-}
-
-/** Move a meal within its day from position `from` to position `to`. */
-export function reorderMeal(plan: Plan, date: IsoDate, from: number, to: number): Plan {
-	const meals = [...day(plan, date)];
-	const meal = meals[from];
-	if (!meal || from === to || to < 0 || to >= meals.length) return plan;
-	meals.splice(from, 1);
-	meals.splice(to, 0, meal);
-	return withDay(plan, date, meals);
+	if (to === found.date && at === found.index) return plan;
+	target.splice(at, 0, found.meal);
+	return withDay(removeMeal(plan, id), to, target);
 }
 
 /**
@@ -250,24 +250,17 @@ export function reorderMeal(plan: Plan, date: IsoDate, from: number, to: number)
  */
 export function setServings(
 	plan: Plan,
-	date: IsoDate,
-	index: number,
+	id: EntryId,
 	servings: number | undefined,
 	recipeServings?: number,
 ): Plan {
-	const meals = day(plan, date);
-	const meal = meals[index];
-	if (!meal || isItem(meal)) return plan;
-	const wanted = servings === undefined || servings === recipeServings ? undefined : servings;
-	if (wanted === meal.servings) return plan;
-	const next: RecipeMeal = { recipe: meal.recipe };
-	if (wanted !== undefined) next.servings = wanted;
-	if (meal.changes) next.changes = meal.changes;
-	return withDay(
-		plan,
-		date,
-		meals.map((m, i) => (i === index ? next : m)),
-	);
+	return withMeal(plan, id, (meal) => {
+		if (isItem(meal)) return meal;
+		const wanted = servings === recipeServings ? undefined : servings;
+		if (wanted === meal.servings) return meal;
+		const { servings: _, ...rest } = meal;
+		return wanted === undefined ? rest : { ...rest, servings: wanted };
+	});
 }
 
 /** Remove every meal, keeping the extras. */
@@ -282,11 +275,11 @@ export function dropBefore(plan: Plan, today: IsoDate): Plan {
 	return { ...plan, dates: Object.fromEntries(kept) };
 }
 
-export function addExtra(plan: Plan, extra: Extra): Plan {
-	return { ...plan, extras: [...plan.extras, extra] };
+export function addExtra(plan: Plan, id: EntryId, item: Extra): Plan {
+	return { ...plan, extras: [...plan.extras, { id, item }] };
 }
 
-export function removeExtra(plan: Plan, index: number): Plan {
-	if (!plan.extras[index]) return plan;
-	return { ...plan, extras: plan.extras.filter((_, i) => i !== index) };
+export function removeExtra(plan: Plan, id: EntryId): Plan {
+	const extras = plan.extras.filter((extra) => extra.id !== id);
+	return extras.length === plan.extras.length ? plan : { ...plan, extras };
 }

@@ -11,6 +11,7 @@ import { type GroceryAisle, progress } from "../lib/grocery";
 import { readPlanParam } from "../lib/planCodec";
 import { resolveInitial } from "../lib/stored";
 import { toast } from "../ui/toast";
+import { newId } from "./newId";
 import { browserStorage, loadStored, saveStored } from "./storage";
 import { type AppState, createAppStore, groceryList } from "./store";
 import { PASSED_LINK } from "./urlSync";
@@ -24,7 +25,7 @@ function planInAddress(): string | null {
 const today = localIsoDate(new Date());
 const storage = browserStorage();
 const inAddress = planInAddress();
-const opened = inAddress === null ? null : readPlanParam(inAddress, today, DATA.dictionary);
+const opened = inAddress === null ? null : readPlanParam(inAddress, today, DATA.dictionary, newId);
 
 /**
  * A plan in the URL wins; else the last plan stored on this device; else empty.
@@ -34,6 +35,7 @@ export const store = createAppStore(
 	DATA,
 	today,
 	resolveInitial(opened?.plan ?? null, loadStored(storage, today, DATA.dictionary)),
+	newId,
 );
 if (opened?.passed) toast(PASSED_LINK);
 

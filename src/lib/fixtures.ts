@@ -1,5 +1,8 @@
 /** Test fixtures shared by the logic tests. Not imported by the app. */
 import { type Data, loadData, type RecipeFile } from "./data";
+import type { IsoDate } from "./dates";
+import type { EntryId, Extra, MealChange, Plan } from "./plan";
+import * as plans from "./plan";
 
 /** A small dictionary shared by the logic tests. */
 export const DICTIONARY = {
@@ -75,4 +78,51 @@ export function fixtureData(files: RecipeFile[], dictionary: unknown = DICTIONAR
 	const { data, problems } = loadData(dictionary, files);
 	if (!data) throw new Error(`fixture does not load:\n${problems.join("\n")}`);
 	return data;
+}
+
+let made = 0;
+/** A new id, as src/state/newId.ts gives the app. */
+export const testId = (): EntryId => `test-${++made}`;
+
+/*
+ * The plan's operations for tests that are not about ids: what is added gets a
+ * new one, and what is changed is found by its place.
+ */
+export const addMeal = (
+	plan: Plan,
+	date: IsoDate,
+	recipe: string,
+	servings?: number,
+	recipeServings?: number,
+): Plan => plans.addMeal(plan, date, testId(), recipe, servings, recipeServings);
+export const addItem = (plan: Plan, date: IsoDate, item: Extra, buy: boolean): Plan =>
+	plans.addItem(plan, date, testId(), item, buy);
+export const addExtra = (plan: Plan, item: Extra): Plan => plans.addExtra(plan, testId(), item);
+
+/** The id of the `index`-th meal of a day; throws when there is none. */
+export function idAt(plan: Plan, date: IsoDate, index: number): EntryId {
+	const meal = plans.day(plan, date)[index];
+	if (!meal) throw new Error(`no meal ${index} on ${date}`);
+	return meal.id;
+}
+export const setServings = (
+	plan: Plan,
+	date: IsoDate,
+	index: number,
+	servings: number | undefined,
+	recipeServings?: number,
+): Plan => plans.setServings(plan, idAt(plan, date, index), servings, recipeServings);
+export const setChanges = (plan: Plan, date: IsoDate, index: number, changes: MealChange[]): Plan =>
+	plans.setChanges(plan, idAt(plan, date, index), changes);
+
+const withoutId = <T extends { id: EntryId }>({ id: _, ...rest }: T): Omit<T, "id"> => rest;
+
+/** What is on a plan, without the ids: for comparing two that were made apart. */
+export function bare(plan: Plan) {
+	return {
+		dates: Object.fromEntries(
+			Object.entries(plan.dates).map(([date, meals]) => [date, meals.map(withoutId)]),
+		),
+		extras: plan.extras.map(({ item }) => item),
+	};
 }

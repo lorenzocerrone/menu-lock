@@ -7,6 +7,7 @@ import type { Dictionary } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
 import { DEFAULT_GROCERY } from "../lib/grocery";
 import { decodeStored, encodeStored, importCookingRsPlan, type StoredState } from "../lib/stored";
+import { newId } from "./newId";
 
 /**
  * The key this build stores its state under. A preview gets its own, so it never
@@ -57,10 +58,10 @@ export function loadStored(
 ): StoredState | null {
 	if (!storage) return null;
 	const raw = read(storage, key);
-	if (raw !== null) return decodeStored(raw, today, dictionary);
+	if (raw !== null) return decodeStored(raw, today, dictionary, newId);
 	if (key !== storageKey(undefined)) return null;
 	const old = read(storage, COOKING_RS_KEY);
-	const plan = old === null ? null : importCookingRsPlan(old, today, dictionary);
+	const plan = old === null ? null : importCookingRsPlan(old, today, dictionary, newId);
 	return plan ? { plan, grocery: DEFAULT_GROCERY } : null;
 }
 

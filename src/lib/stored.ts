@@ -3,15 +3,15 @@
  * the last plan opened on this device (so the home-screen icon comes back to
  * it) and this device's grocery state, which is never shared.
  *
- *   { "version": 1, "plan": <wire plan>,
+ *   { "version": 1, "plan": <wire plan, with ids>,
  *     "grocery": { "checked": [{ "key", "amount", "aside", "custom" }], "range": "all" | { "days": n } } }
  */
 import { z } from "zod";
 import type { Dictionary } from "./data";
 import type { IsoDate } from "./dates";
 import { clearChecked, DEFAULT_GROCERY, type GroceryState } from "./grocery";
-import { EMPTY_PLAN, isRelated, type Plan } from "./plan";
-import { fromWire, toWire } from "./planCodec";
+import { EMPTY_PLAN, type EntryId, isRelated, type Plan } from "./plan";
+import { encodePlan, fromWire, toStored } from "./planCodec";
 
 /** Bump when the stored shape changes incompatibly; a build refuses payloads newer than it knows. */
 export const STORED_VERSION = 1;
@@ -44,7 +44,7 @@ const stored = z.object({
 export function encodeStored(state: StoredState): string {
 	return JSON.stringify({
 		version: STORED_VERSION,
-		plan: toWire(state.plan),
+		plan: toStored(state.plan),
 		grocery: state.grocery,
 	});
 }
@@ -66,11 +66,12 @@ export function decodeStored(
 	raw: string,
 	today: IsoDate,
 	dictionary: Dictionary,
+	newId: () => EntryId,
 ): StoredState | null {
 	const parsed = stored.safeParse(parseJson(raw));
 	if (!parsed.success || parsed.data.version > STORED_VERSION) return null;
 	return {
-		plan: fromWire(parsed.data.plan ?? {}, today, dictionary) ?? EMPTY_PLAN,
+		plan: fromWire(parsed.data.plan ?? {}, today, dictionary, newId) ?? EMPTY_PLAN,
 		grocery: parsed.data.grocery,
 	};
 }
@@ -84,10 +85,11 @@ export function importCookingRsPlan(
 	raw: string,
 	today: IsoDate,
 	dictionary: Dictionary,
+	newId: () => EntryId,
 ): Plan | null {
 	const json = parseJson(raw);
 	if (typeof json !== "object" || json === null || !("plan" in json)) return null;
-	return fromWire(json.plan, today, dictionary);
+	return fromWire(json.plan, today, dictionary, newId);
 }
 
 /**
@@ -100,6 +102,8 @@ export function importCookingRsPlan(
 export function resolveInitial(urlPlan: Plan | null, storedState: StoredState | null): StoredState {
 	const grocery = storedState?.grocery ?? DEFAULT_GROCERY;
 	if (urlPlan === null) return { plan: storedState?.plan ?? EMPTY_PLAN, grocery };
+	// The plan this device already has (any reload): the stored copy, which has the ids.
+	if (storedState && encodePlan(urlPlan) === encodePlan(storedState.plan)) return storedState;
 	const related = storedState !== null && isRelated(urlPlan, storedState.plan);
 	return { plan: urlPlan, grocery: related ? grocery : clearChecked(grocery) };
 }
