@@ -1,0 +1,114 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { type Env, handle } from "./handle";
+
+const TEAM = "https://team.cloudflareaccess.com";
+const NOW = Date.UTC(2026, 11, 27, 12);
+const RSA = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
+const URL_ = "https://menu-lock.example.workers.dev/api/household";
+
+const encode = (data: string | ArrayBuffer) => Buffer.from(data as string).toString("base64url");
+const makeKey = () =>
+	crypto.subtle.generateKey(
+		{ ...RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) },
+		true,
+		["sign", "verify"],
+	);
+
+let ours: CryptoKeyPair;
+let theirs: CryptoKeyPair;
+let keys: (JsonWebKey & { kid: string })[];
+beforeAll(async () => {
+	[ours, theirs] = await Promise.all([makeKey(), makeKey()]);
+	keys = [{ ...(await crypto.subtle.exportKey("jwk", ours.publicKey)), kid: "k1" }];
+});
+
+const CLAIMS = { iss: TEAM, aud: ["app"], exp: NOW / 1000 + 60, nbf: NOW / 1000 - 60 };
+async function token(claims: object = {}, head: object = {}, by = ours): Promise<string> {
+	const signed = [
+		{ alg: "RS256", kid: "k1", ...head },
+		{ ...CLAIMS, ...claims },
+	]
+		.map((part) => encode(JSON.stringify(part)))
+		.join(".");
+	const signature = await crypto.subtle.sign(RSA, by.privateKey, new TextEncoder().encode(signed));
+	return `${signed}.${encode(signature)}`;
+}
+
+let reached = 0;
+const env: Env = {
+	HOUSEHOLD: {
+		getByName: () => ({
+			fetch: async () => {
+				reached++;
+				return new Response("the plan");
+			},
+		}),
+	},
+	ACCESS_TEAM: TEAM,
+	ACCESS_AUD: "app",
+};
+/** The status, and whether the household was reached. */
+async function ask(
+	jwt: string | null,
+	headers: Record<string, string> = {},
+	more: Partial<Env> = {},
+	url = URL_,
+	method = "GET",
+) {
+	reached = 0;
+	const request = new Request(url, { method });
+	// Read back by `handle`, but forbidden to set on a browser-like Request.
+	const all = new Headers({ ...headers, ...(jwt ? { "Cf-Access-Jwt-Assertion": jwt } : {}) });
+	Object.defineProperty(request, "headers", { value: all });
+	const { status } = await handle(request, { ...env, ...more }, async () => keys, NOW);
+	return [status, reached];
+}
+
+describe("the server", () => {
+	it("lets a signed-in request through", async () => {
+		expect(await ask(await token())).toEqual([200, 1]);
+		expect(await ask(await token({ aud: "app" }))).toEqual([200, 1]);
+	});
+
+	it("refuses everyone else", async () => {
+		const good = await token();
+		const [head, , signature] = good.split(".");
+		const forged = encode(JSON.stringify({ ...CLAIMS, exp: CLAIMS.exp + 9999 }));
+		const bad = [
+			null,
+			"",
+			"nonsense",
+			"a.b.c",
+			`${good}.more`,
+			`${head}.${forged}.${signature}`,
+			await token({ aud: ["another app"] }),
+			await token({ iss: "https://evil.cloudflareaccess.com" }),
+			await token({ exp: NOW / 1000 - 1 }),
+			await token({ exp: undefined }),
+			await token({ nbf: NOW / 1000 + 3600 }),
+			await token({}, { alg: "none" }),
+			await token({}, { kid: "k2" }),
+			await token({}, {}, theirs),
+		];
+		for (const jwt of bad) expect(await ask(jwt)).toEqual([403, 0]);
+	});
+
+	it("stays closed when it isn't told which login to trust", async () => {
+		expect(await ask(await token(), {}, { ACCESS_AUD: "" })).toEqual([403, 0]);
+		expect(await ask(await token({ aud: undefined }), {}, { ACCESS_AUD: "" })).toEqual([403, 0]);
+	});
+
+	it("lets only the app itself open a live connection", async () => {
+		const jwt = await token();
+		const open = (origin: Record<string, string>) => ask(jwt, { Upgrade: "websocket", ...origin });
+		expect(await open({ Origin: new URL(URL_).origin })).toEqual([200, 1]);
+		expect(await open({ Origin: "https://evil.example" })).toEqual([403, 0]);
+		expect(await open({})).toEqual([403, 0]);
+	});
+
+	it("has one address, to read from", async () => {
+		const jwt = await token();
+		expect(await ask(jwt, {}, {}, URL_, "POST")).toEqual([405, 0]);
+		expect(await ask(jwt, {}, {}, `${URL_}/other`)).toEqual([404, 0]);
+	});
+});

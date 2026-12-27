@@ -10,15 +10,14 @@ import type { IsoDate } from "../lib/dates";
 import { applyEdit, type Edit } from "../lib/edits";
 import {
 	aggregate,
-	allLines,
 	type GroceryAisle,
 	type GroceryLine,
 	type GroceryRange,
 	type GroceryState,
 	rangeEnd,
 } from "../lib/grocery";
+import { settle as settleShared } from "../lib/household";
 import {
-	dropBefore,
 	type EntryId,
 	type Extra,
 	entries,
@@ -31,7 +30,7 @@ import {
 } from "../lib/plan";
 import { MAX_SERVINGS } from "../lib/planCodec";
 import type { StoredState } from "../lib/stored";
-import { isTicked, NO_TICKS, pruneTicks, quantitiesOf } from "../lib/ticks";
+import { isTicked, NO_TICKS, quantitiesOf } from "../lib/ticks";
 
 export type AppState = {
 	today: IsoDate;
@@ -94,9 +93,11 @@ export function createAppStore(
 
 	/** Drop past days, then the ticks of what nothing needs any more, whatever the range. */
 	const settle = (core: Core): Core => {
-		const plan = dropBefore(core.plan, core.today);
-		const everything = aggregate(plan, core.today, rangeEnd("all", plan, core.today), data);
-		const ticks = pruneTicks(core.grocery.ticks, allLines(everything));
+		const { plan, ticks } = settleShared(
+			{ plan: core.plan, ticks: core.grocery.ticks },
+			core.today,
+			data,
+		);
 		const grocery = ticks === core.grocery.ticks ? core.grocery : { ...core.grocery, ticks };
 		return { today: core.today, plan, grocery };
 	};

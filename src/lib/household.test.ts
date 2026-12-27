@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import type { Edit, Shared } from "./edits";
+import { fixtureData, recipeFile } from "./fixtures";
+import { applyBatch, batchSchema, phoneDay } from "./household";
+import { EMPTY_PLAN } from "./plan";
+import { NO_TICKS } from "./ticks";
+
+const SUN = "2026-10-25";
+const MON = "2026-10-26";
+const TUE = "2026-10-27";
+const data = fixtureData([recipeFile("dal", 4, [{ ingredient: "onion", amount: 1 }])]);
+const nothing: Shared = { plan: EMPTY_PLAN, ticks: NO_TICKS };
+const send = (shared: Shared, today: string, ...edits: Edit[]) =>
+	applyBatch(shared, { id: "b", today, edits }, today, data);
+
+const dal = (id: string, date: string): Edit => ({ do: "addMeal", id, date, recipe: "dal" });
+const onion: Edit = { do: "tick", key: "onion", quantities: { total: 150 } };
+
+describe("a batch", () => {
+	it("is applied in order, and past days drop off", () => {
+		const sunday = send(nothing, SUN, dal("a", SUN), dal("b", MON), onion);
+		expect(sunday.ticks).toEqual({ onion: { total: 150 } });
+		const monday = send(sunday, MON, { do: "setServings", id: "b", servings: 6 });
+		expect(monday.plan.dates).toEqual({ [MON]: [{ id: "b", recipe: "dal", servings: 6 }] });
+		expect(monday.ticks).toEqual({ onion: { total: 150 } }); // Monday's dal still needs it
+	});
+
+	it("doesn't count last time's shopping for a meal added after it was eaten", () => {
+		const sunday = send(nothing, SUN, dal("a", SUN), onion);
+		expect(send(sunday, TUE, dal("b", TUE)).ticks).toEqual({});
+	});
+
+	it("drops ticks for what nothing needs", () => {
+		expect(send(nothing, SUN, onion).ticks).toEqual({});
+	});
+});
+
+describe("what a phone sends", () => {
+	const parse = (edits: unknown[], more: object = {}) =>
+		batchSchema.safeParse({ id: "b", today: SUN, edits, ...more });
+
+	it("is read as it was sent, for every kind of edit", () => {
+		const milk = { kind: "catalog", key: "milk", amount: 1, unit: "l" } as const;
+		const soap = { kind: "custom", name: "Soap", quantity: null } as const;
+		const changes = [
+			{ kind: "skip", key: "salt" },
+			{ kind: "swap", key: "onion", for: "leek", amount: 2, unit: "pcs" },
+			{ kind: "set", key: "onion" },
+			{ kind: "add", key: "lemon", amount: 0.5 },
+			{ kind: "swapFree", key: "onion", name: "Shallots", quantity: "a few" },
+			{ kind: "addFree", key: "custom:love", name: "Love", quantity: null },
+		] as const;
+		const edits: Edit[] = [
+			dal("a", SUN),
+			{ do: "addMeal", id: "a", date: SUN, recipe: "dal", servings: 6 },
+			{ do: "addItem", id: "a", date: SUN, item: milk, buy: true },
+			{ do: "addExtra", id: "a", item: soap },
+			{ do: "remove", ids: ["a", "b"] },
+			{ do: "moveMeal", id: "a", date: MON },
+			{ do: "moveMeal", id: "a", date: MON, index: 0 },
+			{ do: "setServings", id: "a", servings: null },
+			{ do: "setItem", id: "a", buy: false },
+			{ do: "setItem", id: "a", item: milk },
+			...changes.map((change): Edit => ({ do: "changeMeal", id: "a", change })),
+			{ do: "resetChange", id: "a", key: "salt" },
+			onion,
+			{ do: "tick", key: "custom:toilet paper", quantities: { '"1 pack"': 1 } },
+			{ do: "untick", key: "onion" },
+		];
+		expect(parse(edits).data?.edits).toEqual(edits);
+	});
+
+	it.each<[string, unknown]>([
+		["an unknown edit", { do: "explode" }],
+		["a date that doesn't exist", dal("a", "2026-02-30")],
+		["an id with odd characters", dal("day:1", SUN)],
+		["no servings at all", { do: "setServings", id: "a", servings: 0 }],
+		["a negative amount", { do: "tick", key: "onion", quantities: { total: -1 } }],
+		["a key every object has", { do: "tick", key: "__proto__", quantities: {} }],
+		[
+			"a very long name",
+			{ do: "addExtra", id: "a", item: { kind: "custom", name: "x".repeat(501), quantity: null } },
+		],
+	])("is refused whole with %s", (_, edit) => {
+		expect(parse([dal("ok", SUN), edit]).success).toBe(false);
+	});
+
+	it("needs an id, a date and at least one edit", () => {
+		expect(parse([]).success).toBe(false);
+		expect(parse([onion], { id: "" }).success).toBe(false);
+		expect(parse([onion], { today: "today" }).success).toBe(false);
+	});
+});
+
+it("goes by the phone's date, unless its clock is wrong", () => {
+	expect(phoneDay(SUN, MON)).toBe(SUN);
+	expect(phoneDay(TUE, MON)).toBe(TUE);
+	expect(phoneDay("2027-10-26", MON)).toBe(MON);
+	expect(phoneDay("2020-01-01", MON)).toBe(MON);
+});

@@ -5,6 +5,9 @@ A phone-first static web app for a household that cooks at home: **recipes**, a
 lockfile: it lives entirely in the URL (`#/planner?plan=<base64url>`). No accounts, no
 server, no database.
 
+**This is changing** (roadmap phase 2a): `worker/` is the server that will hold the
+household's plan. It runs and is tested, but the app doesn't talk to it yet.
+
 It is a TypeScript rewrite of the Rust proof of concept `lorenzocerrone/cooking-rs`.
 **`docs/REWRITE_PLAN.md` is the brief**: the rules that must be exactly right (§5), the
 parity checklist (§6), the phases (§8). Read the section you are working on before you
@@ -24,7 +27,9 @@ app as it is now; update it in the pull request that ships a phase.
 - `npm run shots`: build and screenshot every screen into `shots/` (phone + desktop,
   light + dark). **Run after any visual change and look at the images.** New screen:
   add it to `SCREENS` in `scripts/shots.ts`.
-- `npm run build`: production build into `dist/`.
+- `npm run build`: production build: the app into `dist/`, the server into `dist-worker/`.
+- `npm run test:server`: the server for real, on this machine (`tests/server/`). Build
+  first. `npm run dev:server` runs it by itself, with no login.
 - `npm run deploy` / `npm run deploy:preview`: what Cloudflare runs after a push (see the
   README). Not needed by hand.
 - `npm run schema`: regenerate `schema/*.json` after changing `src/lib/schema.ts`.
@@ -43,7 +48,7 @@ data/            ingredients.json (the dictionary), recipes/<id>.json
 public/          images/<id>.svg (+ placeholder.svg), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
-                 schema, data, units, dates, plan, planCodec, changes, edits, grocery,
+                 schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
                  ticks, filters, extras, format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA)
 src/state/       the store (store.ts), its one instance and hooks (app.ts), URL sync, storage
@@ -53,6 +58,10 @@ src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, R
                  styles.ts, motion.ts
 src/routes/      pages: recipes, recipe, planner, grocery; the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
+worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login),
+                 household.ts (the Durable Object: stores and sends; what a change means is
+                 src/lib/household.ts)
+tests/server/    the server's tests
 tests/e2e/       Playwright flows (helpers.ts builds plan links from today's date)
 scripts/         shots.ts, gen-schema.ts, gen-icons.ts, the one-off migration
 ```
@@ -97,9 +106,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   `**Preview:** https://<branch>-menu-lock.lorenzocerrone.workers.dev/`, with the branch
   name's `/` written as `-` (the user asked for this, 2026-11-14). Cloudflare builds it a
   minute or so after the push; check that the link opens.
-- The app is built twice from the same code: the household's on Cloudflare and the public
-  static one on GitHub Pages (`VITE_LOCAL_ONLY`, "local only" in the header). The static
-  one gets whatever works without a server, and nothing is built specially for it.
+- The app runs on Cloudflare only. The copy on GitHub Pages is frozen (the user,
+  2026-12-27): nothing deploys there any more; leave the `gh-pages` branch alone.
 
 The old repo is the reference implementation: each Rust module in its `src/` ends with
 unit tests that are the spec for the logic being ported. Where it and the plan disagree,

@@ -81,8 +81,8 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
 	routeTree,
-	// Hash routing: URLs look like /menu-lock/#/planner?plan=…, so GitHub Pages
-	// needs no 404 fallback and links never depend on the base path.
+	// Hash routing: URLs look like /#/planner?plan=…, so the only page is index.html
+	// and no 404 fallback is needed.
 	history: createHashHistory(),
 });
 
