@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 import { fixtureData, recipeFile } from "../lib/fixtures";
 import { DEFAULT_GROCERY } from "../lib/grocery";
 import { addMeal, EMPTY_PLAN } from "../lib/plan";
-import { COOKING_RS_KEY, loadStored, saveStored, storageKey } from "./storage";
+import {
+	COOKING_RS_KEY,
+	loadAddresses,
+	loadStored,
+	saveAddresses,
+	saveStored,
+	storageKey,
+} from "./storage";
 
 const TODAY = "2026-10-25";
 const { dictionary } = fixtureData([recipeFile("r", 1, [{ ingredient: "salt" }])]);
@@ -84,5 +91,24 @@ describe("stored state", () => {
 		expect(
 			loadStored(fakeStorage({ [COOKING_RS_KEY]: "{}" }), TODAY, dictionary, "menu-lock.state"),
 		).toBeNull();
+	});
+});
+
+describe("the tab's addresses", () => {
+	it("come back after a reload, the newest 200", () => {
+		const storage = fakeStorage();
+		expect(loadAddresses(storage)).toEqual([]);
+		saveAddresses(storage, ["a", "b"]);
+		expect(loadAddresses(storage)).toEqual(["a", "b"]);
+		const many = Array.from({ length: 250 }, (_, i) => String(i));
+		saveAddresses(storage, many);
+		expect(loadAddresses(storage)).toEqual(many.slice(50));
+	});
+
+	it("are empty when the storage is refused or unreadable", () => {
+		expect(loadAddresses(null)).toEqual([]);
+		expect(loadAddresses(refusing)).toEqual([]);
+		expect(() => saveAddresses(refusing, ["a"])).not.toThrow();
+		expect(loadAddresses({ getItem: () => "{nope" })).toEqual([]);
 	});
 });

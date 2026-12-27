@@ -28,6 +28,7 @@ import {
 	EMPTY_PLAN,
 	type Extra,
 	isItem,
+	isRelated,
 	type MealChange,
 	moveMeal,
 	type Plan,
@@ -37,7 +38,6 @@ import {
 	setChanges,
 	setItem,
 	setServings,
-	sharesRecipe,
 	withOwnServings,
 } from "../lib/plan";
 import { MAX_SERVINGS } from "../lib/planCodec";
@@ -120,7 +120,7 @@ export function createAppStore(data: Data, today: IsoDate, initial: StoredState)
 			loadPlan: (plan) =>
 				update((state) => ({
 					plan: ownServings(plan),
-					grocery: sharesRecipe(state.plan, plan) ? state.grocery : clearChecked(state.grocery),
+					grocery: isRelated(state.plan, plan) ? state.grocery : clearChecked(state.grocery),
 				})),
 			setToday: (next) => update(() => ({ today: next })),
 			addMeal: (date, recipe, servings) =>

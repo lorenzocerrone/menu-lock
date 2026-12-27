@@ -15,6 +15,7 @@ import { DATA } from "../dataset";
 import { encodePlan, readPlanParam } from "../lib/planCodec";
 import type { router as appRouter } from "../router";
 import { toast } from "../ui/toast";
+import { browserSessionStorage, loadAddresses, saveAddresses } from "./storage";
 import type { AppStore } from "./store";
 
 /** The toast for a link whose days have all passed. */
@@ -27,11 +28,19 @@ export function startUrlSync(router: typeof appRouter, store: AppStore): void {
 	/**
 	 * Every `plan` this app has had in the address: Back and Forward land on
 	 * these. Any other is a link brought in from outside, however the browser
-	 * got there (a pasted address can carry the router's history state).
+	 * got there (a pasted address can carry the router's history state). Kept for
+	 * as long as the tab, like its history: a reload (an app update does one)
+	 * must not turn the app's own older entries into links.
 	 */
-	const ours = new Set<string>();
+	const session = browserSessionStorage();
+	const ours = new Set(loadAddresses(session));
+	const remember = (plan: string) => {
+		if (ours.has(plan)) return;
+		ours.add(plan);
+		saveAddresses(session, [...ours]);
+	};
 	const initial = inAddress();
-	if (initial !== undefined) ours.add(initial); // already read at startup
+	if (initial !== undefined) remember(initial); // already read at startup
 
 	/**
 	 * Also from outside: an entry the router did not make. It tags every entry
@@ -45,7 +54,7 @@ export function startUrlSync(router: typeof appRouter, store: AppStore): void {
 
 	const write = () => {
 		const plan = wanted();
-		if (plan !== undefined) ours.add(plan);
+		if (plan !== undefined) remember(plan);
 		if (inAddress() === plan) return;
 		void router.navigate({ to: ".", search: (prev) => ({ ...prev, plan }), replace: true });
 	};
@@ -60,7 +69,7 @@ export function startUrlSync(router: typeof appRouter, store: AppStore): void {
 		const found = inAddress();
 		if (found === wanted()) return;
 		if (found !== undefined && (outside || !ours.has(found))) {
-			ours.add(found);
+			remember(found);
 			const { plan, passed } = readPlanParam(found, store.getState().today, DATA.dictionary);
 			if (passed) toast(PASSED_LINK);
 			if (plan) {

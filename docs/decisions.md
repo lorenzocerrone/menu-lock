@@ -167,13 +167,16 @@ What they found that loses data or breaks the app, and what changed:
 - **An unrelated plan starts with no ticks.** A link whose plan has no recipe in common
   with the one on this device (at start, or pasted into an open tab) clears the ticks, so
   nothing shows as bought that wasn't bought for it. A newer version of the same plan (a
-  partner's update) keeps them, under the usual rules.
+  partner's update) keeps them, under the usual rules. When either plan has no recipes, a
+  shared extra counts instead (2026-12-27): a list of extras alone lost its ticks at
+  every reload.
 - **Spelled-out servings equal to the recipe's own are stored as absent** when a plan is
   loaded, as the steppers already did.
 - **A link typed into an open tab is recognised** even when the browser gives its entry
   the router's `history.state` (seen with Playwright's `goto`). urlSync now also keeps
   every `plan` the app itself put in the address: Back and Forward land on those, and any
-  other is a link from outside.
+  other is a link from outside. That list is in sessionStorage (2026-12-27), so Back after
+  a reload doesn't take an older plan for a link and undo what was added since.
 - **A typed extra that names a dictionary ingredient joins that ingredient's line**, in
   its aisle, whether or not a recipe needs it. Before, it joined only when a recipe
   did, else it got a line in Other under another tick key: a ticked "Milk" came back

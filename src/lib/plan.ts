@@ -141,9 +141,21 @@ export function withOwnServings(
 	return changed ? { ...plan, dates } : plan;
 }
 
-/** Whether two plans have a recipe in common: one is likely a newer version of the other. */
-export function sharesRecipe(a: Plan, b: Plan): boolean {
-	const ids = (plan: Plan) => entries(plan).flatMap((meal) => (isItem(meal) ? [] : [meal.recipe]));
+/**
+ * Whether one plan is likely a newer version of the other, or the same one: they
+ * have a recipe in common or, when either has no recipes, an extra (on a day or
+ * not). Two plans of recipes that only share "milk" are not related.
+ */
+export function isRelated(a: Plan, b: Plan): boolean {
+	const recipes = (plan: Plan) =>
+		entries(plan).flatMap((meal) => (isItem(meal) ? [] : [meal.recipe]));
+	const extras = (plan: Plan) =>
+		[...entries(plan).flatMap((meal) => (isItem(meal) ? [meal.item] : [])), ...plan.extras].map(
+			(extra) =>
+				extra.kind === "catalog" ? extra.key : `custom:${extra.name.trim().toLowerCase()}`,
+		);
+	const both = recipes(a).length > 0 && recipes(b).length > 0;
+	const ids = both ? recipes : extras;
 	const inA = new Set(ids(a));
 	return ids(b).some((id) => inA.has(id));
 }

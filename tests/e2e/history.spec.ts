@@ -102,3 +102,39 @@ test("a date far in the future can't hang the planner", async ({ page }) => {
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	await expect(page.getByRole("button", { name: "Lasagna", exact: true })).toBeVisible();
 });
+
+test("Back after a reload keeps a meal added before it", async ({ page }) => {
+	await open(page, "/planner", { dates: { [iso(0)]: ["carbonara"] } });
+	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await page.getByRole("link", { name: "Recipes" }).click();
+	await page.getByRole("link", { name: /Tiramis/ }).click();
+	await page.getByRole("button", { name: /Add to week/ }).click();
+	await page
+		.getByRole("dialog")
+		.getByRole("button", { name: /Tomorrow/ })
+		.click();
+	await expect(page.getByTestId("toast")).toContainText("Added to tomorrow");
+	const plan = () => page.evaluate(() => localStorage.getItem("menu-lock.state"));
+	await expect.poll(plan).toContain("tiramisu");
+
+	await page.reload(); // as an app update does
+	await expect(page.getByRole("heading", { name: /Tiramis/ })).toBeVisible();
+	await page.goBack(); // the recipes, whose address still has the plan without it
+	await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+	await page.getByRole("link", { name: "Plan" }).click();
+	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+});
+
+test("ticks on a list of extras alone survive a reload", async ({ page }) => {
+	await open(page, "/grocery", {
+		dates: {},
+		extras: [
+			{ name: "milk", amount: 1, unit: "l" },
+			{ name: "Bin bags", quantity: null },
+		],
+	});
+	await row(page, "Milk").click();
+	await expect(row(page, "Milk")).toHaveAttribute("aria-pressed", "true");
+	await page.reload();
+	await expect(row(page, "Milk")).toHaveAttribute("aria-pressed", "true");
+});

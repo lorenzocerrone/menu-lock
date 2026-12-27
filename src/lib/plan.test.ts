@@ -12,6 +12,7 @@ import {
 	entriesIn,
 	isEmpty,
 	isItem,
+	isRelated,
 	lastDate,
 	type MealEntry,
 	mealCount,
@@ -23,7 +24,6 @@ import {
 	setChanges,
 	setItem,
 	setServings,
-	sharesRecipe,
 	withOwnServings,
 } from "./plan";
 
@@ -107,11 +107,25 @@ describe("plan", () => {
 		expect(withOwnServings(clean, own)).toBe(clean);
 	});
 
-	it("tells whether two plans have a recipe in common", () => {
+	it("tells whether two plans are related: a recipe in common", () => {
 		const a = addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(1), "soup");
-		expect(sharesRecipe(a, addMeal(EMPTY_PLAN, d(3), "soup"))).toBe(true);
-		expect(sharesRecipe(a, addMeal(EMPTY_PLAN, d(0), "tacos"))).toBe(false);
-		expect(sharesRecipe(a, EMPTY_PLAN)).toBe(false);
+		expect(isRelated(a, addMeal(EMPTY_PLAN, d(3), "soup"))).toBe(true);
+		expect(isRelated(a, addMeal(EMPTY_PLAN, d(0), "tacos"))).toBe(false);
+		expect(isRelated(a, EMPTY_PLAN)).toBe(false);
+	});
+
+	it("goes by the extras when a plan has no recipes", () => {
+		const milk = { kind: "catalog", key: "milk", amount: 1, unit: "l" } as const;
+		const bags = { kind: "custom", name: "Bin bags", quantity: null } as const;
+		const list = addExtra(addExtra(EMPTY_PLAN, milk), bags);
+		expect(isRelated(list, list)).toBe(true);
+		expect(isRelated(list, addExtra(EMPTY_PLAN, { ...bags, name: "bin bags " }))).toBe(true);
+		expect(isRelated(list, addItem(EMPTY_PLAN, d(0), milk, true))).toBe(true);
+		expect(isRelated(list, addExtra(EMPTY_PLAN, { ...bags, name: "Soap" }))).toBe(false);
+		// A recipe was added to the list since.
+		expect(isRelated(list, addMeal(list, d(0), "dal"))).toBe(true);
+		// Both have recipes, none in common: the shared milk says nothing.
+		expect(isRelated(addMeal(list, d(0), "dal"), addMeal(list, d(0), "tacos"))).toBe(false);
 	});
 
 	it("moves a meal to the end of another day, keeping servings and dropping an emptied day", () => {
