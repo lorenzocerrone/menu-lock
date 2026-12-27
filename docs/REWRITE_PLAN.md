@@ -662,6 +662,10 @@ Port `.claude/skills/add-recipe/` from cooking-rs (read its `SKILL.md` and
 
 ## 10. Later (not in this rewrite)
 
+> Superseded for hosting and sync by [`ROADMAP.md`](ROADMAP.md) (2026-12-27), which also
+> reverses, phase by phase, the non-goals of §1 on backend and sync and the single tick
+> state of §2.
+
 - A tag-based set of illustrations (one per dish type) to replace the placeholder.
 - Hosting on Cloudflare Pages.
 - Family sync (a Cloudflare Worker + Durable Object per family was discussed for

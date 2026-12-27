@@ -17,6 +17,17 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## The roadmap after the rewrite (2026-12-27)
+
+[`ROADMAP.md`](ROADMAP.md) holds the phases. What the user decided:
+
+- The shared list comes before cooking mode. Both phones are iPhones.
+- What a recipe needs stays on the list, struck through, until its meal is past; an extra
+  leaves as soon as it is marked bought, unless it is on a day of the plan: then it
+  stays struck through until that day has passed.
+- When the plan needs more than was bought, the whole line comes back, as now.
+- The day range stays per phone; the ticks are shared.
+
 ## Phase 1: design direction (2026-11-14)
 
 The brief was: paper and receipt texture dominant, with a sprinkle of lockfile /
