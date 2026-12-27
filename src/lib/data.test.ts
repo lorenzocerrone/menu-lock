@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadData, lookup, normalizeName, type RecipeFile } from "./data";
+import { foodsOf, loadData, lookup, normalizeName, type RecipeFile } from "./data";
 import { DICTIONARY, recipeFile } from "./fixtures";
 
 function load(files: RecipeFile[], dictionary: unknown = DICTIONARY, images?: Set<string>) {
@@ -35,6 +35,13 @@ describe("dictionary lookup", () => {
 		expect(find("oil")).toBeNull();
 		expect(find("")).toBeNull();
 		expect(find("s")).toBeNull();
+	});
+
+	it("leaves out what is not food for a meal", () => {
+		expect(find("trash bag")).toBe("bin_bags");
+		const foods = foodsOf(data.dictionary);
+		expect(lookup(foods, "trash bag")).toBeNull();
+		expect(foods.entries.size).toBe(data.dictionary.entries.size - 1);
 	});
 
 	it("normalises names", () => {

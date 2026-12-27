@@ -53,9 +53,9 @@ const ticked = (page: Page, name: string) =>
 test("the first phone's plan becomes the household's, and the second one's doesn't", async () => {
 	await open(a.page, "/grocery", {
 		dates: { [iso(0)]: ["carbonara"], [iso(5)]: ["beef_stew_wine_olives"] },
-		extras: [{ name: "Soap", quantity: null }],
+		extras: [{ name: "Matches", quantity: null }],
 	});
-	await expect(row(a.page, "Soap")).toBeVisible();
+	await expect(row(a.page, "Matches")).toBeVisible();
 	await open(b.page, "/planner", { dates: { [iso(1)]: ["lasagna"] } });
 	await expect(
 		b.page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }),
@@ -92,21 +92,21 @@ test("each phone keeps its own days, and the other's ticks survive them", async 
 
 test("changes made without a connection arrive later, and both phones agree", async () => {
 	await a.cut();
-	await row(a.page, "Soap").click();
-	await addExtra(a.page, "Foil");
+	await row(a.page, "Matches").click();
+	await addExtra(a.page, "Glue");
 	await expect(a.page.getByRole("banner").getByRole("status")).toHaveText("offline · 2 to send");
 	await b.page.getByRole("button", { name: "Remove Candles" }).click();
 	await addExtra(b.page, "Sponges");
 
 	await a.page.reload(); // even when the app was closed in between
-	await ticked(a.page, "Soap");
-	await expect(row(a.page, "Foil")).toBeVisible();
-	await expect(row(b.page, "Foil")).toHaveCount(0);
+	await ticked(a.page, "Matches");
+	await expect(row(a.page, "Glue")).toBeVisible();
+	await expect(row(b.page, "Glue")).toHaveCount(0);
 
 	await a.restore();
 	for (const { page } of [a, b]) {
-		await ticked(page, "Soap");
-		await expect(row(page, "Foil")).toBeVisible();
+		await ticked(page, "Matches");
+		await expect(row(page, "Glue")).toBeVisible();
 		await expect(row(page, "Sponges")).toBeVisible();
 		await expect(row(page, "Candles")).toHaveCount(0);
 		await expect(page.getByRole("banner").getByRole("status")).toHaveCount(0);
@@ -116,6 +116,6 @@ test("changes made without a connection arrive later, and both phones agree", as
 test("a phone that is new to the household gets everything", async ({ browser }, { project }) => {
 	const c = await phone(browser, project.use.baseURL);
 	await open(c.page, "/grocery");
-	await expect(row(c.page, "Foil")).toBeVisible();
-	await ticked(c.page, "Soap");
+	await expect(row(c.page, "Glue")).toBeVisible();
+	await ticked(c.page, "Matches");
 });

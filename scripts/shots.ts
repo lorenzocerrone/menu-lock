@@ -32,7 +32,9 @@ const PLAN = JSON.stringify({
 		extras: [
 			{ name: "milk", amount: 1, unit: "l" },
 			{ name: "egg", amount: 6 },
-			{ name: "Toilet paper", quantity: "1 pack" },
+			{ name: "toilet_paper", amount: 1, unit: "pack" },
+			{ name: "dish_soap" },
+			{ name: "Candles", quantity: "1 box" },
 		],
 	},
 });

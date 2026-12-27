@@ -90,10 +90,10 @@ it("starts empty, and tells every phone about a change", async () => {
 	});
 	expect((await b.next()).rev).toBe(0);
 
-	a.send("batch-1", add("soap"), { do: "tick", key: "custom:soap", quantities: {} });
+	a.send("batch-1", add("matches"), { do: "tick", key: "custom:matches", quantities: {} });
 	const [toA, toB] = await Promise.all([a.next(), b.next()]);
-	expect(toA).toMatchObject({ rev: 1, done: "batch-1", ticks: { "custom:soap": {} } });
-	expect(extras(toA)).toEqual(["soap"]);
+	expect(toA).toMatchObject({ rev: 1, done: "batch-1", ticks: { "custom:matches": {} } });
+	expect(extras(toA)).toEqual(["matches"]);
 	expect(toB).toEqual(toA);
 });
 
@@ -164,7 +164,7 @@ it("doesn't let another site connect", async () => {
 it("still serves the app, and has everything after a restart", async () => {
 	expect(await (await fetch(HTTP)).text()).toContain("<title>");
 	const before = await (await fetch(`${HTTP}/api/household`)).json();
-	expect(extras(before)).toContain("soap");
+	expect(extras(before)).toContain("matches");
 	await stop();
 	await start();
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(before);

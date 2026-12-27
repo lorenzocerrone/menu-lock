@@ -27,7 +27,7 @@ export type GroceryLine = {
 	 * weight), summed per unit, in order of first appearance: listed beside `amount`.
 	 */
 	aside: { unit: string; amount: number }[];
-	/** True if at least one contribution had no amount. */
+	/** True if at least one recipe asks for it without an amount. */
 	toTaste: boolean;
 	/** True only if every contribution was optional. */
 	optional: boolean;
@@ -153,7 +153,9 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 			item.amount === undefined || unit === null
 				? null
 				: toShopping(item.amount, unit, entry.unit, entry.count);
-		add(line, amount, false);
+		// "Dish soap", with no amount, is not "to taste": it just has nothing to say.
+		if (amount === null) line.optional = false;
+		else add(line, amount, false);
 		line.extra = true;
 	}
 

@@ -141,7 +141,7 @@ describe("aggregate", () => {
 		});
 		expect(find(list, "olive_oil").amount).toBe(500);
 		expect(find(list, "garlic").amount).toBe(8);
-		expect(find(list, "milk")).toMatchObject({ amount: null, toTaste: true });
+		expect(find(list, "milk")).toMatchObject({ amount: null, toTaste: false });
 		expect(allLines(list)).toHaveLength(4);
 	});
 

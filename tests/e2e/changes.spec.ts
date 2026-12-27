@@ -295,6 +295,8 @@ test("the grocery extras suggest ingredients as you type, typos forgiven", async
 		/Olive oil/,
 		/Sesame oil/,
 		/Vegetable oil/,
+		/Toilet paper/, // "oil" inside the name comes after the real ones
+		/Aluminium foil/,
 	]);
 	await field.fill("2 courgetes");
 	await suggestions.getByRole("button", { name: /^Zucchini/ }).click();

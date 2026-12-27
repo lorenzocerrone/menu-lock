@@ -37,6 +37,13 @@ export const DICTIONARY = {
 	breadcrumbs: { name: "Breadcrumbs", unit: "g", aisle: "Pantry" },
 	gelatin: { name: "Gelatin sheets", unit: "g", aisle: "Pantry", vegetarian: false },
 	flour: { name: "Flour", unit: "g", aisle: "Bakery" },
+	bin_bags: {
+		name: "Bin bags",
+		unit: "pcs",
+		aisle: "Household",
+		count: { label: "roll" },
+		aliases: ["trash bags"],
+	},
 	salmon: {
 		name: "Salmon fillet",
 		unit: "g",
