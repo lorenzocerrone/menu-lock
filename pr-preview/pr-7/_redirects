@@ -1,3 +1,0 @@
-# Read by Cloudflare. The service worker never caches /signin, so opening it always
-# reaches Cloudflare Access, which asks for the login if it has expired. Then: back to the app.
-/signin / 302
