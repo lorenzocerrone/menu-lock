@@ -159,7 +159,10 @@ test("3. the planner adds a meal, changes servings, moves, reorders and removes"
 });
 
 test("the planner clears meals only or everything", async ({ page }) => {
-	const plan = { dates: { [iso(0)]: ["carbonara"] }, extras: [{ name: "Soap", quantity: null }] };
+	const plan = {
+		dates: { [iso(0)]: ["carbonara"] },
+		extras: [{ name: "Matches", quantity: null }],
+	};
 	await open(page, "/planner", plan);
 	await page.getByRole("button", { name: "Clear plan" }).click();
 	await page.getByRole("button", { name: /^Meals only/ }).click();
@@ -225,7 +228,7 @@ test("4. the grocery list sums in shopping units", async ({ page }) => {
 	await expect(row(page, "Red wine")).toContainText("250 ml");
 	await expect(row(page, "Salt")).toContainText("to taste");
 	await expect(row(page, "Toilet paper")).toContainText("1 pack");
-	await expect(page.getByRole("region", { name: "Other" })).toContainText("Toilet paper");
+	await expect(page.getByRole("region", { name: "Household" })).toContainText("Toilet paper");
 	await expect(page.getByText("resolved from 1 meal")).toBeVisible();
 
 	// Twice the servings: twice the recipe's part, the extras unchanged.
@@ -324,7 +327,7 @@ test("extras: a dictionary pick converts, anything else is kept as typed", async
 
 	await field.fill("toilet paper 1 pack");
 	await field.press("Enter");
-	await expect(page.getByRole("region", { name: "Other" })).toContainText("Toilet paper");
+	await expect(page.getByRole("region", { name: "Household" })).toContainText("Toilet paper");
 
 	const extras = page.getByRole("list", { name: "Extras" });
 	await expect(extras.getByRole("listitem")).toHaveText([
@@ -335,6 +338,32 @@ test("extras: a dictionary pick converts, anything else is kept as typed", async
 	]);
 	await extras.getByRole("button", { name: "Remove Milk" }).click();
 	await expect(row(page, "Milk")).toHaveCount(0);
+});
+
+test("household things have their own aisle and one name, and are not a meal's ingredient", async ({
+	page,
+}) => {
+	await open(page, "/grocery", { dates: { [iso(0)]: ["carbonara"] } });
+	const field = page.getByLabel("Add an extra");
+	await field.fill("loo roll 1");
+	await field.press("Enter");
+	await field.fill("toilet paper 1 pack");
+	await field.press("Enter");
+	const household = page.getByRole("region", { name: "Household" });
+	await expect(household.getByRole("button")).toHaveCount(1);
+	await expect(row(page, "Toilet paper")).toContainText("2 packs");
+	await field.fill("dish soap");
+	await field.press("Enter");
+	await expect(row(page, "Dish soap")).not.toContainText("to taste");
+
+	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }).click();
+	const dialog = page.getByRole("dialog");
+	await dialog.getByRole("button", { name: "+ Add an ingredient" }).click();
+	await dialog.getByLabel("Add an ingredient", { exact: true }).fill("toilet paper");
+	await expect(dialog.getByRole("list", { name: "Suggestions" })).toHaveText(
+		"Use “Toilet paper”as typed",
+	);
 });
 
 test("the last plan comes back when the app is opened again", async ({ page }) => {
@@ -362,13 +391,13 @@ test("the grocery list is copied as text", async ({ page, context }) => {
 	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
 	await open(page, "/grocery", {
 		dates: { [iso(0)]: ["fennel_orange_salad"] },
-		extras: [{ name: "Soap", quantity: null }],
+		extras: [{ name: "Candles", quantity: null }],
 	});
 	await page.getByRole("button", { name: "Copy list" }).click();
 	await expect(page.getByTestId("toast")).toHaveText("List copied");
 	const text = await page.evaluate(() => navigator.clipboard.readText());
 	expect(text).toMatch(/^Produce\n- Fennel: \d/);
-	expect(text).toContain("\n\nOther\n- Soap");
+	expect(text).toContain("\n\nOther\n- Candles");
 });
 
 test("a recipe's illustration travels between its card and its page", async ({ page }) => {
@@ -408,12 +437,12 @@ test("a recipe's illustration travels between its card and its page", async ({ p
 test("everything bought gets a stamp", async ({ page }) => {
 	await open(page, "/grocery", {
 		extras: [
-			{ name: "Soap", quantity: null },
+			{ name: "Matches", quantity: null },
 			{ name: "milk", amount: 1, unit: "l" },
 		],
 	});
 	await expect(page.getByText("ALL BOUGHT")).toHaveCount(0);
-	await row(page, "Soap").click();
+	await row(page, "Matches").click();
 	await expect(page.getByText("1 / 2")).toBeVisible();
 	await row(page, "Milk").click();
 	await expect(page.getByText("ALL BOUGHT")).toBeVisible();

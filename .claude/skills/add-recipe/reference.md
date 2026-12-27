@@ -117,8 +117,9 @@ at the end of its aisle's group.
   honey and butter in `g`; liquids in `ml`; things bought by the piece (eggs, lemons,
   tortillas, cans) in `pcs`.
 - `aisle`: exactly one of, in shop order: `Produce`, `Meat`, `Fish`, `Dairy & Eggs`,
-  `Pasta & Grains`, `Bakery`, `Legumes`, `Pantry`, `Frozen`, `Spices & Oils`. Meat and
-  Fish make a recipe non-vegetarian.
+  `Pasta & Grains`, `Bakery`, `Legumes`, `Pantry`, `Frozen`, `Spices & Oils`,
+  `Household`. Meat and Fish make a recipe non-vegetarian. Household is for things that
+  are not food (dish soap, baking paper): never an ingredient of a recipe.
 - `vegetarian: false` (optional) for an animal product in another aisle (gelatin, lard,
   anchovy paste in Pantry): it makes a recipe non-vegetarian too.
 - `count` (optional), needed whenever recipes count it in pieces:

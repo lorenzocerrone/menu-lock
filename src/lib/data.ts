@@ -11,6 +11,7 @@ import type { z } from "zod";
 import {
 	type CountSpec,
 	dictionarySchema,
+	HOUSEHOLD_AISLE,
 	type Ingredient,
 	PLACEHOLDER_IMAGE,
 	type RawRecipe,
@@ -114,6 +115,15 @@ export function buildDictionary(raw: Record<string, Ingredient>): Dictionary {
 		for (const name of namesOf(key, entry)) if (!index.has(name)) index.set(name, key);
 	}
 	return { entries, index };
+}
+
+/** The dictionary without the things that are not food: what a meal can be made of. */
+export function foodsOf(dictionary: Dictionary): Dictionary {
+	return buildDictionary(
+		Object.fromEntries(
+			[...dictionary.entries].filter(([, entry]) => entry.aisle !== HOUSEHOLD_AISLE),
+		),
+	);
 }
 
 /**

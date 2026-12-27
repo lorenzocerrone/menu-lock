@@ -30,7 +30,8 @@
           "Legumes",
           "Pantry",
           "Frozen",
-          "Spices & Oils"
+          "Spices & Oils",
+          "Household"
         ],
         "description": "Grocery aisle. Meat and Fish make a recipe non-vegetarian."
       },

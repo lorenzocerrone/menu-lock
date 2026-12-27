@@ -17,6 +17,19 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap phase 2b: Bought and Have it (started 2026-12-27)
+
+**The Household aisle** (the first step):
+
+- **41 things that are not food** are in the dictionary, in a last aisle before Other, so
+  each has one name before purchases are recorded: "loo roll" and "toilet paper" are the
+  same line. Counted in pieces, with the usual pack as the label ("2 packs").
+- **They are offered as extras**, on the list or on a day, but not when changing a meal's
+  ingredients.
+- **An extra without an amount** shows none; it used to say "to taste".
+- One typed earlier moves from Other to its new line by itself. If it was ticked, it
+  comes back unticked, once.
+
 ## Roadmap phase 2a: the shared list (started 2026-12-27)
 
 **Stable ids** (the first step; nothing visible changes):

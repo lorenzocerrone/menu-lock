@@ -18,8 +18,11 @@ export const AISLES = [
 	"Pantry",
 	"Frozen",
 	"Spices & Oils",
+	"Household",
 ] as const;
 export type Aisle = (typeof AISLES)[number];
+/** Things to buy that are not food: never offered as a recipe's ingredient. */
+export const HOUSEHOLD_AISLE: Aisle = "Household";
 export const OTHER_AISLE = "Other";
 
 /** The units an ingredient can be bought and summed in. */

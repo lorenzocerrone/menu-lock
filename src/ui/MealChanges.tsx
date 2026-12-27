@@ -8,7 +8,7 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { DATA } from "../dataset";
 import { applyChanges, freeKey, type PlannedLine } from "../lib/changes";
 import type { Recipe } from "../lib/data";
-import { lookup } from "../lib/data";
+import { foodsOf, lookup } from "../lib/data";
 import { parseNumber, suggest } from "../lib/extras";
 import {
 	formatAmountInput,
@@ -43,6 +43,9 @@ function unitOf(line: PlannedLine): string {
 	return line.unit === "pcs" && line.count?.label ? line.count.label : line.unit;
 }
 
+/** Toilet paper doesn't go in a stew. */
+const FOODS = foodsOf(DATA.dictionary);
+
 type SearchProps = {
 	/** The field's label: "Use instead" when swapping, "Add an ingredient" when adding. */
 	label: string;
@@ -62,9 +65,9 @@ type SearchProps = {
 function IngredientSearch({ label, exclude, onPick, onFree, autoFocus = false }: SearchProps) {
 	const [text, setText] = useState("");
 	const typed = capitalize(text.trim());
-	const found = suggest(DATA.dictionary, text, 6);
+	const found = suggest(FOODS, text, 6);
 	// Already in the list under that very name: no need to offer it as typed.
-	const listed = typed !== "" && lookup(DATA.dictionary, typed) !== null;
+	const listed = typed !== "" && lookup(FOODS, typed) !== null;
 	const free = typed !== "" && !listed;
 	return (
 		<div>
