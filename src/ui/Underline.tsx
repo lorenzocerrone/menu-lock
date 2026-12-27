@@ -1,6 +1,6 @@
 /**
  * A hand-drawn underline in the current colour. The notebook touch of the
- * plan: under "Today", "Tomorrow" and "next week", and nowhere else.
+ * plan: under "Today", "Tomorrow" and the week headings, and nowhere else.
  */
 export function Underline({ className = "" }: { className?: string }) {
 	return (

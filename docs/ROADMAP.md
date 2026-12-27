@@ -149,7 +149,6 @@ what the week still needs. The screens share their data today but don't mention 
 - **Recipe cards say when they are planned**, and recipe names on the grocery list open
   the meal.
 - Fewer repeated actions on the plan ("+ add a meal", "+ add an extra" on every day).
-- Fix: "next week" is a heading twice when the plan covers more than one.
 - Mock-ups first; the user chooses from pictures.
 
 **Where.** The tabs are in `src/ui/Shell.tsx`, the routes in `src/router.tsx` (`/` is

@@ -32,6 +32,7 @@ import {
 	formatPlanCaption,
 	formatTotalTime,
 	formatUnknownRecipe,
+	formatWeekStart,
 } from "../lib/format";
 import {
 	day,
@@ -409,9 +410,9 @@ export function PlannerPage() {
 				<ol className="space-y-2.5">
 					{days.map((date) => (
 						<li key={date}>
-							{date !== today && weekday(date) === 0 ? (
+							{formatWeekStart(date, today) ? (
 								<p className="mt-6 mb-3 w-fit font-mono text-[0.65rem] text-sienna uppercase tracking-[0.2em]">
-									next week
+									{formatWeekStart(date, today)}
 									<Underline className="block h-1.5 w-full" />
 								</p>
 							) : null}
