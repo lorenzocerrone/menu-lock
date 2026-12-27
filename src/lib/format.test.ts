@@ -36,6 +36,7 @@ import {
 	formatTiming,
 	formatTotalTime,
 	formatUnknownRecipe,
+	formatWeekStart,
 	trimDecimals,
 } from "./format";
 import type { GroceryLine } from "./grocery";
@@ -210,6 +211,23 @@ describe("format", () => {
 		expect(formatDay(d(7), today)).toBe("Sun 1 Nov");
 		expect(formatDay(d(-1), today)).toBe("Sat 24 Oct");
 		expect(formatDate(today)).toBe("Sun 25 Oct");
+		// Today is a Sunday: the only headings are above Mondays, and only the first is next week's.
+		const headings = (from: string) =>
+			[0, 1, 2, 7, 8, 9, 14, 15].map((n) => formatWeekStart(addDays(from, n), from));
+		expect(headings(today)).toEqual([
+			null,
+			"next week",
+			null,
+			null,
+			"week of 2 Nov",
+			null,
+			null,
+			"week of 9 Nov",
+		]);
+		// On a Monday, next week is seven days away.
+		const monday = headings(d(1));
+		expect(monday).toEqual([null, null, null, "next week", null, null, "week of 9 Nov", null]);
+
 		expect(formatDayInline(today, today)).toBe("today");
 		expect(formatDayInline(d(1), today)).toBe("tomorrow");
 		expect(formatDayInline(d(2), today)).toBe("Tue 27 Oct");

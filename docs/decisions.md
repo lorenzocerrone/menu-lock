@@ -226,7 +226,7 @@ keeps B's clarity and takes notebook touches from A. A and C are deleted.
   sienna bullet; custom servings on the right in mono; "+ add a meal" is the last line.
   Days without meals are a single ruled row with the date and a "+".
 - **The hand-drawn `Underline` belongs to the plan only**: under "Today", "Tomorrow"
-  and "next week". Using it elsewhere dilutes it.
+  and the week headings. Using it elsewhere dilutes it.
 - **Dashes mean "cut here"**: dashed rules separate sections of the receipt and outline
   chips. Solid hairlines are ruled paper.
 - **The lockfile is seasoning, not structure**: the wordmark, mono captions ("8 meals ·

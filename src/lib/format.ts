@@ -184,6 +184,18 @@ export function formatDayInline(date: IsoDate, today: IsoDate): string {
 }
 
 /**
+ * The plan's heading above the first day of a week: "next week", then "week of 2 Nov".
+ * `null` for any other day, and for the week that today is in.
+ */
+export function formatWeekStart(date: IsoDate, today: IsoDate): string | null {
+	const ahead = daysUntil(today, date);
+	if (weekday(date) !== 0 || ahead <= 0) return null;
+	if (ahead <= 7) return "next week";
+	const [, month, day] = ymd(date);
+	return `week of ${day} ${MONTH_SHORT[month - 1]}`;
+}
+
+/**
  * The days a grocery list covers: "Today", "Today – Tomorrow", "Sun 25 – Sat 31",
  * with the month when the range ends in another month ("Today – Wed 20 Jan").
  */
