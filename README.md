@@ -43,7 +43,7 @@ Motion, Vaul, dnd-kit, Zod; Biome, Vitest and Playwright for checking.
 
 ## Deploy (Cloudflare, private)
 
-The app is moving to a Cloudflare Worker behind an email login (`docs/ROADMAP.md`,
+The household's app is a Cloudflare Worker behind an email login (`docs/ROADMAP.md`,
 phase 1). `wrangler.jsonc` describes the Worker. Cloudflare builds from GitHub itself, so
 no deploy secret is kept in this public repo: `main` is the live app and every other
 branch gets a preview, linked on its pull request.
@@ -53,7 +53,7 @@ One-time setup, in the Cloudflare dashboard:
 1. **Workers & Pages → Create → import this repository.** Name `menu-lock` (it must match
    `wrangler.jsonc`), production branch `main`, build command
    `npm run check && npm run build`, deploy command `npm run deploy`, preview command
-   `npm run deploy:preview`, with builds for other branches turned on.
+   `npm run deploy:preview`, with builds for other branches turned on, except `gh-pages`.
 2. **Zero Trust → Access → Applications → Add → Self-hosted**, for the hostname
    `menu-lock.<subdomain>.workers.dev` with no path. One Allow policy listing the
    household's emails, login by one-time PIN, session duration one month. Don't use the
@@ -64,12 +64,12 @@ One-time setup, in the Cloudflare dashboard:
 
 The emails are entered in Cloudflare only, never in this repo.
 
-## Deploy (GitHub Pages, until the move is done)
+## Deploy (GitHub Pages, the public static version)
 
-Pushing to `main` runs `.github/workflows/deploy.yml`, which builds with the repo's base
-path and publishes `dist/` to the root of the `gh-pages` branch. Every pull request gets
-a preview at `https://<user>.github.io/menu-lock/pr-preview/pr-<number>/`, linked on the
-PR and removed when it closes; a preview keeps its own saved data.
+The same code without a server: the plan stays on the device and in the link, and the
+header says "local only". Pushing to `main` runs `.github/workflows/deploy.yml`, which
+builds with the repo's base path and `VITE_LOCAL_ONLY`, and publishes `dist/` to the
+`gh-pages` branch.
 
 One-time setup: **Settings → Pages → Build and deployment → Source: Deploy from a
 branch → `gh-pages`, `/ (root)`**. The branch appears after the first deploy from `main`.

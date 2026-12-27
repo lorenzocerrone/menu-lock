@@ -4,7 +4,7 @@ import { VitePWA } from "vite-plugin-pwa";
 import { defineConfig } from "vitest/config";
 
 // BASE_PATH is where the site is served from: "/" locally, "/menu-lock/" on
-// GitHub Pages, "/menu-lock/pr-preview/pr-<n>/" for a pull-request preview.
+// GitHub Pages.
 // It only affects asset URLs: routing is in the hash, so links never need it.
 const base = process.env.BASE_PATH ?? "/";
 
@@ -20,8 +20,7 @@ export default defineConfig({
 		// The installable, offline app: a generated service worker that precaches
 		// everything (the app, fonts, illustrations) and updates itself.
 		VitePWA({
-			// A pull-request preview lives inside the live app's scope, so it gets no
-			// service worker of its own and can't be mistaken for the real app.
+			// A preview is for looking at the latest push: no service worker, so no stale copy.
 			disable: !!process.env.VITE_PREVIEW,
 			registerType: "autoUpdate",
 			// Browsers fetch the manifest without cookies unless told to, and the login
@@ -49,8 +48,7 @@ export default defineConfig({
 			workbox: {
 				globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
 				// Routing is in the hash: the only page is index.html. Without a
-				// fallback, the worker never answers for addresses it doesn't own
-				// (the pull-request previews under pr-preview/).
+				// fallback, the worker never answers for addresses it doesn't own.
 				navigateFallback: null,
 				cleanupOutdatedCaches: true,
 			},

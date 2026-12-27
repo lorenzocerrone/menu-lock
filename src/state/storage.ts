@@ -9,15 +9,18 @@ import { DEFAULT_GROCERY } from "../lib/grocery";
 import { decodeStored, encodeStored, importCookingRsPlan, type StoredState } from "../lib/stored";
 
 /**
- * The key this build stores its state under. A pull-request preview shares the
- * origin with the live app, so it gets its own key and never touches real data.
+ * The key this build stores its state under. A preview gets its own, so it never
+ * touches the live app's data even where the two share an origin.
  */
 export function storageKey(preview: string | undefined): string {
 	return preview ? `menu-lock.${preview}.state` : "menu-lock.state";
 }
 
-/** "pr-12" in a pull-request preview build, undefined otherwise. */
+/** The branch in a preview build, undefined otherwise. */
 export const PREVIEW: string | undefined = import.meta.env.VITE_PREVIEW || undefined;
+
+/** True in the public static version: everything stays on this device and in the link. */
+export const LOCAL_ONLY: boolean = !!import.meta.env.VITE_LOCAL_ONLY;
 
 export const STORAGE_KEY = storageKey(PREVIEW);
 

@@ -93,9 +93,12 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   plan §1 are deliberate, except where `docs/ROADMAP.md` changes them.
 - Commits: small, `feat(scope): …` / `fix(scope): …` / `docs: …`.
 - Every pull request body starts with its preview site:
-  `**Preview:** https://lorenzocerrone.github.io/menu-lock/pr-preview/pr-<number>/`. The
-  number is known only once the PR exists, so open it, then edit the body to add the link
-  (the user asked for this, 2026-11-14).
+  `**Preview:** https://<branch>-menu-lock.lorenzocerrone.workers.dev/`, with the branch
+  name's `/` written as `-` (the user asked for this, 2026-11-14). Cloudflare builds it a
+  minute or so after the push; check that the link opens.
+- The app is built twice from the same code: the household's on Cloudflare and the public
+  static one on GitHub Pages (`VITE_LOCAL_ONLY`, "local only" in the header). The static
+  one gets whatever works without a server, and nothing is built specially for it.
 
 The old repo is the reference implementation: each Rust module in its `src/` ends with
 unit tests that are the spec for the logic being ported. Where it and the plan disagree,

@@ -7,8 +7,8 @@ on:
 
 # The live site is published to the root of the `gh-pages` branch, which
 # GitHub Pages serves (Settings → Pages → Source: Deploy from a branch →
-# gh-pages, / (root)). Pull-request previews live beside it in pr-preview/
-# (see preview.yml) and are left untouched here.
+# gh-pages, / (root)). This is the public static version ("local only"); the
+# household's app and the pull-request previews are on Cloudflare (README).
 permissions:
   contents: write
 
@@ -37,6 +37,7 @@ jobs:
       - name: Build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_LOCAL_ONLY: "1"
         run: npm run build
 
       - name: Publish to gh-pages
@@ -44,5 +45,4 @@ jobs:
         with:
           folder: dist
           branch: gh-pages
-          clean-exclude: pr-preview/
           force: false

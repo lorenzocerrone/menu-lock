@@ -29,8 +29,11 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   (`src/state/session.ts`): a redirect or a 401 shows "Sign in again" in the header. The
   link goes to `/signin`, which the service worker doesn't answer, so it reaches the
   login, and `public/_redirects` then returns to the app.
-- **Still to do**: test on both iPhones (first login, expired login, update, offline, the
-  home-screen icon), then redirect GitHub Pages and drop its previews.
+- **Live** at `menu-lock.lorenzocerrone.workers.dev` since 2026-12-27; the user reports it
+  works.
+- **The static version stays** on GitHub Pages (the user), instead of redirecting. Its
+  header says "local only". Terms in `ROADMAP.md`, "Two versions, one codebase".
+- **Previews moved to Cloudflare**; the `pr-preview/` folder on `gh-pages` is gone.
 
 ## The roadmap after the rewrite (2026-12-27)
 

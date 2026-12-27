@@ -2,7 +2,7 @@ import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useGrocery } from "../state/app";
 import { SIGN_IN, useSignedOut } from "../state/session";
-import { PREVIEW } from "../state/storage";
+import { LOCAL_ONLY, PREVIEW } from "../state/storage";
 import { spring } from "./motion";
 import { Roll } from "./Roll";
 import { Toasts } from "./Toasts";
@@ -33,6 +33,8 @@ export function Shell() {
 					</h1>
 					{PREVIEW ? (
 						<span className="font-mono text-muted text-xs">preview · {PREVIEW}</span>
+					) : LOCAL_ONLY ? (
+						<span className="font-mono text-muted text-xs">local only</span>
 					) : null}
 					{signedOut ? (
 						// A real page load, not a route: it has to reach the login.
