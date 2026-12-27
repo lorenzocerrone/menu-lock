@@ -1,12 +1,11 @@
 /**
  * The localStorage boundary (REWRITE_PLAN §5.7). The shape of what is stored
  * is in src/lib/stored.ts; this file only reads and writes it. The store that
- * calls it arrives in phase 3.
+ * calls it is in app.ts.
  */
 import type { Dictionary } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
-import { DEFAULT_GROCERY } from "../lib/grocery";
-import { decodeStored, encodeStored, importCookingRsPlan, type StoredState } from "../lib/stored";
+import { decodeStored, encodeStored, type StoredState } from "../lib/stored";
 import { newId } from "./newId";
 
 /**
@@ -21,9 +20,6 @@ export function storageKey(preview: string | undefined): string {
 export const PREVIEW: string | undefined = import.meta.env.VITE_PREVIEW || undefined;
 
 export const STORAGE_KEY = storageKey(PREVIEW);
-
-/** Where cooking-rs (same origin) kept its state; read once, for the import. */
-export const COOKING_RS_KEY = "cooking-rs.state";
 
 /** The browser's localStorage, or `null` where it is refused (private mode, blocked site data). */
 export function browserStorage(): Storage | null {
@@ -42,11 +38,7 @@ function read(storage: Pick<Storage, "getItem">, key: string): string | null {
 	}
 }
 
-/**
- * The state stored on this device as of `today`, if any. On the first start
- * of the live app (nothing stored yet), the plan last opened in cooking-rs is
- * imported, so its home-screen icon keeps its plan after the redirect.
- */
+/** The state stored on this phone as of `today`, if any. */
 export function loadStored(
 	storage: Pick<Storage, "getItem"> | null,
 	today: IsoDate,
@@ -55,11 +47,7 @@ export function loadStored(
 ): StoredState | null {
 	if (!storage) return null;
 	const raw = read(storage, key);
-	if (raw !== null) return decodeStored(raw, today, dictionary, newId);
-	if (key !== storageKey(undefined)) return null;
-	const old = read(storage, COOKING_RS_KEY);
-	const plan = old === null ? null : importCookingRsPlan(old, today, dictionary, newId);
-	return plan ? { plan, grocery: DEFAULT_GROCERY } : null;
+	return raw === null ? null : decodeStored(raw, today, dictionary, newId);
 }
 
 /** Write the state. Failures (quota, private mode) are ignored on purpose. */
@@ -71,43 +59,6 @@ export function saveStored(
 	try {
 		storage?.setItem(key, encodeStored(state));
 	} catch {
-		// Nothing to do: the plan is still in the URL.
-	}
-}
-
-/** The tab's sessionStorage, or `null` where it is refused. */
-export function browserSessionStorage(): Storage | null {
-	try {
-		return window.sessionStorage;
-	} catch {
-		return null;
-	}
-}
-
-const ADDRESSES_KEY = `${STORAGE_KEY}.addresses`;
-
-/** The newest addresses are the ones Back can reach; older ones are let go. */
-const MAX_ADDRESSES = 200;
-
-/** The `plan` parameters this tab's addresses have had (see urlSync.ts). */
-export function loadAddresses(storage: Pick<Storage, "getItem"> | null): string[] {
-	const raw = storage && read(storage, ADDRESSES_KEY);
-	if (!raw) return [];
-	try {
-		const list: unknown = JSON.parse(raw);
-		return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
-	} catch {
-		return [];
-	}
-}
-
-export function saveAddresses(
-	storage: Pick<Storage, "setItem"> | null,
-	addresses: readonly string[],
-): void {
-	try {
-		storage?.setItem(ADDRESSES_KEY, JSON.stringify(addresses.slice(-MAX_ADDRESSES)));
-	} catch {
-		// Without it, only a Back past a reload is affected.
+		// Nothing to do: the server has the plan, and what it doesn't have is still in memory.
 	}
 }

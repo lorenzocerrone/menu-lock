@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "../lib/dates";
+import type { Shared } from "../lib/edits";
 import { addMeal, bare, fixtureData, idAt, recipeFile, testId } from "../lib/fixtures";
-import { allLines, DEFAULT_GROCERY } from "../lib/grocery";
+import { allLines } from "../lib/grocery";
+import { applyBatch, type ServerMessage } from "../lib/household";
 import { EMPTY_PLAN } from "../lib/plan";
-import { isTicked } from "../lib/ticks";
+import { NOTHING_STORED } from "../lib/stored";
+import { isTicked, NO_TICKS } from "../lib/ticks";
 import { createAppStore, groceryList } from "./store";
 
 const TODAY = "2026-10-25";
@@ -15,7 +18,7 @@ const data = fixtureData([
 ]);
 
 const make = (plan = EMPTY_PLAN) =>
-	createAppStore(data, TODAY, { plan, grocery: DEFAULT_GROCERY }, testId);
+	createAppStore(data, TODAY, { ...NOTHING_STORED, plan }, testId);
 /** What is on a day, and the id of what is at a place. */
 const on = (store: ReturnType<typeof make>, date: string) =>
 	bare(store.getState().plan).dates[date];
@@ -43,23 +46,6 @@ describe("store", () => {
 			{ recipe: "dal", servings: 99 },
 			{ recipe: "dal" },
 		]);
-	});
-
-	it("opens a link: keeps the ticks for a newer version of the plan, clears them for an unrelated one", () => {
-		const store = make(addMeal(EMPTY_PLAN, d(1), "dal"));
-		const s = () => store.getState();
-		s().toggleTick(line(store, "salt"));
-		s().loadPlan(addMeal(addMeal(EMPTY_PLAN, d(1), "dal"), d(2), "tacos", 2));
-		expect(ticked(store, "salt")).toBe(true);
-		s().loadPlan(addMeal(EMPTY_PLAN, d(1), "tacos", 2));
-		expect(s().grocery.ticks).toEqual({});
-	});
-
-	it("stores spelled-out servings equal to the recipe's own as absent, from a link or at start", () => {
-		const store = make(addMeal(EMPTY_PLAN, d(1), "dal", 4));
-		expect(on(store, d(1))).toEqual([{ recipe: "dal" }]);
-		store.getState().loadPlan(addMeal(EMPTY_PLAN, d(1), "tacos", 2));
-		expect(on(store, d(1))).toEqual([{ recipe: "tacos" }]);
 	});
 
 	it("drops past days when it starts and when the date changes", () => {
@@ -94,8 +80,6 @@ describe("store", () => {
 		s().addExtra({ kind: "custom", name: "Soap", quantity: null });
 		s().removeExtra(s().plan.extras[0]?.id ?? "");
 		expect(s().plan.extras).toEqual([]);
-		s().loadPlan(addMeal(EMPTY_PLAN, d(-3), "dal"));
-		expect(s().plan.dates).toEqual({});
 	});
 
 	it("brings a line back when the plan needs more than was bought, not when it needs less", () => {
@@ -196,5 +180,106 @@ describe("store", () => {
 		expect(on(store, d(0))?.[1]).toEqual({ recipe: "dal" });
 		s().changeMeal(id(store, d(0), 0), { kind: "skip", key: "onion" }); // an ingredient has no recipe to change
 		expect(on(store, d(0))?.[0]).toEqual({ item: pizza });
+	});
+});
+
+describe("sharing", () => {
+	/** The household's server, and what it says after a phone's oldest waiting change. */
+	const server = () => {
+		let rev = 0;
+		let shared: Shared = { plan: EMPTY_PLAN, ticks: NO_TICKS };
+		const state = (done?: string): ServerMessage => ({
+			type: "state",
+			rev,
+			...shared,
+			...(done ? { done } : {}),
+		});
+		const take = (store: ReturnType<typeof make>) => {
+			const [batch] = store.getState().waiting;
+			if (!batch) throw new Error("nothing is waiting");
+			if (!batch.first || rev === 0) {
+				shared = applyBatch(shared, batch, TODAY, data);
+				rev++;
+			}
+			return state(batch.id);
+		};
+		return { state, take };
+	};
+	const names = (store: ReturnType<typeof make>) =>
+		store.getState().plan.extras.map(({ item }) => (item.kind === "custom" ? item.name : item.key));
+	const custom = (name: string) => ({ kind: "custom", name, quantity: null }) as const;
+
+	it("shows a change at once, and forgets it only when the server has it", () => {
+		const store = make();
+		const home = server();
+		store.getState().receive(home.state());
+		store.getState().addExtra(custom("Soap"));
+		expect(names(store)).toEqual(["Soap"]);
+		expect(store.getState().waiting).toHaveLength(1);
+		store.getState().receive(home.state()); // news from before it arrived there
+		expect(names(store)).toEqual(["Soap"]);
+		const before = store.getState().plan;
+		store.getState().receive(home.take(store));
+		expect(store.getState().waiting).toEqual([]);
+		expect(store.getState().plan).toBe(before); // nothing to draw again
+	});
+
+	it("puts this phone's changes on top of what the other one did meanwhile", () => {
+		const [a, b] = [make(), make()];
+		const home = server();
+		for (const store of [a, b]) store.getState().receive(home.state());
+		a.getState().addMeal(d(0), "dal");
+		const planned = home.take(a);
+		for (const store of [a, b]) store.getState().receive(planned);
+
+		// No connection: one buys the onions, the other plans more people and candles.
+		b.getState().toggleTick(line(b, "salt"));
+		a.getState().setServings(id(a, d(0), 0), 6);
+		a.getState().addExtra(custom("Candles"));
+		while (a.getState().waiting.length > 0) a.getState().receive(home.take(a));
+		b.getState().receive(home.state());
+		expect(names(b)).toEqual(["Candles"]);
+		expect(ticked(b, "salt")).toBe(true);
+		const last = home.take(b);
+		for (const store of [a, b]) store.getState().receive(last);
+		expect(a.getState().plan).toEqual(b.getState().plan);
+		expect(a.getState().grocery).toEqual(b.getState().grocery);
+		expect(on(a, d(0))).toEqual([{ recipe: "dal", servings: 6 }]);
+	});
+
+	it("gives an empty household the plan of the first phone, not of the second", () => {
+		const first = make(addMeal(EMPTY_PLAN, d(1), "dal"));
+		const second = make(addMeal(EMPTY_PLAN, d(1), "tacos"));
+		first.getState().addExtra(custom("Soap")); // before it ever connected
+		const home = server();
+		// Both hear that there is nothing yet; the first is quicker.
+		for (const store of [first, second]) store.getState().receive(home.state());
+		expect(on(first, d(1))).toEqual([{ recipe: "dal" }]);
+		for (let i = 0; i < 2; i++) first.getState().receive(home.take(first));
+		second.getState().receive(home.take(second));
+		for (const store of [first, second]) {
+			expect(store.getState().waiting).toEqual([]);
+			expect(on(store, d(1))).toEqual([{ recipe: "dal" }]);
+			expect(names(store)).toEqual(["Soap"]);
+		}
+	});
+
+	it("takes back a change the server refuses", () => {
+		const store = make();
+		store.getState().receive(server().state());
+		store.getState().addExtra(custom("Soap"));
+		store.getState().receive({ type: "refused", id: store.getState().waiting[0]?.id ?? "" });
+		expect(names(store)).toEqual([]);
+		expect(store.getState().waiting).toEqual([]);
+	});
+
+	it("sends nothing for what changes nothing, or is this phone's own", () => {
+		const store = make(addMeal(EMPTY_PLAN, d(0), "dal"));
+		const s = () => store.getState();
+		s().moveMeal(id(store, d(0), 0), d(0), 0);
+		s().setServings(id(store, d(0), 0), 4);
+		s().removeExtra("gone");
+		s().setRange({ days: 3 });
+		expect(s().waiting).toEqual([]);
 	});
 });

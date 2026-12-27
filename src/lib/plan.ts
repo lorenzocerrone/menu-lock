@@ -146,48 +146,6 @@ export function addMeal(
 	return withDay(plan, date, [...day(plan, date), meal]);
 }
 
-/**
- * Store every meal's servings that equal its recipe's own as absent, as
- * `setServings` does (a link written by hand or by another app may spell them
- * out). `servingsOf` gives a recipe's own servings, `undefined` when unknown.
- * Returns the same plan when nothing changes.
- */
-export function withOwnServings(
-	plan: Plan,
-	servingsOf: (recipe: string) => number | undefined,
-): Plan {
-	let changed = false;
-	const dates: Plan["dates"] = {};
-	for (const [date, meals] of Object.entries(plan.dates)) {
-		dates[date] = meals.map((meal) => {
-			if (isItem(meal) || meal.servings === undefined) return meal;
-			if (meal.servings !== servingsOf(meal.recipe)) return meal;
-			changed = true;
-			const { servings: _, ...rest } = meal;
-			return rest;
-		});
-	}
-	return changed ? { ...plan, dates } : plan;
-}
-
-/**
- * Whether one plan is likely a newer version of the other, or the same one: they
- * have a recipe in common or, when either has no recipes, an extra (on a day or
- * not). Two plans of recipes that only share "milk" are not related.
- */
-export function isRelated(a: Plan, b: Plan): boolean {
-	const recipes = (plan: Plan) =>
-		entries(plan).flatMap((meal) => (isItem(meal) ? [] : [meal.recipe]));
-	const extras = (plan: Plan) =>
-		[...entries(plan).filter(isItem), ...plan.extras].map(({ item }) =>
-			item.kind === "catalog" ? item.key : `custom:${item.name.trim().toLowerCase()}`,
-		);
-	const both = recipes(a).length > 0 && recipes(b).length > 0;
-	const ids = both ? recipes : extras;
-	const inA = new Set(ids(a));
-	return ids(b).some((id) => inA.has(id));
-}
-
 /** The plan with one meal replaced, or taken out (`null`). The same plan when it isn't there. */
 function withMeal(plan: Plan, id: EntryId, change: (meal: MealEntry) => MealEntry | null): Plan {
 	const found = findMeal(plan, id);

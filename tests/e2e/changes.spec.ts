@@ -169,7 +169,7 @@ test("a planned meal changes its ingredients, and the grocery list follows", asy
 	await expect(row(page, "Salt")).toHaveCount(0);
 	await expect(row(page, "Garlic")).toContainText("24 g");
 
-	// The changes travel with the link, and each can be undone.
+	// The changes are kept, and each can be undone.
 	await page.reload();
 	await expect(row(page, "Red onion")).toBeVisible();
 	await page.getByRole("link", { name: "Plan" }).click();

@@ -13,7 +13,6 @@ import {
 	findMeal,
 	isEmpty,
 	isItem,
-	isRelated,
 	lastDate,
 	type MealEntry,
 	mealCount,
@@ -24,7 +23,6 @@ import {
 	setChanges,
 	setItem,
 	setServings,
-	withOwnServings,
 } from "./plan";
 
 /** A Sunday. */
@@ -132,44 +130,6 @@ describe("plan", () => {
 			{ id: "b", recipe: "dal" },
 			{ id: "c", recipe: "soup" },
 		]);
-	});
-
-	it("stores spelled-out servings equal to the recipe's own as absent", () => {
-		const own = (recipe: string) => (recipe === "dal" ? 4 : undefined);
-		let plan = addMeal(EMPTY_PLAN, d(0), "a", "dal", 4); // spelled out, as in a hand-written link
-		plan = addMeal(plan, d(0), "b", "dal", 6, 4);
-		plan = addMeal(plan, d(1), "c", "unknown", 4);
-		expect(withOwnServings(plan, own).dates).toEqual({
-			[d(0)]: [
-				{ id: "a", recipe: "dal" },
-				{ id: "b", recipe: "dal", servings: 6 },
-			],
-			[d(1)]: [{ id: "c", recipe: "unknown", servings: 4 }],
-		});
-		const clean = addMeal(EMPTY_PLAN, d(0), "a", "dal", 6, 4);
-		expect(withOwnServings(clean, own)).toBe(clean);
-	});
-
-	it("tells whether two plans are related: a recipe in common", () => {
-		const a = addMeal(addMeal(EMPTY_PLAN, d(0), "a", "dal"), d(1), "b", "soup");
-		expect(isRelated(a, addMeal(EMPTY_PLAN, d(3), "c", "soup"))).toBe(true);
-		expect(isRelated(a, addMeal(EMPTY_PLAN, d(0), "a", "tacos"))).toBe(false);
-		expect(isRelated(a, EMPTY_PLAN)).toBe(false);
-	});
-
-	it("goes by the extras when a plan has no recipes", () => {
-		const bags = { kind: "custom", name: "Bin bags", quantity: null } as const;
-		const list = addExtra(addExtra(EMPTY_PLAN, "a", milk), "b", bags);
-		expect(isRelated(list, list)).toBe(true);
-		expect(isRelated(list, addExtra(EMPTY_PLAN, "c", { ...bags, name: "bin bags " }))).toBe(true);
-		expect(isRelated(list, addItem(EMPTY_PLAN, d(0), "c", milk, true))).toBe(true);
-		expect(isRelated(list, addExtra(EMPTY_PLAN, "c", { ...bags, name: "Soap" }))).toBe(false);
-		// A recipe was added to the list since.
-		expect(isRelated(list, addMeal(list, d(0), "c", "dal"))).toBe(true);
-		// Both have recipes, none in common: the shared milk says nothing.
-		expect(isRelated(addMeal(list, d(0), "c", "dal"), addMeal(list, d(0), "c", "tacos"))).toBe(
-			false,
-		);
 	});
 
 	it("moves a meal to the end of another day, whole, dropping an emptied day", () => {

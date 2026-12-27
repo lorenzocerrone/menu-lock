@@ -21,7 +21,7 @@ export function RecipeCard({ recipe, index }: { recipe: Recipe; index: number })
 				to="/recipe/$id"
 				params={{ id: recipe.id }}
 				// The list's filters stay in the address behind it; the recipe page needs none of them.
-				search={(prev) => (prev.plan ? { plan: prev.plan } : {})}
+				search={{}}
 				viewTransition
 				className="block p-2 pb-3"
 			>

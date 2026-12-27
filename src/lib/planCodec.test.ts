@@ -11,28 +11,18 @@ import {
 	setServings,
 	testId,
 } from "./fixtures";
-import { EMPTY_PLAN, entries } from "./plan";
-import {
-	decodePlan,
-	encodePlan,
-	fromWire,
-	MAX_SERVINGS,
-	PLAN_HORIZON_DAYS,
-	readPlanParam,
-	readWire,
-	toStored,
-	toWire,
-} from "./planCodec";
+import { EMPTY_PLAN, entries, type Plan } from "./plan";
+import { fromWire, MAX_SERVINGS, PLAN_HORIZON_DAYS, toWire as toStored } from "./planCodec";
 
 /** A Sunday. */
 const TODAY = "2026-10-25";
 const d = (n: number) => addDays(TODAY, n);
 const { dictionary } = fixtureData([recipeFile("r", 1, [{ ingredient: "salt" }])]);
-// Both read a link, which has no ids: what is compared is what is on the plan.
-const decode = (encoded: string, today = TODAY) => {
-	const plan = decodePlan(encoded, today, dictionary, testId);
-	return plan && bare(plan);
-};
+/** As stored, without the ids: a bare recipe id for a recipe alone, as links had it. */
+const toWire = (plan: Plan) =>
+	JSON.parse(JSON.stringify(toStored(plan)).replace(/,?"id":"[^"]*"/g, ""), (_, value) =>
+		value?.recipe && Object.keys(value).length === 1 ? value.recipe : value,
+	);
 const read = (json: string, today = TODAY) => {
 	const plan = fromWire(JSON.parse(json), today, dictionary, testId);
 	return plan && bare(plan);
@@ -291,113 +281,6 @@ describe("reading a plan that is partly wrong", () => {
 		).toEqual({ [d(PLAN_HORIZON_DAYS)]: [{ recipe: "c" }] });
 		expect(read('{"dates":{"9999-12-31":["a"]}}')).toBeNull();
 	});
-
-	it("says what it dropped", () => {
-		const { dropped } = readWire(
-			JSON.parse(`{"dates":{"${d(-3)}":["a"],"${d(-1)}":[],"${d(1)}":["b",null]},"extras":[7]}`),
-			TODAY,
-			dictionary,
-			testId,
-		);
-		expect(dropped).toEqual({ past: 1, unreadable: 2 });
-	});
-});
-
-describe("plan parameter", () => {
-	it("round-trips through base64url without padding", () => {
-		let plan = addMeal(EMPTY_PLAN, d(3), "carbonara");
-		plan = setServings(plan, d(3), 0, 4);
-		plan = addExtra(plan, { kind: "custom", name: "Crème fraîche ☕", quantity: "200 g" });
-		const encoded = encodePlan(plan);
-		expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/);
-		expect(encoded && decode(encoded)).toEqual(bare(plan));
-	});
-
-	it("is absent for an empty plan", () => {
-		expect(encodePlan(EMPTY_PLAN)).toBeNull();
-		expect(encodePlan({ dates: {}, extras: [] })).toBeNull();
-	});
-
-	it("drops the days that passed when a link is opened later", () => {
-		let plan = addMeal(EMPTY_PLAN, d(0), "soup");
-		plan = addMeal(plan, d(2), "dal");
-		const later = decode(encodePlan(plan) ?? "", d(1));
-		expect(later).toEqual({ dates: { [d(2)]: [{ recipe: "dal" }] }, extras: [] });
-	});
-
-	it("opens nothing for a link whose days have all passed, and says so", () => {
-		const old = encodePlan(
-			addExtra(addMeal(EMPTY_PLAN, d(0), "soup"), {
-				kind: "custom",
-				name: "Bin bags",
-				quantity: null,
-			}),
-		);
-		expect(readPlanParam(old ?? "", d(1), dictionary, testId)).toMatchObject({
-			plan: null,
-			passed: true,
-		});
-		expect(readPlanParam(old ?? "", d(0), dictionary, testId)).toMatchObject({ passed: false });
-		// A link with only extras was never about days.
-		const extras = encodePlan(addExtra(EMPTY_PLAN, { kind: "catalog", key: "salt" })) ?? "";
-		expect(readPlanParam(extras, d(5), dictionary, testId)).toMatchObject({ passed: false });
-		expect(readPlanParam(extras, d(5), dictionary, testId).plan?.extras).toHaveLength(1);
-	});
-
-	it("rejects garbage", () => {
-		expect(decode("not base64!")).toBeNull();
-		expect(decode("e25vcGU")).toBeNull(); // {nope
-		expect(decode("")).toBeNull();
-		expect(decode("____")).toBeNull(); // invalid UTF-8
-		expect(decode("eyJkYXlzIjpbeyJsdW5jaCI6ImRhbCJ9XX0")).toBeNull(); // {"days":[{"lunch":"dal"}]}
-	});
-
-	// The byte-for-byte payloads cooking-rs writes (serde_json + URL_SAFE_NO_PAD).
-	it("decodes real cooking-rs links", () => {
-		// {"dates":{"2026-11-16":["carbonara",{"recipe":"lentil_dal","servings":4}]},
-		//  "extras":[{"name":"milk","amount":1,"unit":"l"},{"name":"Toilet paper","quantity":"1 pack"}]}
-		const brief =
-			"eyJkYXRlcyI6eyIyMDI2LTExLTE2IjpbImNhcmJvbmFyYSIseyJyZWNpcGUiOiJsZW50aWxfZGFsIiwic2VydmluZ3MiOjR9XX0sImV4dHJhcyI6W3sibmFtZSI6Im1pbGsiLCJhbW91bnQiOjEsInVuaXQiOiJsIn0seyJuYW1lIjoiVG9pbGV0IHBhcGVyIiwicXVhbnRpdHkiOiIxIHBhY2sifV19";
-		let expected = addMeal(EMPTY_PLAN, "2026-11-16", "carbonara");
-		expected = addMeal(expected, "2026-11-16", "lentil_dal", 4);
-		expected = addExtra(expected, { kind: "catalog", key: "milk", amount: 1, unit: "l" });
-		expected = addExtra(expected, { kind: "custom", name: "Toilet paper", quantity: "1 pack" });
-		expect(decode(brief, "2026-11-14")).toEqual(bare(expected));
-		// menu.lock writes the same bytes back.
-		expect(encodePlan(expected)).toBe(brief);
-
-		// {"dates":{"2026-10-25":["soup"],"2026-10-26":["oats",{"recipe":"dal","servings":6}]}}
-		expect(
-			decode(
-				"eyJkYXRlcyI6eyIyMDI2LTEwLTI1IjpbInNvdXAiXSwiMjAyNi0xMC0yNiI6WyJvYXRzIix7InJlY2lwZSI6ImRhbCIsInNlcnZpbmdzIjo2fV19fQ",
-			),
-		).toEqual({
-			dates: {
-				"2026-10-25": [{ recipe: "soup" }],
-				"2026-10-26": [{ recipe: "oats" }, { recipe: "dal", servings: 6 }],
-			},
-			extras: [],
-		});
-
-		// serde_json writes floats as 1000.0:
-		// {"dates":{"2026-10-26":["dal"]},"extras":[{"name":"milk","amount":1000.0},
-		//  {"name":"Bread","quantity":"1 loaf"},{"name":"Candles","quantity":null}]}
-		expect(
-			decode(
-				"eyJkYXRlcyI6eyIyMDI2LTEwLTI2IjpbImRhbCJdfSwiZXh0cmFzIjpbeyJuYW1lIjoibWlsayIsImFtb3VudCI6MTAwMC4wfSx7Im5hbWUiOiJCcmVhZCIsInF1YW50aXR5IjoiMSBsb2FmIn0seyJuYW1lIjoiQ2FuZGxlcyIsInF1YW50aXR5IjpudWxsfV19",
-			)?.extras,
-		).toEqual([
-			{ kind: "custom", name: "Milk", quantity: "1000" },
-			{ kind: "custom", name: "Bread", quantity: "1 loaf" },
-			{ kind: "custom", name: "Candles", quantity: null },
-		]);
-
-		// {"extras":[{"name":"Crème fraîche","quantity":"200 g"}]}
-		expect(
-			decode("eyJleHRyYXMiOlt7Im5hbWUiOiJDcsOobWUgZnJhw65jaGUiLCJxdWFudGl0eSI6IjIwMCBnIn1dfQ")
-				?.extras,
-		).toEqual([{ kind: "custom", name: "Crème fraîche", quantity: "200 g" }]);
-	});
 });
 
 describe("ids", () => {
@@ -417,11 +300,6 @@ describe("ids", () => {
 		const plan = sample();
 		const stored = JSON.parse(JSON.stringify(toStored(plan)));
 		expect(fromWire(stored, TODAY, dictionary, testId)).toEqual(plan);
-	});
-
-	it("are never in a link", () => {
-		expect(JSON.stringify(toWire(sample()))).not.toContain('"id"');
-		expect(encodePlan(sample())).toBe(encodePlan(sample()));
 	});
 
 	it("are made for what has none, and are all different", () => {

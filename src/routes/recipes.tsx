@@ -30,11 +30,7 @@ export function RecipesPage() {
 	const query = useMemo(() => queryFromSearch(search), [search]);
 	const [sheet, setSheet] = useState(false);
 
-	const setQuery = (next: RecipeQuery) =>
-		navigate({
-			search: (prev) => ({ ...(prev.plan ? { plan: prev.plan } : {}), ...queryToSearch(next) }),
-			replace: true,
-		});
+	const setQuery = (next: RecipeQuery) => navigate({ search: queryToSearch(next), replace: true });
 
 	// The field keeps what is typed (a trailing space included); the address holds it trimmed.
 	const [text, setText] = useState(query.search);

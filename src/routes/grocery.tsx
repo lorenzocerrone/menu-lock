@@ -63,9 +63,7 @@ function Extras() {
 	return (
 		<section className="mt-8">
 			<h3 className="font-bold text-xl">Extras</h3>
-			<p className="mt-1 mb-3 text-muted text-sm">
-				Anything else to buy. They travel with the link.
-			</p>
+			<p className="mt-1 mb-3 text-muted text-sm">Anything else to buy.</p>
 			<ExtraInput onAdd={addExtra} />
 			{rows.length > 0 ? (
 				<ul aria-label="Extras" className="mt-3">

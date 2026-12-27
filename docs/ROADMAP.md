@@ -29,8 +29,7 @@ rule about links, startup and clearing would have existed twice.
 
 - **The copy on GitHub Pages is frozen.** It stays online, with its links working, and
   gets no new recipes or fixes.
-- **The plan leaves the address** when the phones connect. An old link then just opens the
-  app. If sending a plan to someone is missed, "share a copy" can be added later.
+- **The plan is no longer in the address.** An old link just opens the app. If sending a plan to someone is missed, "share a copy" can be added later.
 - Each phone keeps its own copy of the plan and a queue of unsent changes, for the shop
   with no signal. The server has the final say.
 

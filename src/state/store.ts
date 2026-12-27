@@ -1,13 +1,17 @@
 /**
- * The one store: the plan, this device's grocery state, and "today". Every
- * action goes through src/lib and then settles the state: past days drop off
- * the plan, and the ticks of what nothing needs any more. What the household shares changes only
- * through the edits of src/lib/edits.ts.
+ * The one store: the plan and the ticks the household shares, the days this
+ * phone's grocery list covers, and "today".
+ *
+ * What is shared changes only through the edits of src/lib/edits.ts. The store
+ * keeps what the server last sent (`base`) and this phone's changes that it
+ * doesn't have yet (`waiting`); `plan` and the ticks shown are the one with the
+ * other on top. So a change shows at once, with or without a connection, and
+ * nothing the other phone did meanwhile is lost. Sending is in sync.ts.
  */
 import { createStore } from "zustand/vanilla";
 import type { Data } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
-import { applyEdit, type Edit } from "../lib/edits";
+import type { Edit, Shared } from "../lib/edits";
 import {
 	aggregate,
 	type GroceryAisle,
@@ -16,32 +20,38 @@ import {
 	type GroceryState,
 	rangeEnd,
 } from "../lib/grocery";
-import { settle as settleShared } from "../lib/household";
+import {
+	applyBatch,
+	rebuild,
+	type ServerMessage,
+	settle,
+	type WaitingBatch,
+} from "../lib/household";
 import {
 	type EntryId,
 	type Extra,
 	entries,
 	findMeal,
 	isItem,
-	isRelated,
 	type MealChange,
 	type Plan,
-	withOwnServings,
 } from "../lib/plan";
 import { MAX_SERVINGS } from "../lib/planCodec";
 import type { StoredState } from "../lib/stored";
-import { isTicked, NO_TICKS, quantitiesOf } from "../lib/ticks";
+import { isTicked, quantitiesOf } from "../lib/ticks";
 
 export type AppState = {
 	today: IsoDate;
 	plan: Plan;
 	grocery: GroceryState;
 
-	/**
-	 * Replace the whole plan (a link was opened). The ticks are kept for a newer
-	 * version of the same plan and cleared for an unrelated one.
-	 */
-	loadPlan: (plan: Plan) => void;
+	/** The household's state as the server last sent it. */
+	base: Shared;
+	/** This phone's changes that the server doesn't have yet, oldest first. */
+	waiting: WaitingBatch[];
+
+	/** Something arrived from the server. */
+	receive: (message: ServerMessage) => void;
 	/** The date changed while the app was open. */
 	setToday: (today: IsoDate) => void;
 	/** `servings` absent: the recipe's own. */
@@ -80,7 +90,7 @@ export function clampServings(servings: number): number {
 	return Math.min(MAX_SERVINGS, Math.max(1, Math.round(servings)));
 }
 
-/** `newId` names each meal and extra that is added. */
+/** `newId` names each meal and extra that is added, and each change that is sent. */
 export function createAppStore(
 	data: Data,
 	today: IsoDate,
@@ -88,34 +98,34 @@ export function createAppStore(
 	newId: () => EntryId,
 ) {
 	const servingsOf = (recipe: string) => data.recipeById.get(recipe)?.servings;
-	const ownServings = (plan: Plan) => withOwnServings(plan, servingsOf);
-	type Core = Pick<AppState, "today" | "plan" | "grocery">;
+	type Core = Pick<AppState, "today" | "base" | "waiting" | "plan" | "grocery">;
 
-	/** Drop past days, then the ticks of what nothing needs any more, whatever the range. */
-	const settle = (core: Core): Core => {
-		const { plan, ticks } = settleShared(
-			{ plan: core.plan, ticks: core.grocery.ticks },
-			core.today,
-			data,
+	/** Work out what is shown. What didn't change stays the same object, so nothing redraws for it. */
+	const show = (core: Core): Core => {
+		const { base, waiting, today, plan, grocery } = core;
+		const next = waiting.reduce(
+			(shared, batch) => applyBatch(shared, batch, today, data),
+			settle(base, today, data),
 		);
-		const grocery = ticks === core.grocery.ticks ? core.grocery : { ...core.grocery, ticks };
-		return { today: core.today, plan, grocery };
+		return {
+			...core,
+			plan: sameJson(plan, next.plan) ? plan : next.plan,
+			grocery: sameJson(grocery.ticks, next.ticks) ? grocery : { ...grocery, ticks: next.ticks },
+		};
 	};
 
 	return createStore<AppState>()((set, get) => {
-		const core = (): Core => {
-			const { today, plan, grocery } = get();
-			return { today, plan, grocery };
-		};
-		const update = (change: (core: Core) => Partial<Core>) =>
-			set((state) => settle({ ...core(), ...change(state) }));
 		/** Everything the household shares changes through here. */
 		const edit = (...edits: Edit[]) =>
-			update(({ plan, grocery }) => {
-				const next = edits.reduce(applyEdit, { plan, ticks: grocery.ticks });
+			set(({ plan, grocery, waiting, today }) => {
+				const before = { plan, ticks: grocery.ticks };
+				const batch = { id: newId(), edits };
+				const after = applyBatch(before, batch, today, data);
+				if (after === before) return {}; // nothing to tell anyone
 				return {
-					plan: next.plan,
-					grocery: next.ticks === grocery.ticks ? grocery : { ...grocery, ticks: next.ticks },
+					waiting: [...waiting, batch],
+					plan: after.plan,
+					grocery: after.ticks === grocery.ticks ? grocery : { ...grocery, ticks: after.ticks },
 				};
 			});
 		/** Servings as an edit says them: `null` when they are the recipe's own. */
@@ -124,15 +134,26 @@ export function createAppStore(
 			return n === servingsOf(recipe) ? null : n;
 		};
 
+		const { plan, grocery, waiting } = initial;
+		const base = { plan, ticks: grocery.ticks };
 		return {
-			...settle({ today, plan: ownServings(initial.plan), grocery: initial.grocery }),
+			...show({ today, base, waiting, plan, grocery }),
 
-			loadPlan: (next) =>
-				update(({ plan, grocery }) => ({
-					plan: ownServings(next),
-					grocery: isRelated(plan, next) ? grocery : { ...grocery, ticks: NO_TICKS },
-				})),
-			setToday: (next) => update(() => ({ today: next })),
+			receive: (message) =>
+				set((state) => {
+					if (message.type === "refused") {
+						const waiting = state.waiting.filter((batch) => batch.id !== message.id);
+						return show({ ...state, waiting });
+					}
+					const { rev, plan, ticks, done } = message;
+					let waiting = state.waiting.filter((batch) => batch.id !== done);
+					// Nobody has shared anything yet: this phone's plan is the household's.
+					const mine = rev === 0 ? rebuild(settle(state.base, state.today, data)) : [];
+					if (mine.length > 0) waiting = [{ id: newId(), edits: mine, first: true }, ...waiting];
+					if (waiting.length === state.waiting.length) waiting = state.waiting;
+					return show({ ...state, base: { plan, ticks }, waiting });
+				}),
+			setToday: (today) => set((state) => show({ ...state, today })),
 			addMeal: (date, recipe, servings) => {
 				const n = servings === undefined ? null : wanted(recipe, servings);
 				const meal = { do: "addMeal", id: newId(), date, recipe } as const;
@@ -171,9 +192,12 @@ export function createAppStore(
 						: { do: "tick", key, quantities: quantitiesOf(line) },
 				);
 			},
-			setRange: (range) => update((state) => ({ grocery: { ...state.grocery, range } })),
+			setRange: (range) => set(({ grocery }) => ({ grocery: { ...grocery, range } })),
 		};
 	});
 }
+
+/** Plain data that says the same thing. */
+const sameJson = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 export type AppStore = ReturnType<typeof createAppStore>;

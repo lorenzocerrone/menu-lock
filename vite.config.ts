@@ -25,8 +25,7 @@ export default defineConfig({
 			manifest: {
 				name: "menu.lock",
 				short_name: "menu.lock",
-				description:
-					"Recipes, a meal plan that lives in the URL, and the grocery list resolved from it.",
+				description: "Recipes, the household's meal plan, and the grocery list resolved from it.",
 				start_url: ".",
 				scope: ".",
 				display: "standalone",

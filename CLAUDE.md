@@ -1,12 +1,9 @@
 # menu.lock: agent guide
 
-A phone-first static web app for a household that cooks at home: **recipes**, a
-**plan** for the coming days, and the **grocery list** resolved from it. The plan is a
-lockfile: it lives entirely in the URL (`#/planner?plan=<base64url>`). No accounts, no
-server, no database.
-
-**This is changing** (roadmap phase 2a): `worker/` is the server that will hold the
-household's plan. It runs and is tested, but the app doesn't talk to it yet.
+A phone-first web app for a household that cooks at home: **recipes**, a **plan** for the
+coming days, and the **grocery list** resolved from it. The household shares one live plan:
+a small server (`worker/`, a Cloudflare Durable Object behind an email login) holds it, and
+every phone shows it, changes it, and keeps working without a connection.
 
 It is a TypeScript rewrite of the Rust proof of concept `lorenzocerrone/cooking-rs`.
 **`docs/REWRITE_PLAN.md` is the brief**: the rules that must be exactly right (§5), the
@@ -51,7 +48,8 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
                  ticks, filters, extras, format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA)
-src/state/       the store (store.ts), its one instance and hooks (app.ts), URL sync, storage
+src/state/       the store (store.ts), its one instance and hooks (app.ts), the live
+                 connection (sync.ts), the login (session.ts), storage
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
                  RecipePicker, DayPicker, MealChanges, ExtraInput, ItemEditor, PageTitle, Stamp,
                  Roll, Underline, Toasts;
@@ -62,7 +60,8 @@ worker/          the server on Cloudflare: handle.ts (the door), access.ts (chec
                  household.ts (the Durable Object: stores and sends; what a change means is
                  src/lib/household.ts)
 tests/server/    the server's tests
-tests/e2e/       Playwright flows (helpers.ts builds plan links from today's date)
+tests/e2e/       Playwright flows (helpers.ts puts a plan on the phone); shared.spec.ts has two
+                 phones and the real server, the others have no server
 scripts/         shots.ts, gen-schema.ts, gen-icons.ts, the one-off migration
 ```
 
@@ -74,19 +73,18 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   parameter. Every function there has Vitest tests next to it (`x.test.ts`). The UI
   formats nothing itself: every user-facing number, date and quantity comes from
   `src/lib/format.ts`.
-- **The app has no users yet** (the user, 2026-11-14): links, the plan wire format, the
-  stored state and the data schema may change freely, without migrations or legacy
-  readers. Keep changes simple rather than backwards compatible, and record them in
-  `docs/decisions.md`. This ends when the user says people rely on the app.
-- Recipe ids and ingredient keys are in share links and in plans; rename one only with
+- **There is real data now**: the household's plan on the server, and a copy with unsent
+  changes on each phone. A change to an `Edit`, to what the server stores or to what a
+  phone stores must still read what is already there (a phone may be offline for days and
+  then send edits made by the previous version).
+- Recipe ids and ingredient keys are in the household's plan; rename one only with
   a reason, and update every recipe and test that uses it.
 - **Closed-world ingredients in recipe files**: every recipe line references a
   dictionary key, or validation fails. Its amount may be in any unit: what converts
   into the ingredient's shopping unit is added up on the grocery list, what doesn't is
   listed beside the total ("250 g + 1 ball"). Only a planned meal's changes and the
   grocery extras may name something that is not in the dictionary, kept as typed.
-- Routing is in the hash; `plan` is retained on every route by the root route's search
-  middleware. Use `<Link to="…">`, never hand-built hrefs.
+- Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.
 - Colours and fonts come from `src/styles/tokens.css` (Tailwind utilities `bg-paper`,
   `text-ink`, `font-mono`, `shadow-card`, `h-line`, breakpoint `wide:` = 720px). No
   hard-coded colours.
@@ -94,7 +92,7 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   grainy page, Grotesk for names and Mono for everything else, sienna as the only
   accent, the receipt, the notebook plan. Reuse `src/ui/` and `src/ui/styles.ts`.
 - **State changes go through the store's actions** (`useApp((s) => s.addMeal)`), never
-  around them: they are what keeps the URL, storage and the grocery ticks in step. What the
+  around them: they are what keeps the screen, storage and the server in step. What the
   household shares (plan, extras, ticks) changes only as an `Edit` (`src/lib/edits.ts`).
 - Tap targets are at least 44px; text uses `text-ink`, `text-muted`, `text-sienna` or
   `text-danger` (`text-faint` is for decoration and done things only).

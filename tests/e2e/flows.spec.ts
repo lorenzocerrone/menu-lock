@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { iso, open, planParam, row } from "./helpers";
+import { iso, open, row } from "./helpers";
 
 // The core flows of REWRITE_PLAN §8, phase 3.
 
@@ -62,7 +62,6 @@ test("2. a recipe rescales with its servings and is added to the week at them", 
 	await page.getByRole("button", { name: "Add to week" }).click();
 	await page.getByRole("button", { name: /^Tomorrow/ }).click();
 	await expect(page.getByTestId("toast")).toHaveText("Added to tomorrow · serves 5");
-	await expect(page).toHaveURL(/plan=/);
 
 	await page.getByRole("button", { name: "Add to week" }).click();
 	await expect(page.getByRole("button", { name: "Tomorrow 1 meal" })).toBeVisible();
@@ -169,7 +168,6 @@ test("the planner clears meals only or everything", async ({ page }) => {
 	await page.getByRole("button", { name: "Clear plan" }).click();
 	await page.getByRole("button", { name: "Everything" }).click();
 	await expect(page.getByRole("button", { name: "Clear plan" })).toBeDisabled();
-	await expect(page).not.toHaveURL(/plan=/);
 });
 
 test("a meal is dragged to another day", async ({ page, isMobile }) => {
@@ -337,67 +335,27 @@ test("extras: a dictionary pick converts, anything else is kept as typed", async
 	]);
 	await extras.getByRole("button", { name: "Remove Milk" }).click();
 	await expect(row(page, "Milk")).toHaveCount(0);
-	await expect(page).toHaveURL(/plan=/);
 });
 
-test("6. a shared link opens the same plan in a fresh browser", async ({
-	page,
-	browser,
-	context,
-}) => {
-	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-	await open(page, "/recipe/carbonara");
-	await page.getByRole("button", { name: "Add to week" }).click();
-	await page.getByRole("button", { name: /^Tomorrow/ }).click();
-	await page.getByRole("link", { name: "‹ Recipes" }).click();
-	await page.getByRole("link", { name: "Plan" }).click();
-	await page.getByRole("button", { name: "Share" }).click();
-	await expect(page.getByTestId("toast")).toHaveText("Link copied");
-	const link = await page.evaluate(() => navigator.clipboard.readText());
-	expect(link).toContain("#/planner?plan=");
-
-	const other = await browser.newContext();
-	const fresh = await other.newPage();
-	await fresh.goto(link);
-	await expect(fresh.getByRole("region").nth(1).getByRole("listitem")).toHaveText([
-		/Spaghetti Carbonara/,
-	]);
-	await fresh.getByRole("link", { name: /^Grocery/ }).click();
-	await expect(row(fresh, "Spaghetti")).toBeVisible();
-	await other.close();
-});
-
-test("the last plan comes back when the app is opened without one", async ({ page }) => {
+test("the last plan comes back when the app is opened again", async ({ page }) => {
 	await open(page, "/planner", { dates: { [iso(1)]: ["carbonara"] } });
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	await page.goto("about:blank");
 	await page.goto("/"); // as the home-screen icon does
 	await page.getByRole("link", { name: "Plan" }).click();
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
-	await expect(page).toHaveURL(/plan=/);
 });
 
-test("7. a cooking-rs link opens correctly", async ({ page }) => {
-	// As serde_json wrote it: floats as 1.0, extras untagged, a past day still in it, an unknown recipe id.
-	const old = `{"dates":{"${iso(-2)}":["tiramisu"],"${iso(1)}":["carbonara",{"recipe":"beef_stew_wine_olives","servings":6},"from_the_future"]},"extras":[{"name":"milk","amount":1.0,"unit":"l"},{"name":"Bread","quantity":"1 loaf"}]}`;
-	await page.goto(`/#/?plan=${planParam(old)}`);
-	await page.getByRole("link", { name: "Plan" }).click();
-	await expect(page.getByText("3 meals · 14 days")).toBeVisible(); // the past day is gone
-	await expect(page.getByRole("region").nth(1).getByRole("listitem")).toHaveText([
-		/Spaghetti Carbonara/,
-		/Beef Stew with Wine and Olives.*serves 6/,
-		/Unknown recipe \(from_the_future\)/,
-	]);
-	await page.getByRole("link", { name: /^Grocery/ }).click();
-	await expect(row(page, "Milk")).toContainText("1 l");
-	await expect(row(page, "Bread")).toContainText("1 loaf");
-	await expect(row(page, "Stewing beef")).toContainText("1.2 kg"); // 800 g for 4, cooked for 6
-});
-
-test("garbage in the address is ignored", async ({ page }) => {
-	await page.goto("/#/planner?plan=not-a-plan");
-	await expect(page.getByText("0 meals · 14 days")).toBeVisible();
-	await expect(page).not.toHaveURL(/plan=/);
+test("an old plan link just opens the app, and leaves the plan alone", async ({ page }) => {
+	await open(page, "/planner", { dates: { [iso(1)]: ["carbonara"] } });
+	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	const old = Buffer.from(JSON.stringify({ dates: { [iso(1)]: ["lasagna", "tiramisu"] } }));
+	await page.goto("about:blank");
+	await page.goto(`/#/planner?plan=${old.toString("base64url")}`);
+	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(
+		page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }),
+	).toBeVisible();
 });
 
 test("the grocery list is copied as text", async ({ page, context }) => {

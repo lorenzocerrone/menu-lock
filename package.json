@@ -3,7 +3,7 @@
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",
-	"description": "menu.lock: recipes, a meal plan that lives in the URL, and the grocery list resolved from it.",
+	"description": "menu.lock: recipes, the household's meal plan, and the grocery list resolved from it.",
 	"license": "MIT",
 	"engines": {
 		"node": ">=22"
