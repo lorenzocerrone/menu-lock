@@ -3,7 +3,7 @@ import { addDays } from "../lib/dates";
 import type { Shared } from "../lib/edits";
 import { addMeal, bare, fixtureData, idAt, recipeFile, testId } from "../lib/fixtures";
 import { allLines } from "../lib/grocery";
-import { applyBatch, type ServerMessage } from "../lib/household";
+import { applyBatch, type ServerMessage, type WaitingBatch } from "../lib/household";
 import { EMPTY_PLAN } from "../lib/plan";
 import { NOTHING_STORED } from "../lib/stored";
 import { isTicked, NO_TICKS } from "../lib/ticks";
@@ -53,12 +53,25 @@ describe("store", () => {
 		]);
 	});
 
-	it("drops past days when it starts and when the date changes", () => {
+	it("shows no past days when it starts and when the date changes", () => {
 		const store = make(addMeal(addMeal(EMPTY_PLAN, d(-1), "dal"), d(1), "tacos"));
 		expect(Object.keys(store.getState().plan.dates)).toEqual([d(1)]);
 		store.getState().setToday(d(2));
 		expect(store.getState().today).toBe(d(2));
 		expect(store.getState().plan.dates).toEqual({});
+	});
+
+	it("keeps a dinner that was moved without a connection and sent after midnight", () => {
+		const store = make();
+		const s = () => store.getState();
+		s().addMeal(d(0), "dal");
+		const shared = applyBatch(s().base, s().waiting[0] as WaitingBatch, d(0), data);
+		s().receive({ type: "state", rev: 1, ...shared, done: s().waiting[0]?.id ?? "" });
+		s().moveMeal(id(store, d(0), 0), d(3));
+		s().setToday(d(1));
+		expect(Object.keys(s().plan.dates)).toEqual([d(3)]);
+		const later = applyBatch(shared, s().waiting[0] as WaitingBatch, d(1), data);
+		expect(Object.keys(later.plan.dates)).toEqual([d(3)]);
 	});
 
 	it("edits the plan", () => {

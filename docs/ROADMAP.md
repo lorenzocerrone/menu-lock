@@ -23,9 +23,10 @@ the user stopped to rethink the app around its server. **Next: S.** Keep this li
 | F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
 | Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
 
-S comes first: the steps after it store more, and can lose more. A is next because it can't be made up afterwards: today the server forgets a day's
-meals once it has passed. B is early because E depends on it: recipes are edited only
-through an AI app over MCP (the user, 2026-12-27), so if it can't connect, E needs another way in.
+S comes first: the steps after it store more, and can lose more. A is next because it
+can't be made up afterwards: the server forgets a day's meals two weeks after it has
+passed. B is early because E depends on it: recipes are edited only through an AI app over
+MCP (the user, 2026-12-27), so if it can't connect, E needs another way in.
 C needs none of the others. D comes before E because an edit records who made it.
 
 ## Starting a step
@@ -67,11 +68,9 @@ Agreed with the user on 2026-12-27, after a simulation of three phones going on 
 offline at random. Edits can't corrupt the state: the server takes one batch at a time and
 stores it completely or not at all. What it did find, and what to do:
 
-1. **A late change to a past day is lost.** Tonight's dinner, moved to Friday without
-   signal and sent after midnight, disappears: the day is dropped before the move is
-   applied, on the phone and on the server. So the shared plan keeps past days for two
-   weeks, hidden, and changes to them count. What bought ticks mean stays as it is: only
-   days from today on need anything.
+1. **Done: a late change to a past day counts.** Tonight's dinner, moved to Friday without
+   signal and sent after midnight, used to disappear. The shared plan now keeps past days
+   for two weeks, hidden (`KEEP_PAST_DAYS`).
 2. **Check the state before storing it and when reading it.** Today a damaged one stops the
    server from answering, and nobody is told why. Keep a few recent good copies in the
    database, fall back to the newest, and say so.
@@ -79,7 +78,7 @@ stores it completely or not at all. What it did find, and what to do:
    as the version before stored it, with a copy saved first. A server that meets data
    newer than itself leaves it alone.
 4. **A download of everything the household has**, a backup outside Cloudflare.
-5. **The simulation stays**, as a test.
+5. **Done: the simulation stays**, as a test (`src/state/phones.test.ts`).
 
 Also: forgetting old batches reads the whole table on every change (`worker/household.ts`).
 Give it an index before there are more households: the free plan's daily limit is shared.

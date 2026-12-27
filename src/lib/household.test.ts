@@ -34,12 +34,23 @@ const onions = (date: string): Purchase => ({
 });
 
 describe("a batch", () => {
-	it("is applied in order, and past days drop off", () => {
+	it("is applied in order, and past days stay for two weeks", () => {
 		const sunday = send(nothing, SUN, dal("a", SUN), dal("b", MON), onion);
 		expect(sunday.ticks).toEqual({ onion: { total: 150 } });
 		const monday = send(sunday, MON, { do: "setServings", id: "b", servings: 6 });
-		expect(monday.plan.dates).toEqual({ [MON]: [{ id: "b", recipe: "dal", servings: 6 }] });
+		expect(monday.plan.dates).toEqual({
+			[SUN]: [{ id: "a", recipe: "dal" }],
+			[MON]: [{ id: "b", recipe: "dal", servings: 6 }],
+		});
 		expect(monday.ticks).toEqual({ onion: { total: 150 } }); // Monday's dal still needs it
+	});
+
+	it("can still change a day that has passed, until it is two weeks ago", () => {
+		const sunday = send(nothing, SUN, dal("a", SUN));
+		const move: Edit = { do: "moveMeal", id: "a", date: "2026-11-20" };
+		expect(Object.keys(send(sunday, TUE, move).plan.dates)).toEqual(["2026-11-20"]);
+		expect(send(sunday, "2026-11-08", { do: "remove", ids: ["a"] }).plan.dates).toEqual({});
+		expect(send(sunday, "2026-11-09", move).plan.dates).toEqual({});
 	});
 
 	it("doesn't count last time's shopping for a meal added after it was eaten", () => {

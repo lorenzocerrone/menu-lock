@@ -17,6 +17,18 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step S: safety (started 2026-12-27)
+
+**Late changes** (the first part):
+
+- **The shared plan keeps a day for two weeks after it has passed**, on the server and in
+  each phone's copy. Nobody sees it. Before, a dinner moved to Friday without signal and
+  sent after midnight was lost: its day was dropped before the move was applied. A
+  simulation of three phones found it, and stays as a test.
+- **What was bought for that dinner is asked for again**: ticks count only for what is
+  needed from today on, so that last week's shopping doesn't cover this week's meal.
+- The version before this one drops the past days it is sent, so both can be in use.
+
 ## The roadmap rethought around the server (2026-12-27)
 
 Before cooking mode, the user stopped to rethink the app: it felt like three things in
