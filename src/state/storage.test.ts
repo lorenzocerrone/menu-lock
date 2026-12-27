@@ -48,7 +48,7 @@ describe("stored state", () => {
 	const state = {
 		plan: addMeal(EMPTY_PLAN, "2026-10-26", "dal"),
 		grocery: {
-			checked: [{ key: "onion", amount: 250, aside: [], custom: [] }],
+			ticks: { onion: { total: 250 } },
 			range: { days: 3 },
 		},
 	};

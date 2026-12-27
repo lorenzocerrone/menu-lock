@@ -43,8 +43,8 @@ data/            ingredients.json (the dictionary), recipes/<id>.json
 public/          images/<id>.svg (+ placeholder.svg), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
-                 schema, data, units, dates, plan, planCodec, changes, grocery, filters,
-                 extras, format, stored; fixtures.ts is for tests only
+                 schema, data, units, dates, plan, planCodec, changes, edits, grocery,
+                 ticks, filters, extras, format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA)
 src/state/       the store (store.ts), its one instance and hooks (app.ts), URL sync, storage
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
@@ -85,7 +85,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   grainy page, Grotesk for names and Mono for everything else, sienna as the only
   accent, the receipt, the notebook plan. Reuse `src/ui/` and `src/ui/styles.ts`.
 - **State changes go through the store's actions** (`useApp((s) => s.addMeal)`), never
-  around them: they are what keeps the URL, storage and the grocery ticks in step.
+  around them: they are what keeps the URL, storage and the grocery ticks in step. What the
+  household shares (plan, extras, ticks) changes only as an `Edit` (`src/lib/edits.ts`).
 - Tap targets are at least 44px; text uses `text-ink`, `text-muted`, `text-sienna` or
   `text-danger` (`text-faint` is for decoration and done things only).
 - Keep the dependency list as it is. Ask before adding a library.

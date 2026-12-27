@@ -1,13 +1,14 @@
 /**
  * The grocery list (REWRITE_PLAN §5.5): the plan's meals in a date range, plus
  * its extras, summed per dictionary ingredient in its shopping unit and grouped
- * by aisle; and this device's ticks and day range.
+ * by aisle; and the days it covers. The ticks are in ticks.ts.
  */
 import { applyChanges } from "./changes";
 import { type Data, lookup, normalizeName } from "./data";
 import { addDays, type IsoDate } from "./dates";
 import { type Extra, entriesIn, isItem, lastDate, type Plan } from "./plan";
 import { AISLES, type CountSpec, OTHER_AISLE, type ShoppingUnit } from "./schema";
+import { isTicked, NO_TICKS, type Ticks } from "./ticks";
 import { resolveUnit, toShopping } from "./units";
 
 /** One line of the list: one thing to buy. */
@@ -236,97 +237,27 @@ export function rangeEnd(range: GroceryRange, plan: Plan, today: IsoDate): IsoDa
 	return last !== null && last > today ? last : today;
 }
 
-/** A ticked line and what it needed at the time, so the tick goes once the plan needs more. */
-export type CheckedItem = {
-	key: string;
-	amount: number | null;
-	aside: { unit: string; amount: number }[];
-	custom: string[];
-};
+/** The ticks, and the days this device's list covers. Neither is in the URL. */
+export type GroceryState = { ticks: Ticks; range: GroceryRange };
 
-/** Per-device grocery state. Never shared in the URL. */
-export type GroceryState = { checked: CheckedItem[]; range: GroceryRange };
-
-export const DEFAULT_GROCERY: GroceryState = { checked: [], range: "all" };
-
-/** Amounts are compared at 3 decimals, so float noise never unticks a line. */
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
-
-function snapshot(line: GroceryLine): CheckedItem {
-	return {
-		key: line.key,
-		amount: line.amount === null ? null : round3(line.amount),
-		aside: line.aside.map((a) => ({ unit: a.unit, amount: round3(a.amount) })),
-		custom: [...line.customQuantities],
-	};
-}
-
-export function isChecked(state: GroceryState, key: string): boolean {
-	return state.checked.some((c) => c.key === key);
-}
-
-/** Tick or untick a line, recording what it needs now. */
-export function toggleChecked(state: GroceryState, line: GroceryLine): GroceryState {
-	const checked = isChecked(state, line.key)
-		? state.checked.filter((c) => c.key !== line.key)
-		: [...state.checked, snapshot(line)];
-	return { ...state, checked };
-}
-
-/** Untick every line (for a new plan). */
-export function clearChecked(state: GroceryState): GroceryState {
-	return state.checked.length === 0 ? state : { ...state, checked: [] };
-}
-
-function stillCovers(ticked: CheckedItem, line: GroceryLine): boolean {
-	if (line.amount !== null && (ticked.amount === null || round3(line.amount) > ticked.amount))
-		return false;
-	const asideCovered = line.aside.every((a) => {
-		const had = ticked.aside.find((t) => t.unit === a.unit);
-		return had !== undefined && round3(a.amount) <= had.amount;
-	});
-	if (!asideCovered) return false;
-	const had = [...ticked.custom];
-	return line.customQuantities.every((quantity) => {
-		const i = had.indexOf(quantity);
-		if (i === -1) return false;
-		had.splice(i, 1);
-		return true;
-	});
-}
-
-/**
- * Drop the ticks of lines that are gone or now need more than when ticked (a
- * larger amount, more of a quantity that doesn't convert, or a custom quantity
- * they didn't have). A line that needs
- * less, as when a past day drops off the plan, stays ticked. Returns the same
- * state when nothing changes.
- */
-export function pruneChecked(state: GroceryState, aisles: readonly GroceryAisle[]): GroceryState {
-	const lines = new Map(allLines(aisles).map((line) => [line.key, line]));
-	const checked = state.checked.filter((c) => {
-		const line = lines.get(c.key);
-		return line !== undefined && stillCovers(c, line);
-	});
-	return checked.length === state.checked.length ? state : { ...state, checked };
-}
+export const DEFAULT_GROCERY: GroceryState = { ticks: NO_TICKS, range: "all" };
 
 /** How many lines there are, and how many are not ticked yet (the tab badge). */
 export function progress(
 	aisles: readonly GroceryAisle[],
-	state: GroceryState,
+	ticks: Ticks,
 ): { left: number; total: number } {
 	const lines = allLines(aisles);
-	return { left: lines.filter((l) => !isChecked(state, l.key)).length, total: lines.length };
+	return { left: lines.filter((l) => !isTicked(ticks, l)).length, total: lines.length };
 }
 
 /** The list as shown: within each aisle, unticked lines first, ticked lines sink to the bottom. */
-export function arrange(aisles: readonly GroceryAisle[], state: GroceryState): GroceryAisle[] {
+export function arrange(aisles: readonly GroceryAisle[], ticks: Ticks): GroceryAisle[] {
 	return aisles.map((aisle) => ({
 		name: aisle.name,
 		lines: [
-			...aisle.lines.filter((l) => !isChecked(state, l.key)),
-			...aisle.lines.filter((l) => isChecked(state, l.key)),
+			...aisle.lines.filter((l) => !isTicked(ticks, l)),
+			...aisle.lines.filter((l) => isTicked(ticks, l)),
 		],
 	}));
 }

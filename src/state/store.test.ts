@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "../lib/dates";
 import { addMeal, bare, fixtureData, idAt, recipeFile, testId } from "../lib/fixtures";
-import { allLines, DEFAULT_GROCERY, isChecked } from "../lib/grocery";
+import { allLines, DEFAULT_GROCERY } from "../lib/grocery";
 import { EMPTY_PLAN } from "../lib/plan";
+import { isTicked } from "../lib/ticks";
 import { createAppStore, groceryList } from "./store";
 
 const TODAY = "2026-10-25";
@@ -10,6 +11,7 @@ const d = (n: number) => addDays(TODAY, n);
 const data = fixtureData([
 	recipeFile("dal", 4, [{ ingredient: "onion", amount: 1 }, { ingredient: "salt" }]),
 	recipeFile("tacos", 2, [{ ingredient: "onion", amount: 100, unit: "g" }]),
+	recipeFile("lemonade", 2, [{ ingredient: "lemon", amount: 2 }]),
 ]);
 
 const make = (plan = EMPTY_PLAN) =>
@@ -24,6 +26,8 @@ const line = (store: ReturnType<typeof make>, key: string) => {
 	if (!found) throw new Error(`no line ${key}`);
 	return found;
 };
+const ticked = (store: ReturnType<typeof make>, key: string) =>
+	isTicked(store.getState().grocery.ticks, line(store, key));
 
 describe("store", () => {
 	it("adds a meal at the servings asked for, within bounds", () => {
@@ -46,9 +50,9 @@ describe("store", () => {
 		const s = () => store.getState();
 		s().toggleTick(line(store, "salt"));
 		s().loadPlan(addMeal(addMeal(EMPTY_PLAN, d(1), "dal"), d(2), "tacos", 2));
-		expect(isChecked(s().grocery, "salt")).toBe(true);
+		expect(ticked(store, "salt")).toBe(true);
 		s().loadPlan(addMeal(EMPTY_PLAN, d(1), "tacos", 2));
-		expect(s().grocery.checked).toEqual([]);
+		expect(s().grocery.ticks).toEqual({});
 	});
 
 	it("stores spelled-out servings equal to the recipe's own as absent, from a link or at start", () => {
@@ -94,37 +98,58 @@ describe("store", () => {
 		expect(s().plan.dates).toEqual({});
 	});
 
-	it("drops a tick when the plan needs more, keeps it when it needs less", () => {
+	it("brings a line back when the plan needs more than was bought, not when it needs less", () => {
 		const store = make(addMeal(EMPTY_PLAN, d(0), "dal"));
 		const s = () => store.getState();
 		s().toggleTick(line(store, "onion"));
 		s().toggleTick(line(store, "salt"));
-		expect(isChecked(s().grocery, "onion")).toBe(true);
+		expect(ticked(store, "onion")).toBe(true);
 
 		s().addMeal(d(1), "tacos"); // more onion
-		expect(isChecked(s().grocery, "onion")).toBe(false);
-		expect(isChecked(s().grocery, "salt")).toBe(true);
+		expect(ticked(store, "onion")).toBe(false);
+		expect(ticked(store, "salt")).toBe(true);
 
 		s().toggleTick(line(store, "onion"));
 		s().removeMeal(id(store, d(1), 0)); // less onion: still bought
-		expect(isChecked(s().grocery, "onion")).toBe(true);
+		expect(ticked(store, "onion")).toBe(true);
 		s().toggleTick(line(store, "onion"));
-		expect(isChecked(s().grocery, "onion")).toBe(false);
+		expect(ticked(store, "onion")).toBe(false);
 	});
 
-	it("drops ticks for lines that leave the range", () => {
+	it("keeps ticks whatever days the list covers", () => {
+		const store = make(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(5), "lemonade"));
+		const s = () => store.getState();
+		s().toggleTick(line(store, "lemon"));
+		s().setRange({ days: 1 }); // the lemons are not on today's list
+		expect(allLines(groceryList(s(), data)).map((l) => l.key)).toEqual(["onion", "salt"]);
+		s().addMeal(d(0), "dal"); // the plan changes meanwhile
+		s().setRange("all");
+		expect(ticked(store, "lemon")).toBe(true);
+	});
+
+	it("ticks what is shown: today's onion bought is not the week's", () => {
 		const store = make(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(5), "tacos"));
 		const s = () => store.getState();
-		s().toggleTick(line(store, "onion")); // 250 g over all planned days
-		s().setRange({ days: 1 }); // today only: 150 g, less
-		expect(isChecked(s().grocery, "onion")).toBe(true);
-		s().setRange("all"); // 250 g again, as when it was ticked
-		expect(isChecked(s().grocery, "onion")).toBe(true);
 		s().setRange({ days: 1 });
+		s().toggleTick(line(store, "onion")); // 150 g
+		s().setRange("all"); // 250 g
+		expect(ticked(store, "onion")).toBe(false);
+		s().setRange({ days: 1 });
+		expect(ticked(store, "onion")).toBe(true); // today's still is
+		s().setRange("all");
 		s().toggleTick(line(store, "onion"));
-		s().toggleTick(line(store, "onion")); // ticked at 150 g
-		s().setRange("all"); // now 250 g: more
-		expect(isChecked(s().grocery, "onion")).toBe(false);
+		s().setRange({ days: 1 });
+		expect(ticked(store, "onion")).toBe(true);
+	});
+
+	it("forgets a tick once nothing from today on needs it", () => {
+		const store = make(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(5), "lemonade"));
+		const s = () => store.getState();
+		for (const key of ["onion", "salt", "lemon"]) s().toggleTick(line(store, key));
+		s().setToday(d(1)); // dal's day has passed
+		expect(Object.keys(s().grocery.ticks)).toEqual(["lemon"]);
+		s().removeMeal(id(store, d(5), 0));
+		expect(s().grocery.ticks).toEqual({});
 	});
 
 	it("clears meals or everything, and the ticks either way", () => {
@@ -137,7 +162,7 @@ describe("store", () => {
 			dates: {},
 			extras: [{ kind: "custom", name: "Soap", quantity: null }],
 		});
-		expect(s().grocery.checked).toEqual([]);
+		expect(s().grocery.ticks).toEqual({});
 		s().clearPlan("everything");
 		expect(s().plan).toEqual(EMPTY_PLAN);
 	});
@@ -160,7 +185,7 @@ describe("store", () => {
 		s().toggleTick(line(store, "onion"));
 		s().changeMeal(id(store, d(0), 1), { kind: "set", key: "onion", amount: 3 });
 		expect(line(store, "onion").amount).toBe(450);
-		expect(isChecked(s().grocery, "onion")).toBe(false); // it needs more now
+		expect(ticked(store, "onion")).toBe(false); // it needs more now
 		s().changeMeal(id(store, d(0), 1), { kind: "skip", key: "onion" }); // replaces the change to onion
 		expect(on(store, d(0))?.[1]).toEqual({
 			recipe: "dal",

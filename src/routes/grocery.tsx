@@ -16,13 +16,13 @@ import {
 import {
 	arrange,
 	type GroceryLine,
-	isChecked,
 	progress,
 	RANGE_PRESETS,
 	rangeEnd,
 	sameRange,
 } from "../lib/grocery";
 import { day, entriesIn, isItem, plannedDates } from "../lib/plan";
+import { isTicked } from "../lib/ticks";
 import { store, useApp, useGrocery } from "../state/app";
 import { groceryList } from "../state/store";
 import { Chip } from "../ui/Chip";
@@ -106,7 +106,8 @@ const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) 
 					store.getState().toggleTick(line);
 					// A tap you can feel; a longer one when it was the last line to buy.
 					const { grocery } = store.getState();
-					const done = !on && progress(groceryList(store.getState(), DATA), grocery).left === 0;
+					const done =
+						!on && progress(groceryList(store.getState(), DATA), grocery.ticks).left === 0;
 					navigator.vibrate?.(done ? [10, 50, 25] : 8);
 				}}
 				className={`flex min-h-11 w-full items-center gap-2.5 py-1 text-left ${on ? "text-faint" : ""}`}
@@ -167,14 +168,14 @@ export function GroceryPage() {
 				<div className="receipt px-4 font-mono text-sm">
 					<p className="text-center font-bold tracking-[0.3em]">MENU.LOCK</p>
 					<p className="mt-1 text-center text-muted text-xs">{formatResolvedFrom(meals)}</p>
-					{arrange(aisles, grocery).map((aisle) => (
+					{arrange(aisles, grocery.ticks).map((aisle) => (
 						<section key={aisle.name} aria-label={aisle.name}>
 							<h3 className="mt-4 border-rule border-t border-dashed pt-3 text-muted text-xs uppercase tracking-[0.2em]">
 								{aisle.name}
 							</h3>
 							<ul>
 								{aisle.lines.map((line) => (
-									<Row key={line.key} line={line} on={isChecked(grocery, line.key)} />
+									<Row key={line.key} line={line} on={isTicked(grocery.ticks, line)} />
 								))}
 							</ul>
 						</section>

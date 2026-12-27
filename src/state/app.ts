@@ -10,6 +10,7 @@ import { localIsoDate } from "../lib/dates";
 import { type GroceryAisle, progress } from "../lib/grocery";
 import { readPlanParam } from "../lib/planCodec";
 import { resolveInitial } from "../lib/stored";
+import { NO_TICKS } from "../lib/ticks";
 import { toast } from "../ui/toast";
 import { newId } from "./newId";
 import { browserStorage, loadStored, saveStored } from "./storage";
@@ -63,8 +64,9 @@ export function useGrocery(): { aisles: GroceryAisle[]; left: number; total: num
 	// so only the ticked row re-renders.
 	const range = grocery.range;
 	const aisles = useMemo(
-		() => groceryList({ plan, grocery: { checked: [], range }, today }, DATA),
+		() => groceryList({ plan, grocery: { ticks: NO_TICKS, range }, today }, DATA),
 		[plan, range, today],
 	);
-	return useMemo(() => ({ aisles, ...progress(aisles, grocery) }), [aisles, grocery]);
+	const { ticks } = grocery;
+	return useMemo(() => ({ aisles, ...progress(aisles, ticks) }), [aisles, ticks]);
 }

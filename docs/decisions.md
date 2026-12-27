@@ -33,6 +33,23 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   position. On another device that id means nothing, so the page shows the recipe's own
   servings there; the plan in the link still opens.
 
+**Edits as small changes** (the second step):
+
+- **Everything the household shares changes through an `Edit`** (`src/lib/edits.ts`): a
+  small JSON message that names a meal by id and says what it becomes. Sent twice in a row
+  it does the same as once; about something that is gone it does nothing. The store's
+  actions make them, and the server will apply the same ones.
+- **A tick remembers how much was bought** (`src/lib/ticks.ts`), by unit, and each phone
+  works out whether that covers the line it shows. So changing the day range never deletes
+  a tick. It is dropped only when nothing from today on needs the ingredient.
+- When the plan needs more, the whole line comes back, as before. New: if the need shrinks
+  again, the line is ticked again, because the tick was kept.
+- Two phones ticking the same line keep the larger amount. Unticking removes the whole
+  tick, whatever range it was made in.
+- Remembering what each meal was ticked for was tried and dropped: planning another meal
+  with salt "to taste" brought back salt that was already ticked.
+- Ticks stored by the previous version are not read: ticked lines come back once.
+
 ## Roadmap phase 1: private hosting (started 2026-12-27)
 
 - **`workers.dev`**, not a domain of our own (the user). Static files only until phase 2a.
@@ -138,9 +155,8 @@ How it is put together:
 - **URL sync** (`src/state/urlSync.ts`): the store writes `?plan=` with `replace`; a
   plan that appears in the address (a link pasted into an open tab) is loaded. A plan
   that cannot be read is ignored and the address is rewritten.
-- **Ticks are pruned against the current range.** Narrowing the range keeps a tick
-  (the line needs less); widening it drops the tick if the line now needs more than
-  when it was ticked.
+- **Ticks were pruned against the current range** until 2026-12-27; see "Roadmap phase
+  2a" for how they work now.
 - **Recipe filters** are validated by the route itself (`queryFromSearch`), so a
   hand-edited address can't break the page. Opening a recipe drops them from the
   address; Back returns to the filtered list.
@@ -500,7 +516,7 @@ Choices made while porting:
 - **Grocery line** is one amount in one unit (`amount`, `unit`), plus `customQuantities`
   for hand-typed extras that joined it. `sources` are recipe **titles**; `extra` says an
   extra contributed. Sorting is by code point, as in cooking-rs, not by locale.
-- **Ticks** are stored as `{ key, amount, custom }`: the amount (3 decimals) and the
+- **Ticks** (replaced in roadmap phase 2a) are stored as `{ key, amount, custom }`: the amount (3 decimals) and the
   custom quantity texts at tick time. A tick goes when the line needs a larger amount, an
   amount it didn't have, or a custom text it didn't have.
 - **Plan operations** return a new plan, or the same object when nothing changes.

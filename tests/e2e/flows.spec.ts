@@ -259,6 +259,18 @@ test("the grocery range limits the meals, and the tab shows what is left", async
 	);
 });
 
+test("ticks survive looking at fewer days, and a reload meanwhile", async ({ page }) => {
+	await open(page, "/grocery", {
+		dates: { [iso(0)]: ["tiramisu"], [iso(5)]: ["beef_stew_wine_olives"] },
+	});
+	await row(page, "Stewing beef").click();
+	await page.getByRole("button", { name: "Today", exact: true }).click();
+	await expect(row(page, "Stewing beef")).toHaveCount(0);
+	await page.reload();
+	await page.getByRole("button", { name: "All planned" }).click();
+	await expect(row(page, "Stewing beef")).toHaveAttribute("aria-pressed", "true");
+});
+
 test("5. a tick survives a reload, and drops when the plan needs more", async ({ page }) => {
 	await open(page, "/grocery", { dates: { [iso(0)]: ["beef_stew_wine_olives"] } });
 	await row(page, "Onion").click();
