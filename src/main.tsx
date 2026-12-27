@@ -17,7 +17,15 @@ import { startLiveList } from "./state/sync";
 
 // Offline after the first visit; a new version installs itself and reloads the page.
 // (The plan and any unsent changes are in storage, so a reload loses nothing.)
-registerSW({ immediate: true });
+registerSW({
+	immediate: true,
+	// A home-screen app is mostly resumed, not started, so look for a new version then too.
+	onRegisteredSW: (_, registration) =>
+		document.addEventListener("visibilitychange", () => {
+			// Offline, or the login has expired: next time.
+			if (document.visibilityState === "visible") registration?.update().catch(() => {});
+		}),
+});
 startSessionCheck();
 startLiveList(store);
 
