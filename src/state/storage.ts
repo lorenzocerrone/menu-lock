@@ -76,3 +76,40 @@ export function saveStored(
 		// Nothing to do: the plan is still in the URL.
 	}
 }
+
+/** The tab's sessionStorage, or `null` where it is refused. */
+export function browserSessionStorage(): Storage | null {
+	try {
+		return window.sessionStorage;
+	} catch {
+		return null;
+	}
+}
+
+const ADDRESSES_KEY = `${STORAGE_KEY}.addresses`;
+
+/** The newest addresses are the ones Back can reach; older ones are let go. */
+const MAX_ADDRESSES = 200;
+
+/** The `plan` parameters this tab's addresses have had (see urlSync.ts). */
+export function loadAddresses(storage: Pick<Storage, "getItem"> | null): string[] {
+	const raw = storage && read(storage, ADDRESSES_KEY);
+	if (!raw) return [];
+	try {
+		const list: unknown = JSON.parse(raw);
+		return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
+	} catch {
+		return [];
+	}
+}
+
+export function saveAddresses(
+	storage: Pick<Storage, "setItem"> | null,
+	addresses: readonly string[],
+): void {
+	try {
+		storage?.setItem(ADDRESSES_KEY, JSON.stringify(addresses.slice(-MAX_ADDRESSES)));
+	} catch {
+		// Without it, only a Back past a reload is affected.
+	}
+}
