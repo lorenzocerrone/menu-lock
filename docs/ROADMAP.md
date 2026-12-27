@@ -1,25 +1,295 @@
 # Roadmap
 
-What comes after the rewrite, agreed with the user on 2026-12-27. The shared grocery
-list comes first: two iPhones, one live list, behind an email login. Each phase is
-usable on its own, so the work can stop after any of them.
+What comes after the rewrite, agreed with the user on 2026-12-27. Each step is usable on
+its own, so the work can stop after any of them.
 
 Where this and `REWRITE_PLAN.md` disagree, this wins. Until a phase ships, the app still
 works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that changes it.
 
-| Phase                  | What it adds                                         | Done when                                                        |
-| ---------------------- | ---------------------------------------------------- | ---------------------------------------------------------------- |
-| 1. Private hosting     | The current app on Cloudflare, behind an email login | Both phones open it; an uninvited email is refused               |
-| 2a. Shared list        | One live plan and list, with today's single tick     | A tick on one phone shows on the other, also after being offline |
-| 2b. Bought / Have it   | Two buttons per line, and a purchase history         | A purchase is saved with its date, and undo removes it           |
-| Cooking mode, simple   | One step per screen, screen kept awake               | A full recipe can be cooked without leaving the view             |
-| 3. Agent access        | An MCP server that reads the plan and edits the list | Claude adds eggs and both phones show it                         |
-| 4. Suggestions         | "You usually buy coffee about now"                   | They are right often enough to keep                              |
-| 5. Prices and receipts | Rough costs, corrected from receipt photos           | The list shows an estimated total                                |
-| 6. Spending view       | This month's total, split by aisle                   | One month of receipts is in                                      |
+## Status
 
-Cooking mode sits after 2b because purchase history needs weeks to build up anyway. It
-needs no backend, so it can move.
+Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
+sections below say how they work. The steps that follow were written the same day, when
+the user stopped to rethink the app around its server. **Next: S.** Keep this line true.
+
+| Step                  | What it adds                                                    | Done when                                                               |
+| --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| S. Safety             | Late changes count; damaged data and migrations are handled     | The simulation passes over midnight, and a damaged state repairs itself |
+| A. Meal history       | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
+| B. Can Claude connect | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
+| C. One app            | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
+| D. Households         | People, each in one household                                   | Two households see different plans; a stranger sees nothing             |
+| E. Household recipes  | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
+| F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
+| Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
+
+S comes first: the steps after it store more, and can lose more. A is next because it can't be made up afterwards: today the server forgets a day's
+meals once it has passed. B is early because E depends on it: recipes are edited only
+through an AI app over MCP (the user, 2026-12-27), so if it can't connect, E needs another way in.
+C needs none of the others. D comes before E because an edit records who made it.
+
+## Starting a step
+
+**This is a direction, not an order to carry out** (the user, 2026-12-27). It was written
+before any of it was tried. So before writing code for a step:
+
+1. **Read** the step here, its files in the code, and what `decisions.md` says about them.
+   The code wins over this page where they differ.
+2. **Ask whether it is still right**: do the reasons hold, did the last step teach
+   something, is there a simpler way, is the order still good? Say so if not.
+3. **Check there is enough to go on.** Look up what can be looked up, and try out what is
+   uncertain. Each step ends with the questions known today; expect to find more.
+4. **Talk to the user**: what you would build in a few plain sentences, what you would
+   change here, and the open questions, each with a recommendation. Pictures for anything
+   visible. **Wait for the answers; don't choose for the user and build on.**
+5. Write the answers into the step, then build it in small pull requests.
+
+When a step ships: its section says how it works now, its decisions go in `decisions.md`,
+`CLAUDE.md` describes the app as it has become, and the next step is checked against what
+was learned. If a large question comes up halfway, stop and ask again.
+
+## Who it is for
+
+The user's household and a handful of people they know, on the user's own Cloudflare
+account. **Not a product**, and these follow from that:
+
+- No sign-up, no invitations from inside the app, no public pages with anyone's data. A
+  person gets in when the user adds them, and is out when the user removes them.
+- No passwords or account recovery of our own: Cloudflare Access does the login (its free
+  plan includes 50 people).
+- Nothing that needs looking after: no central database, no scheduled jobs, no paid
+  services, no administration screens.
+- When a feature only makes sense for strangers or for many people, it isn't built.
+
+## S. Safety
+
+Agreed with the user on 2026-12-27, after a simulation of three phones going on and
+offline at random. Edits can't corrupt the state: the server takes one batch at a time and
+stores it completely or not at all. What it did find, and what to do:
+
+1. **A late change to a past day is lost.** Tonight's dinner, moved to Friday without
+   signal and sent after midnight, disappears: the day is dropped before the move is
+   applied, on the phone and on the server. So the shared plan keeps past days for two
+   weeks, hidden, and changes to them count. What bought ticks mean stays as it is: only
+   days from today on need anything.
+2. **Check the state before storing it and when reading it.** Today a damaged one stops the
+   server from answering, and nobody is told why. Keep a few recent good copies in the
+   database, fall back to the newest, and say so.
+3. **Migrations are numbered steps**, run in order in one transaction, each tested on data
+   as the version before stored it, with a copy saved first. A server that meets data
+   newer than itself leaves it alone.
+4. **A download of everything the household has**, a backup outside Cloudflare.
+5. **The simulation stays**, as a test.
+
+Also: forgetting old batches reads the whole table on every change (`worker/household.ts`).
+Give it an index before there are more households: the free plan's daily limit is shared.
+
+## A. Meal history
+
+- When a day is two weeks past, and nothing late can change it any more, its meals go from
+  the plan (step S keeps them there until then) into a table of their own on the server, as
+  purchases do: date, recipe, servings, changes. The history is the two together.
+- **Every planned meal counts as cooked** (the user, 2026-12-27). Asking after every meal
+  would be a chore, and the history needs to be right only roughly.
+- Written under the meal's id, so it can't be recorded twice.
+- With the recipe's title, so the history can be read even if the recipe is gone.
+- Recipes only, not extras on a day. Step F uses it.
+
+**Where.** `settle` in `src/lib/household.ts` drops past days (`dropBefore`), on the server
+in `applyBatch`, and on each phone for itself. Only the server should record.
+`worker/household.ts` has the pattern to follow: the `purchases` table and its address.
+
+**To get right**
+
+- "Today" is the phone's, up to a day off the server's (`phoneDay`), so a day can be
+  recorded while another phone still shows it.
+
+**Open questions**
+
+- Taking a meal out of the history needs a screen, and there is none. Leave it out at
+  first, or show past days on the plan?
+
+## B. Can Claude connect
+
+- Cloudflare's [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/)
+  lets an app like Claude sign in through Access, and passes on who it is. It is
+  documented, but no one confirms it with the Claude app, and there are reports of Claude
+  failing to finish such sign-ins. So: try it before building on it.
+- A separate Access application for its address, with the same emails, so the app's own
+  login isn't touched. Claude's callback addresses must be on its list.
+- A connector is added once, on the web or desktop; the phone can then use it.
+- **Not tied to Claude.** The server speaks MCP, an open standard, so any AI app that can
+  connect to a remote MCP server and sign in with OAuth should work. Each app's callback
+  address has to be added to the Access application's list first. We try and support
+  Claude; another app is tried when someone wants to use it.
+- The trial's tool only says who is signed in. It reads and changes nothing.
+- If it fails: a small OAuth server of our own (Cloudflare has a library), or editing from
+  Claude Code only. Decide then.
+
+**Where.** `worker/handle.ts` answers only two addresses, to GET, and trusts one Access
+application (`ACCESS_AUD`); an MCP address needs POST and its own. `run_worker_first` in
+`wrangler.jsonc` sends only `/api/*` to the server. `worker/access.ts` checks the login but
+gives back yes or no: here it starts to say who.
+
+**Open questions**
+
+- An MCP library, or the few messages needed written by hand? A library is a new
+  dependency, so the user decides.
+- Where to try it: the live app's address, or a separate throwaway Worker?
+- Which Claude plans do the people have? Anthropic's pages disagree on whether free ones
+  can add a connector.
+- Changing the login settings in Cloudflare needs the user's yes each time.
+
+## C. One app: your week
+
+The app is one thing, the week: recipes are where meals come from, the grocery list is
+what the week still needs. The screens share their data today but don't mention each other.
+
+- **Opens on the plan**, which is also the first tab.
+- **Each planned meal says what is left to buy** ("3 to buy", "all bought"); a tap shows it.
+- **Recipe cards say when they are planned**, and recipe names on the grocery list open
+  the meal.
+- Fewer repeated actions on the plan ("+ add a meal", "+ add an extra" on every day).
+- Fix: "next week" is a heading twice when the plan covers more than one.
+- Mock-ups first; the user chooses from pictures.
+
+**Where.** The tabs are in `src/ui/Shell.tsx`, the routes in `src/router.tsx` (`/` is
+Recipes, `/planner` the plan), the "next week" heading in `src/routes/planner.tsx`. Lines
+on the grocery list are added up across meals (`src/lib/grocery.ts`), so what one meal
+still needs has to be worked out: a new function in `src/lib`.
+
+**Open questions**
+
+- An ingredient two meals share is one line on the list. Does it count as "to buy" for both?
+- Does "3 to buy" count what is outside the phone's day range?
+- What does a tap show: the grocery list at those lines, or a small sheet?
+- What opens when nothing is planned?
+- Does `/` become the plan? Recipe searches are links under `/` today.
+
+Cooking mode, if it comes, is what tonight's meal opens into, not a fourth tab.
+
+## D. People and households
+
+- **Who belongs where is a private setting in Cloudflare** (a Worker secret): each email,
+  a short name for the person and their household. Emails stay out of this public repo.
+  Hearts and edits are kept under the short name, so an email can change. Adding someone
+  means two steps, there and in the Access rule; the README will say how.
+- The server reads the email from the login it already checks (`worker/access.ts`) and
+  opens that household's Durable Object, never one the phone asks for. Someone who can log
+  in but is in no household is told so and gets no data. The list must be in place
+  **before** this is deployed, or everyone is locked out.
+- Removing someone from the list closes their household to them at once. The Access rule
+  alone doesn't: a login lasts a month.
+- The present household stays under its name, "home", so its data doesn't move.
+- **Each household is its own Durable Object**, with its own database, live connection and
+  30 days of restore points. No query can reach another's data by mistake.
+- **The server says which household it is, and the phone remembers it.** When that
+  changes, the phone drops what it had. Otherwise its unsent changes would go to the wrong
+  one, and an empty household would take over the old one's plan, as the first phone's
+  plan does today.
+
+**Where.** `HOUSEHOLD` in `worker/handle.ts` is the fixed name "home"; the login's email is
+in the token `worker/access.ts` reads. What a phone keeps is in `src/lib/stored.ts` and
+`src/state/storage.ts`; the first phone's plan is the `first` batch in
+`src/lib/household.ts`.
+
+**To get right**
+
+- The login is checked when a phone connects, not after. Removing someone must also close
+  a connection that is open.
+- Phones already in use have no household stored: they are "home", and must lose nothing.
+- Previews and `NO_LOGIN` (tests, local) need a made-up person and household.
+
+**Open questions**
+
+- What does someone in no household see, and what does the app show of the household and
+  its people?
+- Can a person be in two households? One is assumed; two needs a way to switch.
+- Is a list kept by hand in Cloudflare comfortable enough for the user?
+- Is anyone waiting to join? If not, only "who did this" is needed for E.
+
+## E. Household recipes
+
+Today the recipes are built into the app and the server. They become two layers:
+
+- **Shared recipes** stay in the repo, with their checks and review. Every household sees
+  them; only the user changes them.
+- **Household recipes** are stored with the household and sent to its phones, which keep
+  them for offline use.
+- **Changing a shared recipe makes the household's own version of it**, under the same id,
+  so planned meals and history follow it. It remembers the original and can go back.
+  Later fixes to the original don't reach it: merging the two would be hard to get right
+  and harder to understand.
+- A change for one meal only stays what it is now, on the planned meal.
+- **Ingredients**: the shared dictionary, plus a household's own entries. The rule that
+  every recipe line names an entry stays, since adding up the list depends on it.
+
+**Editing, through Claude or another AI app**
+
+- Tools: read the plan, search and read recipes, add a meal, add to the list, add or
+  change a recipe, see its history, go back to a version.
+- **Every edit keeps the whole recipe as it was**, with the date, the person and a line on
+  what changed. The person comes from the login, never from what the AI says.
+- **Going back makes a new version** that equals the old one, so nothing is ever lost and
+  going back can be undone. Removing a recipe is a version too.
+- An edit says which version it started from, and is refused if there is a newer one, so
+  two people can't overwrite each other.
+- The app shows "changed by … on …" and the history, to read. Going back from the app can
+  come later.
+
+**What has to be right**
+
+- **One bad recipe must not stop the app.** Today any mistake in any recipe does, on
+  purpose, because the repo's checks catch it first. Household recipes are checked when
+  they are saved, and one that can't be read later is left out and reported.
+- **The repo can't see household recipes**, so its checks can't warn that a change to the
+  dictionary breaks one. From here on a shared ingredient is never removed or renamed, and
+  its unit and piece size never change.
+- **A household's new recipes and ingredients get ids that can't be shared ones.**
+  Otherwise a shared "tacos" added later would be taken for the original of theirs.
+- **Recipes and ingredients reach a phone before the plan that names them.** A phone drops
+  a meal's change when it doesn't know the ingredient.
+- Recipes are sent when they change, not with every tick.
+- **The download of step S** includes the recipes and their history: this work isn't in the
+  repo, and Cloudflare's restore reaches back 30 days.
+
+In the code: `src/lib` already takes the recipes as a parameter. The screens and the
+server read a fixed `DATA` (about 25 places); they get "the shared ones plus this
+household's" instead. That is done by itself first, with nothing new to see.
+`src/dataset.ts` builds `DATA` and `loadData` in `src/lib/data.ts` checks it, all or
+nothing. `readChange` in `src/lib/planCodec.ts` is what drops a change with an unknown
+ingredient. The checks and the steps of the `add-recipe` skill are the model for the tools.
+
+This step is several pull requests: the two layers, then storing and sending, then the
+tools, then what the app shows. Agree on the cut with the user first.
+
+**Open questions**
+
+- Does the AI show the recipe and wait for a yes before it saves, as `add-recipe` does?
+- May a household change a shared ingredient, or only add its own?
+- What happens to planned meals when their recipe is removed?
+- What does a household's recipe show for a picture, and how is it marked as theirs?
+- How long can a history get before old versions are thinned out? Perhaps never.
+- Does the user want a way to turn a household recipe into a shared one?
+
+## F. Likes and sorting
+
+- **A heart, on or off, per person** (the user wants it very simple). Something finer can
+  come later.
+- **"Cooked 6 times, last in October" belongs to the household**, from the history.
+- Sort by most cooked, liked by both, not cooked lately. Simple rules that can be
+  explained. Nothing about one household is shown to another.
+
+**Where.** `src/lib/filters.ts` filters and doesn't sort; the page is
+`src/routes/recipes.tsx`. An `Edit` doesn't say who made it: for a heart, the server has to
+add the person from the login. Hearts must work offline like everything else shared.
+
+**Open questions**
+
+- Do people see each other's hearts, by name?
+- Is sorting a choice in the filter sheet, or a few suggestions at the top of the page, or
+  on an empty day of the plan?
+- Is there enough history by then for "most cooked" to mean anything?
 
 ## One version, on Cloudflare
 
@@ -56,6 +326,9 @@ too: the login is there for the household data that arrives in phase 2.
 
 ## Phase 2a: one live list
 
+Done; how it works now is in `decisions.md`. This and the other phases are kept for their
+reasons.
+
 - One Durable Object per household holds the plan, extras and ticks, and pushes changes
   to connected phones. One household for now, but its data is stored under a household id.
 - **Meals and extras get stable ids.** Today they are addressed by date and position,
@@ -87,22 +360,20 @@ too: the login is there for the household data that arrives in phase 2.
 - Add a Household aisle, with dictionary entries for the usual things, **before** history
   starts: otherwise "toilet paper" and "loo roll" get separate histories.
 
-## Phases 3 to 6
+## Later
 
-- **3. Agent access.** Four tools: read the plan, search recipes, add a meal, add to the
-  list. Sign-in with the same emails, through
-  [Access](https://developers.cloudflare.com/cloudflare-one/access-controls/ai-controls/secure-mcp-servers/).
-  Check early that the Claude app can connect; Cloudflare's page doesn't say.
-- **4. Suggestions.** Compare the days since the last purchase with the usual gap. Based
+- **Buying suggestions.** Compare the days since the last purchase with the usual gap. Based
   on extras, since recipe ingredients follow the plan, not a habit. A few at most, only
   after several purchases, and either person can dismiss one.
-- **5. Prices and receipts.** An optional rough price per shopping unit in
+- **Prices and receipts.** An optional rough price per shopping unit in
   `data/ingredients.json` ("about 60 francs"). An agent reads a receipt photo and shows
   its matches for approval before saving; approved matches are remembered. Real prices
   go in the database, with date and shop.
-- **6. Spending view.** One screen. Per-item charts can follow.
+- **Spending view.** One screen. Per-item charts can follow.
 
-## Cooking track
+## Cooking track (on hold)
+
+The user has no clear picture of it yet, and wants the app to feel like one thing first.
 
 - **Simple cooking mode** works with today's plain-text steps: large text, tap or swipe.
 - **Richer steps.** A step is plain text or text with details: minutes (a range is

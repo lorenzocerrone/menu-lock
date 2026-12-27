@@ -11,9 +11,13 @@ parity checklist (§6), the phases (§8). Read the section you are working on be
 start. `docs/decisions.md` records what was decided and where the project stands; update
 it at the end of each phase and whenever a decision is made.
 
-**`docs/ROADMAP.md` is what comes next** (hosting on Cloudflare, a shared live list,
-cooking mode) and wins over the rewrite plan where they disagree. This file describes the
-app as it is now; update it in the pull request that ships a phase.
+**`docs/ROADMAP.md` is what comes next** (meal history, one app, households, their own
+recipes) and wins over the rewrite plan where they disagree. This file describes the
+app as it is now; update it in the pull request that ships a step.
+
+**Don't follow the roadmap blindly** (the user, 2026-12-27). Before each step, follow its
+"Starting a step": check that the direction is still right and that there is enough to go
+on, then discuss the plan and the open questions with the user **before** writing code.
 
 ## Commands
 
