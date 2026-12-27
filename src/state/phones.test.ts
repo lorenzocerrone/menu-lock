@@ -2,7 +2,7 @@
  * Three phones and a server, at random: changes with and without a connection,
  * lost answers, batches sent twice, the app closed and opened, midnight. However
  * they fall, the state stays valid, no meal is lost and all phones agree.
- * A failure names its seed: `run(<seed>)` plays the same story again.
+ * A failure names its seed: `run(<seed>, <gap>)` plays the same story again.
  */
 import { expect, it } from "vitest";
 import { addDays } from "../lib/dates";
@@ -164,13 +164,22 @@ function run(seed: number, gap = 1): void {
 	else expect(all).toEqual(expect.arrayContaining(wanted));
 }
 
-it("phones that come and go lose nothing and end up the same", () => {
-	for (let seed = 1; seed <= 150; seed++) {
-		try {
-			run(seed);
-			run(seed, 10);
-		} catch (error) {
-			throw new Error(`seed ${seed}`, { cause: error });
+/** Many stories; more than the usual five seconds on a slow machine. */
+const SLOW = 30_000;
+
+it.each([
+	["days", 1],
+	["weeks", 10],
+])(
+	"phones that come and go lose nothing and end up the same, as %s go by",
+	(_, gap) => {
+		for (let seed = 1; seed <= 150; seed++) {
+			try {
+				run(seed, gap);
+			} catch (error) {
+				throw new Error(`seed ${seed}`, { cause: error });
+			}
 		}
-	}
-});
+	},
+	SLOW,
+);
