@@ -12,9 +12,10 @@ export type Env = {
 	NO_LOGIN?: string;
 };
 
-/** The live list, and everything that was bought, to read. */
+/** The live list; and to read, everything that was bought and every meal that was cooked. */
 const LIST = "/api/household";
 export const PURCHASES = "/api/purchases";
+export const HISTORY = "/api/history";
 
 /** One household for now, but its data is stored under a name of its own. */
 const HOUSEHOLD = "home";
@@ -26,7 +27,7 @@ export async function handle(
 	now: number,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	if (url.pathname !== LIST && url.pathname !== PURCHASES)
+	if (![LIST, PURCHASES, HISTORY].includes(url.pathname))
 		return new Response("Not found", { status: 404 });
 
 	const token = request.headers.get("Cf-Access-Jwt-Assertion");

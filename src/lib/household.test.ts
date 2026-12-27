@@ -5,6 +5,7 @@ import {
 	applyBatch,
 	batchSchema,
 	notLater,
+	passed,
 	phoneDay,
 	rebuild,
 	withoutTickedExtras,
@@ -51,6 +52,18 @@ describe("a batch", () => {
 		expect(Object.keys(send(sunday, TUE, move).plan.dates)).toEqual(["2026-11-20"]);
 		expect(send(sunday, "2026-11-08", { do: "remove", ids: ["a"] }).plan.dates).toEqual({});
 		expect(send(sunday, "2026-11-09", move).plan.dates).toEqual({});
+	});
+
+	it("hands over the meals it drops for being too long ago, and those sent too late", () => {
+		const sunday = send(nothing, SUN, dal("a", SUN), dal("b", MON));
+		const ids = (today: string, ...edits: Edit[]) =>
+			passed(sunday, { id: "b", edits }, today, data).map((meal) => meal.id);
+		expect(ids("2026-11-08")).toEqual([]);
+		expect(ids("2026-11-09")).toEqual(["a"]);
+		// Too late to move or remove it.
+		expect(ids("2026-11-09", { do: "moveMeal", id: "a", date: "2026-11-20" })).toEqual(["a"]);
+		expect(ids("2026-11-09", { do: "remove", ids: ["a", "b"] })).toEqual(["a"]);
+		expect(ids("2026-11-09", dal("late", "2026-10-20"))).toEqual(["a", "late"]);
 	});
 
 	it("doesn't count last time's shopping for a meal added after it was eaten", () => {

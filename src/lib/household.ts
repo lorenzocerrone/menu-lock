@@ -8,6 +8,7 @@ import type { Data } from "./data";
 import { addDays, daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
 import { aggregate, allLines, lineKey, rangeEnd } from "./grocery";
+import { type CookedMeal, cookedBefore } from "./history";
 import { day, dropBefore, isItem, KEEP_PAST_DAYS, type Plan, plannedDates } from "./plan";
 import { keepPurchases, type Purchase } from "./purchases";
 import { covers, pruneTicks, type Ticks } from "./ticks";
@@ -53,12 +54,15 @@ export type ServerMessage =
 	/** The batch can't be applied, now or later: don't send it again. */
 	| { type: "refused"; id: string };
 
+/** The earliest day the shared plan still has. */
+const oldest = (today: IsoDate) => addDays(today, -KEEP_PAST_DAYS);
+
 /**
  * Without long past days and past purchases, and without the ticks of what nothing
  * from today on needs. The last two weeks stay, for changes that arrive late.
  */
 export function settle(shared: Shared, today: IsoDate, data: Data): Shared {
-	const plan = dropBefore(shared.plan, addDays(today, -KEEP_PAST_DAYS));
+	const plan = dropBefore(shared.plan, oldest(today));
 	const ticks = pruneTicks(shared.ticks, everything(plan, today, data));
 	const purchases = keepPurchases(shared.purchases, ({ date }) => date >= today);
 	return same(shared, { plan, ticks, purchases });
@@ -103,6 +107,20 @@ export function applyBatch(
 	data: Data,
 ): Shared {
 	return settle(batch.edits.reduce(applyEdit, settle(shared, today, data)), today, data);
+}
+
+/**
+ * The meals that `applyBatch` drops because their day is too long ago, for the
+ * history: those the plan had, and those a phone sends only now.
+ */
+export function passed(
+	shared: Shared,
+	batch: WaitingBatch,
+	today: IsoDate,
+	data: Data,
+): CookedMeal[] {
+	const late = batch.edits.reduce(applyEdit, settle(shared, today, data));
+	return [shared.plan, late.plan].flatMap((plan) => cookedBefore(plan, oldest(today), data));
 }
 
 /**

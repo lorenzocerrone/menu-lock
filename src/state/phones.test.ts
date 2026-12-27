@@ -8,7 +8,7 @@ import { expect, it } from "vitest";
 import { addDays } from "../lib/dates";
 import { fixtureData, recipeFile } from "../lib/fixtures";
 import { allLines } from "../lib/grocery";
-import { applyBatch, batchSchema, type ServerMessage } from "../lib/household";
+import { applyBatch, batchSchema, passed, type ServerMessage } from "../lib/household";
 import { EMPTY_PLAN, entries, type Plan } from "../lib/plan";
 import { decodeStored, encodeStored, NOTHING_STORED } from "../lib/stored";
 import { NO_TICKS } from "../lib/ticks";
@@ -42,6 +42,7 @@ function makeServer() {
 	let rev = 0;
 	let json = JSON.stringify({ plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [] });
 	const seen = new Set<string>();
+	const cooked: string[] = [];
 	const state = (done?: string): ServerMessage => ({
 		type: "state",
 		rev,
@@ -51,6 +52,7 @@ function makeServer() {
 	const take = (raw: string): ServerMessage => {
 		const { today, ...batch } = batchSchema.parse(JSON.parse(raw));
 		if (!seen.has(batch.id) && !(batch.first && rev > 0)) {
+			for (const { id } of passed(JSON.parse(json), batch, today, data)) cooked.push(id);
 			const next = applyBatch(JSON.parse(json), batch, today, data);
 			const ids = [...mealIds(next.plan), ...next.plan.extras.map((extra) => extra.id)];
 			expect(new Set(ids).size).toBe(ids.length);
@@ -60,10 +62,11 @@ function makeServer() {
 		}
 		return state(batch.id);
 	};
-	return { state, take, plan: (): Plan => JSON.parse(json).plan };
+	return { state, take, cooked, plan: (): Plan => JSON.parse(json).plan };
 }
 
-function run(seed: number): void {
+/** `gap`: how many days go by when some do. */
+function run(seed: number, gap = 1): void {
 	const chance = random(seed);
 	const upTo = (n: number) => Math.floor(chance() * n);
 	const pick = <T>(all: readonly T[]) => all[upTo(all.length)];
@@ -133,7 +136,7 @@ function run(seed: number): void {
 
 	for (let step = 0; step < 60; step++) {
 		const phone = pick(phones) as Phone;
-		if (chance() < 0.04) today++;
+		if (chance() < 0.04) today += gap;
 		if (chance() < 0.5) phone.store.getState().setToday(d(today));
 		if (chance() < 0.12) phone.online = !phone.online;
 		if (chance() < 0.05) phone.store = reopen(phone.store);
@@ -153,13 +156,19 @@ function run(seed: number): void {
 	expect(shown[1]).toEqual(shown[0]);
 	expect(shown[2]).toEqual(shown[0]);
 	const wanted = [...added].filter((id) => !removed.has(id));
-	expect(mealIds(server.plan()).sort()).toEqual(wanted.sort());
+	const planned = mealIds(server.plan());
+	const all = [...planned, ...server.cooked];
+	expect(new Set(all).size).toBe(all.length); // none is both, or recorded twice
+	if (gap === 1) expect(planned.sort()).toEqual(wanted.sort());
+	// After weeks, a change can come too late for a meal; it is in the history then.
+	else expect(all).toEqual(expect.arrayContaining(wanted));
 }
 
 it("phones that come and go lose nothing and end up the same", () => {
 	for (let seed = 1; seed <= 150; seed++) {
 		try {
 			run(seed);
+			run(seed, 10);
 		} catch (error) {
 			throw new Error(`seed ${seed}`, { cause: error });
 		}

@@ -106,11 +106,14 @@ describe("the server", () => {
 		expect(await open({})).toEqual([403, 0]);
 	});
 
-	it("has two addresses, to read from", async () => {
+	it("has three addresses, to read from", async () => {
 		const jwt = await token();
 		const bought = URL_.replace("household", "purchases");
-		expect(await ask(jwt, {}, {}, bought)).toEqual([200, 1]);
-		expect(await ask(null, {}, {}, bought)).toEqual([403, 0]);
+		const cooked = URL_.replace("household", "history");
+		for (const url of [bought, cooked]) {
+			expect(await ask(jwt, {}, {}, url)).toEqual([200, 1]);
+			expect(await ask(null, {}, {}, url)).toEqual([403, 0]);
+		}
 		expect(await ask(jwt, {}, {}, URL_, "POST")).toEqual([405, 0]);
 		expect(await ask(jwt, {}, {}, `${URL_}/other`)).toEqual([404, 0]);
 	});
