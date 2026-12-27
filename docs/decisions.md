@@ -32,8 +32,9 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
 **Bought / Have it** (the second step):
 
-- **The line itself is the "Bought" button**, as the tick was; "have it" is a small box at
-  its right. Two labelled buttons on fifty lines would leave no room for the names.
+- **The line itself is the "Bought" button**, as the tick was; "have it" is small text
+  under the quantity. A box beside each line was tried first; the user found it ugly and
+  out of place (2026-12-27). Its tap area is still 64 by 44 px.
 - **An extra on no day leaves the plan when it is cleared**; a toast with "Undo" (6
   seconds) puts it back under its old id. A line that was only ticked has no toast:
   tapping it again is the undo.
