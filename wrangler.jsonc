@@ -1,0 +1,13 @@
+{
+	"$schema": "https://www.unpkg.com/wrangler@4/config-schema.json",
+	// The Worker that serves the app at menu-lock.<subdomain>.workers.dev. Static files
+	// only: the server code arrives with the shared list (docs/ROADMAP.md, phase 2a).
+	// Who may open it is set in Cloudflare Access, not here.
+	"name": "menu-lock",
+	"compatibility_date": "2026-12-25",
+	"assets": { "directory": "./dist" },
+	"workers_dev": true,
+	"preview_urls": true,
+	// One preview per branch, with its own address (`wrangler preview`).
+	"previews": {}
+}

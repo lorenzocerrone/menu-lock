@@ -41,7 +41,30 @@ shows a preview to confirm, runs the checks and commits.
 Vite, React, TypeScript (strict), TanStack Router (hash history), Zustand, Tailwind CSS,
 Motion, Vaul, dnd-kit, Zod; Biome, Vitest and Playwright for checking.
 
-## Deploy (GitHub Pages)
+## Deploy (Cloudflare, private)
+
+The app is moving to a Cloudflare Worker behind an email login (`docs/ROADMAP.md`,
+phase 1). `wrangler.jsonc` describes the Worker. Cloudflare builds from GitHub itself, so
+no deploy secret is kept in this public repo: `main` is the live app and every other
+branch gets a preview, linked on its pull request.
+
+One-time setup, in the Cloudflare dashboard:
+
+1. **Workers & Pages → Create → import this repository.** Name `menu-lock` (it must match
+   `wrangler.jsonc`), production branch `main`, build command
+   `npm run check && npm run build`, deploy command `npm run deploy`, preview command
+   `npm run deploy:preview`, with builds for other branches turned on.
+2. **Zero Trust → Access → Applications → Add → Self-hosted**, for the hostname
+   `menu-lock.<subdomain>.workers.dev` with no path. One Allow policy listing the
+   household's emails, login by one-time PIN, session duration one month. Don't use the
+   Worker's own Access tab for the live app: it blocks the WebSockets the shared list needs.
+3. **The Worker → Access → Protect this Worker → Previews only**, with the same policy.
+4. Check in a private window: the live address, a preview, and an email that isn't
+   on the list (it must never receive a code).
+
+The emails are entered in Cloudflare only, never in this repo.
+
+## Deploy (GitHub Pages, until the move is done)
 
 Pushing to `main` runs `.github/workflows/deploy.yml`, which builds with the repo's base
 path and publishes `dist/` to the root of the `gh-pages` branch. Every pull request gets
