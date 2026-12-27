@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import { useGrocery } from "../state/app";
+import { SIGN_IN, useSignedOut } from "../state/session";
 import { PREVIEW } from "../state/storage";
 import { spring } from "./motion";
 import { Roll } from "./Roll";
@@ -20,6 +21,7 @@ const TABS = [
 export function Shell() {
 	const { pathname } = useLocation();
 	const { left } = useGrocery();
+	const signedOut = useSignedOut();
 	// A recipe is read without the tabs: its "Add to week" button takes their place.
 	const tabs = !pathname.startsWith("/recipe/");
 	return (
@@ -31,6 +33,15 @@ export function Shell() {
 					</h1>
 					{PREVIEW ? (
 						<span className="font-mono text-muted text-xs">preview · {PREVIEW}</span>
+					) : null}
+					{signedOut ? (
+						// A real page load, not a route: it has to reach the login.
+						<a
+							href={SIGN_IN}
+							className="-my-3 ml-auto inline-flex min-h-11 items-center font-mono text-sienna text-sm underline"
+						>
+							Sign in again
+						</a>
 					) : null}
 				</header>
 
