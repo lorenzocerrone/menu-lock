@@ -21,10 +21,7 @@ function sample(): StoredState {
 	let plan = addMeal(EMPTY_PLAN, d(1), "dal");
 	plan = addExtra(plan, { kind: "catalog", key: "milk", amount: 1, unit: "l" });
 	const grocery: GroceryState = {
-		checked: [
-			{ key: "onion", amount: 250, aside: [], custom: [] },
-			{ key: "custom:bread", amount: null, aside: [], custom: ["1 loaf"] },
-		],
+		ticks: { onion: { total: 250 }, "custom:bread": { '"1 loaf"': 1 } },
 		range: { days: 3 },
 	};
 	return { plan, grocery };
@@ -39,14 +36,14 @@ describe("stored state", () => {
 			`{"version":1,"plan":{"dates":{"2026-10-26":[{"recipe":"dal","id":"${id}"}]}`,
 		);
 		expect(raw).toContain('"range":{"days":3}');
-		expect(raw).toContain('{"key":"onion","amount":250,"aside":[],"custom":[]}');
+		expect(raw).toContain('"onion":{"total":250}');
 		expect(decode(raw)).toEqual(state);
 		expect(decode(encodeStored({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY }))).toEqual({
 			plan: EMPTY_PLAN,
 			grocery: DEFAULT_GROCERY,
 		});
 		expect(encodeStored({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY })).toBe(
-			'{"version":1,"plan":{},"grocery":{"checked":[],"range":"all"}}',
+			'{"version":1,"plan":{},"grocery":{"ticks":{},"range":"all"}}',
 		);
 	});
 
@@ -61,12 +58,9 @@ describe("stored state", () => {
 		expect(partial?.grocery).toEqual(DEFAULT_GROCERY);
 		// An unreadable part falls back on its own; the rest is kept.
 		const odd = decode(
-			'{"version":1,"plan":{"days":[["oats"]]},"grocery":{"checked":[{"key":"onion","amount":"lots"}],"range":{"days":0}}}',
+			'{"version":1,"plan":{"days":[["oats"]]},"grocery":{"ticks":{"onion":{"total":"lots"}},"range":{"days":0}}}',
 		);
-		expect(odd).toEqual({
-			plan: EMPTY_PLAN,
-			grocery: { checked: [{ key: "onion", amount: null, aside: [], custom: [] }], range: "all" },
-		});
+		expect(odd).toEqual({ plan: EMPTY_PLAN, grocery: DEFAULT_GROCERY });
 	});
 
 	it("drops the days that passed since it was stored", () => {
@@ -99,7 +93,7 @@ describe("stored state", () => {
 		const unrelated = addMeal(EMPTY_PLAN, d(6), "pancakes");
 		expect(resolveInitial(unrelated, storedState)).toEqual({
 			plan: unrelated,
-			grocery: { checked: [], range: { days: 3 } },
+			grocery: { ticks: {}, range: { days: 3 } },
 		});
 	});
 

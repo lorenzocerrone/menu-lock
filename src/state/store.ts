@@ -1,47 +1,37 @@
 /**
  * The one store: the plan, this device's grocery state, and "today". Every
  * action goes through src/lib and then settles the state: past days drop off
- * the plan and ticks that no longer hold are dropped (REWRITE_PLAN §5.5, §5.6).
+ * the plan, and the ticks of what nothing needs any more. What the household shares changes only
+ * through the edits of src/lib/edits.ts.
  */
 import { createStore } from "zustand/vanilla";
-import { withChange, withoutChange } from "../lib/changes";
 import type { Data } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
+import { applyEdit, type Edit } from "../lib/edits";
 import {
 	aggregate,
-	clearChecked,
+	allLines,
 	type GroceryAisle,
 	type GroceryLine,
 	type GroceryRange,
 	type GroceryState,
-	pruneChecked,
 	rangeEnd,
-	toggleChecked,
 } from "../lib/grocery";
 import {
-	addExtra,
-	addItem,
-	addMeal,
-	clearMeals,
 	dropBefore,
-	EMPTY_PLAN,
 	type EntryId,
 	type Extra,
+	entries,
 	findMeal,
 	isItem,
 	isRelated,
 	type MealChange,
-	moveMeal,
 	type Plan,
-	removeExtra,
-	removeMeal,
-	setChanges,
-	setItem,
-	setServings,
 	withOwnServings,
 } from "../lib/plan";
 import { MAX_SERVINGS } from "../lib/planCodec";
 import type { StoredState } from "../lib/stored";
+import { isTicked, NO_TICKS, pruneTicks, quantitiesOf } from "../lib/ticks";
 
 export type AppState = {
 	today: IsoDate;
@@ -102,10 +92,12 @@ export function createAppStore(
 	const ownServings = (plan: Plan) => withOwnServings(plan, servingsOf);
 	type Core = Pick<AppState, "today" | "plan" | "grocery">;
 
-	/** Drop past days, then the ticks that no longer hold. */
+	/** Drop past days, then the ticks of what nothing needs any more, whatever the range. */
 	const settle = (core: Core): Core => {
 		const plan = dropBefore(core.plan, core.today);
-		const grocery = pruneChecked(core.grocery, groceryList({ ...core, plan }, data));
+		const everything = aggregate(plan, core.today, rangeEnd("all", plan, core.today), data);
+		const ticks = pruneTicks(core.grocery.ticks, allLines(everything));
+		const grocery = ticks === core.grocery.ticks ? core.grocery : { ...core.grocery, ticks };
 		return { today: core.today, plan, grocery };
 	};
 
@@ -116,59 +108,68 @@ export function createAppStore(
 		};
 		const update = (change: (core: Core) => Partial<Core>) =>
 			set((state) => settle({ ...core(), ...change(state) }));
-		const updatePlan = (change: (plan: Plan) => Plan) =>
-			update((state) => ({ plan: change(state.plan) }));
+		/** Everything the household shares changes through here. */
+		const edit = (...edits: Edit[]) =>
+			update(({ plan, grocery }) => {
+				const next = edits.reduce(applyEdit, { plan, ticks: grocery.ticks });
+				return {
+					plan: next.plan,
+					grocery: next.ticks === grocery.ticks ? grocery : { ...grocery, ticks: next.ticks },
+				};
+			});
+		/** Servings as an edit says them: `null` when they are the recipe's own. */
+		const wanted = (recipe: string, servings: number) => {
+			const n = clampServings(servings);
+			return n === servingsOf(recipe) ? null : n;
+		};
 
 		return {
 			...settle({ today, plan: ownServings(initial.plan), grocery: initial.grocery }),
 
-			loadPlan: (plan) =>
-				update((state) => ({
-					plan: ownServings(plan),
-					grocery: isRelated(state.plan, plan) ? state.grocery : clearChecked(state.grocery),
+			loadPlan: (next) =>
+				update(({ plan, grocery }) => ({
+					plan: ownServings(next),
+					grocery: isRelated(plan, next) ? grocery : { ...grocery, ticks: NO_TICKS },
 				})),
 			setToday: (next) => update(() => ({ today: next })),
-			addMeal: (date, recipe, servings) =>
-				updatePlan((plan) =>
-					addMeal(
-						plan,
-						date,
-						newId(),
-						recipe,
-						servings === undefined ? undefined : clampServings(servings),
-						servingsOf(recipe),
-					),
+			addMeal: (date, recipe, servings) => {
+				const n = servings === undefined ? null : wanted(recipe, servings);
+				const meal = { do: "addMeal", id: newId(), date, recipe } as const;
+				edit(n === null ? meal : { ...meal, servings: n });
+			},
+			addItem: (date, item, buy) => edit({ do: "addItem", id: newId(), date, item, buy }),
+			setItem: (id, change) => edit({ do: "setItem", id, ...change }),
+			changeMeal: (id, change) => edit({ do: "changeMeal", id, change }),
+			resetChange: (id, key) => edit({ do: "resetChange", id, key }),
+			removeMeal: (id) => edit({ do: "remove", ids: [id] }),
+			moveMeal: (id, date, index) =>
+				edit(
+					index === undefined ? { do: "moveMeal", id, date } : { do: "moveMeal", id, date, index },
 				),
-			addItem: (date, item, buy) => updatePlan((plan) => addItem(plan, date, newId(), item, buy)),
-			setItem: (id, change) => updatePlan((plan) => setItem(plan, id, change)),
-			changeMeal: (id, change) =>
-				updatePlan((plan) => {
-					const meal = findMeal(plan, id)?.meal;
-					if (!meal || isItem(meal)) return plan;
-					return setChanges(plan, id, withChange(meal.changes, change));
-				}),
-			resetChange: (id, key) =>
-				updatePlan((plan) => {
-					const meal = findMeal(plan, id)?.meal;
-					if (!meal || isItem(meal)) return plan;
-					return setChanges(plan, id, withoutChange(meal.changes, key));
-				}),
-			removeMeal: (id) => updatePlan((plan) => removeMeal(plan, id)),
-			moveMeal: (id, to, toIndex) => updatePlan((plan) => moveMeal(plan, id, to, toIndex)),
-			setServings: (id, servings) =>
-				updatePlan((plan) => {
-					const meal = findMeal(plan, id)?.meal;
-					const own = !meal || isItem(meal) ? undefined : servingsOf(meal.recipe);
-					return setServings(plan, id, clampServings(servings), own);
-				}),
-			clearPlan: (what) =>
-				update((state) => ({
-					plan: what === "everything" ? EMPTY_PLAN : clearMeals(state.plan),
-					grocery: clearChecked(state.grocery),
-				})),
-			addExtra: (extra) => updatePlan((plan) => addExtra(plan, newId(), extra)),
-			removeExtra: (id) => updatePlan((plan) => removeExtra(plan, id)),
-			toggleTick: (line) => update((state) => ({ grocery: toggleChecked(state.grocery, line) })),
+			setServings: (id, servings) => {
+				const meal = findMeal(get().plan, id)?.meal;
+				if (!meal || isItem(meal)) return;
+				edit({ do: "setServings", id, servings: wanted(meal.recipe, servings) });
+			},
+			clearPlan: (what) => {
+				// What is there now, by id: a meal someone else is adding meanwhile stays.
+				const { plan, grocery } = get();
+				const ids = [...entries(plan), ...(what === "everything" ? plan.extras : [])];
+				edit(
+					{ do: "remove", ids: ids.map((entry) => entry.id) },
+					...Object.keys(grocery.ticks).map((key): Edit => ({ do: "untick", key })),
+				);
+			},
+			addExtra: (item) => edit({ do: "addExtra", id: newId(), item }),
+			removeExtra: (id) => edit({ do: "remove", ids: [id] }),
+			toggleTick: (line) => {
+				const { key } = line;
+				edit(
+					isTicked(get().grocery.ticks, line)
+						? { do: "untick", key }
+						: { do: "tick", key, quantities: quantitiesOf(line) },
+				);
+			},
 			setRange: (range) => update((state) => ({ grocery: { ...state.grocery, range } })),
 		};
 	});

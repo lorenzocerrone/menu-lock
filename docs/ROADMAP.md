@@ -67,8 +67,8 @@ too: the login is there for the household data that arrives in phase 2.
 - **Phones send small changes that are safe to repeat**: "add meal <id>", "set ticked",
   never "toggle" and never the whole plan. The server applies them with `src/lib`.
 - **Offline**: changes wait on the phone and are sent when it is back online.
-- **The day range stays per phone; the ticks are shared.** So a tick is no longer deleted
-  because its line is outside one phone's range, as `pruneChecked` does now. Each phone
+- **The day range stays per phone; the ticks are shared.** So a tick is not deleted
+  because its line is outside one phone's range. Each phone
   works out whether a tick covers the amount it is showing. A tick is dropped for good
   only when nothing from today on needs it.
 - If the plan needs more than was ticked, the whole line comes back with its full amount,

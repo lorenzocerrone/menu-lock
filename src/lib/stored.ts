@@ -4,14 +4,15 @@
  * it) and this device's grocery state, which is never shared.
  *
  *   { "version": 1, "plan": <wire plan, with ids>,
- *     "grocery": { "checked": [{ "key", "amount", "aside", "custom" }], "range": "all" | { "days": n } } }
+ *     "grocery": { "ticks": { <line>: { <unit>: amount } }, "range": "all" | { "days": n } } }
  */
 import { z } from "zod";
 import type { Dictionary } from "./data";
 import type { IsoDate } from "./dates";
-import { clearChecked, DEFAULT_GROCERY, type GroceryState } from "./grocery";
+import { DEFAULT_GROCERY, type GroceryState } from "./grocery";
 import { EMPTY_PLAN, type EntryId, isRelated, type Plan } from "./plan";
 import { encodePlan, fromWire, toStored } from "./planCodec";
+import { NO_TICKS } from "./ticks";
 
 /** Bump when the stored shape changes incompatibly; a build refuses payloads newer than it knows. */
 export const STORED_VERSION = 1;
@@ -19,19 +20,8 @@ export const STORED_VERSION = 1;
 export type StoredState = { plan: Plan; grocery: GroceryState };
 
 const storedGrocery = z.object({
-	checked: z
-		.array(
-			z.object({
-				key: z.string(),
-				amount: z.number().nullable().catch(null),
-				aside: z
-					.array(z.object({ unit: z.string(), amount: z.number() }))
-					.catch([])
-					.default([]),
-				custom: z.array(z.string()).catch([]),
-			}),
-		)
-		.catch([]),
+	// What was bought, per line, by unit (ticks.ts).
+	ticks: z.record(z.string(), z.record(z.string(), z.number())).catch({}),
 	range: z.union([z.literal("all"), z.object({ days: z.number().int().min(1) })]).catch("all"),
 });
 
@@ -105,5 +95,5 @@ export function resolveInitial(urlPlan: Plan | null, storedState: StoredState | 
 	// The plan this device already has (any reload): the stored copy, which has the ids.
 	if (storedState && encodePlan(urlPlan) === encodePlan(storedState.plan)) return storedState;
 	const related = storedState !== null && isRelated(urlPlan, storedState.plan);
-	return { plan: urlPlan, grocery: related ? grocery : clearChecked(grocery) };
+	return { plan: urlPlan, grocery: related ? grocery : { ...grocery, ticks: NO_TICKS } };
 }

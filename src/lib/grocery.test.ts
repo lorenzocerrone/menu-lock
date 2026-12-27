@@ -14,20 +14,15 @@ import {
 	aggregate,
 	allLines,
 	arrange,
-	clearChecked,
 	customKey,
-	DEFAULT_GROCERY,
 	type GroceryAisle,
 	type GroceryLine,
-	type GroceryState,
-	isChecked,
 	progress,
-	pruneChecked,
 	rangeEnd,
 	sameRange,
-	toggleChecked,
 } from "./grocery";
 import { EMPTY_PLAN, type Plan } from "./plan";
+import { isTicked, NO_TICKS, pruneTicks, quantitiesOf, type Ticks, tick, untick } from "./ticks";
 
 const TODAY = "2026-10-25";
 const d = (n: number) => addDays(TODAY, n);
@@ -373,7 +368,9 @@ function line(key: string, amount: number | null, customQuantities: string[] = [
 	};
 }
 const aisle = (name: string, ...lines: GroceryLine[]): GroceryAisle => ({ name, lines });
-const tick = (state: GroceryState, ...lines: GroceryLine[]) => lines.reduce(toggleChecked, state);
+/** The ticks with these lines ticked too. */
+const tickAll = (ticks: Ticks, ...lines: GroceryLine[]) =>
+	lines.reduce((t, l) => tick(t, l.key, quantitiesOf(l)), ticks);
 
 describe("ticks", () => {
 	it("hold for a typed extra when the recipe that shared its line goes", () => {
@@ -386,10 +383,11 @@ describe("ticks", () => {
 			quantity: null,
 		});
 		const list = (p: Plan) => aggregate(p, TODAY, d(5), data);
-		const ticked = toggleChecked(DEFAULT_GROCERY, find(list(both), "milk"));
+		const ticked = tickAll(NO_TICKS, find(list(both), "milk"));
 		const extraOnly = { ...both, dates: {} };
 		expect(find(list(extraOnly), "milk").extra).toBe(true);
-		expect(pruneChecked(ticked, list(extraOnly))).toBe(ticked);
+		expect(pruneTicks(ticked, allLines(list(extraOnly)))).toBe(ticked);
+		expect(isTicked(ticked, find(list(extraOnly), "milk"))).toBe(true);
 	});
 
 	it("drop when a quantity beside the total grows, and stay when it shrinks", () => {
@@ -398,28 +396,36 @@ describe("ticks", () => {
 		]);
 		const plan = addMeal(EMPTY_PLAN, TODAY, "cake");
 		const list = (p: Plan) => aggregate(p, TODAY, d(1), data);
-		const ticked = toggleChecked(DEFAULT_GROCERY, find(list(plan), "lemon"));
-		expect(ticked.checked[0]?.aside).toEqual([{ unit: "g", amount: 60 }]);
-		expect(pruneChecked(ticked, list(setServings(plan, TODAY, 0, 2, 1)))).toEqual({
-			...ticked,
-			checked: [],
-		});
-		expect(pruneChecked(ticked, list(plan))).toBe(ticked);
+		const ticked = tickAll(NO_TICKS, find(list(plan), "lemon"));
+		expect(ticked).toEqual({ lemon: { "+g": 60 } });
+		const more = list(setServings(plan, TODAY, 0, 2, 1));
+		expect(isTicked(ticked, find(more, "lemon"))).toBe(false);
+		expect(isTicked(tickAll(ticked, find(more, "lemon")), find(list(plan), "lemon"))).toBe(true);
 	});
 
-	it("toggle on and off", () => {
+	it("go on and off, and doing it twice is doing it once", () => {
 		const onion = line("onion", 1);
-		let state = toggleChecked(DEFAULT_GROCERY, onion);
-		expect(isChecked(state, "onion")).toBe(true);
-		expect(state.checked).toEqual([{ key: "onion", amount: 1, aside: [], custom: [] }]);
-		state = toggleChecked(state, onion);
-		expect(isChecked(state, "onion")).toBe(false);
-		expect(DEFAULT_GROCERY.checked).toEqual([]);
+		const on = tick(NO_TICKS, "onion", quantitiesOf(onion));
+		expect(on).toEqual({ onion: { total: 1 } });
+		expect(isTicked(on, onion)).toBe(true);
+		expect(tick(on, "onion", quantitiesOf(onion))).toBe(on);
+		const off = untick(on, "onion");
+		expect(isTicked(off, onion)).toBe(false);
+		expect(untick(off, "onion")).toBe(off);
+		expect(NO_TICKS).toEqual({});
 	});
 
-	it("drop when the line is gone or needs more; stay when it needs the same or less", () => {
-		const state = tick(
-			DEFAULT_GROCERY,
+	it("of two phones keep the larger amount, in either order", () => {
+		const today = quantitiesOf(line("onion", 150));
+		const week = quantitiesOf(line("onion", 250, ["1 net"]));
+		const merged = { onion: { total: 250, '"1 net"': 1 } };
+		expect(tick(tick(NO_TICKS, "onion", today), "onion", week)).toEqual(merged);
+		expect(tick(tick(NO_TICKS, "onion", week), "onion", today)).toEqual(merged);
+	});
+
+	it("cover a line that needs the same or less, not one that needs more", () => {
+		const ticks = tickAll(
+			NO_TICKS,
 			line("onion", 250),
 			line("garlic", 12),
 			line("egg", 4),
@@ -447,24 +453,20 @@ describe("ticks", () => {
 				line("soap", null, ["2", "2", "2"]), // one more of the same text
 			),
 		];
-		const pruned = pruneChecked(state, current);
-		const kept = (key: string) => isChecked(pruned, key);
+		const kept = (key: string) => isTicked(ticks, find(current, key));
 		expect(kept("onion")).toBe(true);
 		expect(kept("garlic")).toBe(false);
-		expect(kept("egg")).toBe(false);
 		expect(kept("rice")).toBe(true);
 		expect(kept("salt")).toBe(true);
 		expect(kept("pepper")).toBe(false);
 		expect(kept("flour")).toBe(false);
 		expect(kept("bread")).toBe(true);
 		expect(kept("soap")).toBe(false);
-		expect(pruneChecked(pruned, current)).toBe(pruned); // second pass is a no-op
-	});
 
-	it("clear, keeping the range", () => {
-		const state = tick({ checked: [], range: { days: 3 } }, line("onion", 1));
-		expect(clearChecked(state)).toEqual({ checked: [], range: { days: 3 } });
-		expect(clearChecked(DEFAULT_GROCERY)).toBe(DEFAULT_GROCERY);
+		// Only what nothing needs is dropped for good.
+		const pruned = pruneTicks(ticks, allLines(current));
+		expect(Object.keys(ticks).filter((key) => !(key in pruned))).toEqual(["egg"]);
+		expect(pruneTicks(pruned, allLines(current))).toBe(pruned);
 	});
 
 	it("count what is left, and sink ticked lines to the bottom of their aisle", () => {
@@ -472,10 +474,10 @@ describe("ticks", () => {
 			aisle("Produce", line("garlic", 12), line("lemon", 1), line("onion", 250)),
 			aisle("Other", line("custom:bread", null, ["1 loaf"])),
 		];
-		expect(progress(list, DEFAULT_GROCERY)).toEqual({ left: 4, total: 4 });
-		const state = tick(DEFAULT_GROCERY, line("garlic", 12), line("custom:bread", null, ["1 loaf"]));
-		expect(progress(list, state)).toEqual({ left: 2, total: 4 });
-		const shown = arrange(list, state);
+		expect(progress(list, NO_TICKS)).toEqual({ left: 4, total: 4 });
+		const ticks = tickAll(NO_TICKS, line("garlic", 12), line("custom:bread", null, ["1 loaf"]));
+		expect(progress(list, ticks)).toEqual({ left: 2, total: 4 });
+		const shown = arrange(list, ticks);
 		expect(shown[0]?.lines.map((l) => l.key)).toEqual(["lemon", "onion", "garlic"]);
 		expect(shown[1]?.lines.map((l) => l.key)).toEqual(["custom:bread"]);
 		expect(list[0]?.lines.map((l) => l.key)).toEqual(["garlic", "lemon", "onion"]); // input untouched
