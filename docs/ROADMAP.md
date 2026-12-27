@@ -10,10 +10,11 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
-the user stopped to rethink the app around its server. **Next: A.** Keep this line true.
+the user stopped to rethink the app around its server. **Next: S.** Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
 | --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| S. Safety             | Late changes count; damaged data and migrations are handled     | The simulation passes over midnight, and a damaged state repairs itself |
 | A. Meal history       | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
 | B. Can Claude connect | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
 | C. One app            | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
@@ -22,7 +23,7 @@ the user stopped to rethink the app around its server. **Next: A.** Keep this li
 | F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
 | Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
 
-A comes first because it can't be made up afterwards: today the server forgets a day's
+S comes first: the steps after it store more, and can lose more. A is next because it can't be made up afterwards: today the server forgets a day's
 meals once it has passed. B is early because E depends on it: recipes are edited only
 through an AI app over MCP (the user, 2026-12-27), so if it can't connect, E needs another way in.
 C needs none of the others. D comes before E because an edit records who made it.
@@ -60,14 +61,37 @@ account. **Not a product**, and these follow from that:
   services, no administration screens.
 - When a feature only makes sense for strangers or for many people, it isn't built.
 
+## S. Safety
+
+Agreed with the user on 2026-12-27, after a simulation of three phones going on and
+offline at random. Edits can't corrupt the state: the server takes one batch at a time and
+stores it completely or not at all. What it did find, and what to do:
+
+1. **A late change to a past day is lost.** Tonight's dinner, moved to Friday without
+   signal and sent after midnight, disappears: the day is dropped before the move is
+   applied, on the phone and on the server. So the shared plan keeps past days for two
+   weeks, hidden, and changes to them count. What bought ticks mean stays as it is: only
+   days from today on need anything.
+2. **Check the state before storing it and when reading it.** Today a damaged one stops the
+   server from answering, and nobody is told why. Keep a few recent good copies in the
+   database, fall back to the newest, and say so.
+3. **Migrations are numbered steps**, run in order in one transaction, each tested on data
+   as the version before stored it, with a copy saved first. A server that meets data
+   newer than itself leaves it alone.
+4. **A download of everything the household has**, a backup outside Cloudflare.
+5. **The simulation stays**, as a test.
+
+Also: forgetting old batches reads the whole table on every change (`worker/household.ts`).
+Give it an index before there are more households: the free plan's daily limit is shared.
+
 ## A. Meal history
 
-- When a day passes, its meals go into a table of their own on the server, as purchases
-  do: date, recipe, servings, changes. The plan itself still forgets them.
-- A meal that was planned counts as cooked. "We didn't make it" can take it out. Asking
-  after every meal would be a chore, and the history needs to be right only roughly.
-- Written at the moment the server drops the day, under the meal's id, so it can't be
-  recorded twice. If no phone is opened for days, the meals wait in the plan until then.
+- When a day is two weeks past, and nothing late can change it any more, its meals go from
+  the plan (step S keeps them there until then) into a table of their own on the server, as
+  purchases do: date, recipe, servings, changes. The history is the two together.
+- **Every planned meal counts as cooked** (the user, 2026-12-27). Asking after every meal
+  would be a chore, and the history needs to be right only roughly.
+- Written under the meal's id, so it can't be recorded twice.
 - With the recipe's title, so the history can be read even if the recipe is gone.
 - Recipes only, not extras on a day. Step F uses it.
 
@@ -77,9 +101,6 @@ in `applyBatch`, and on each phone for itself. Only the server should record.
 
 **To get right**
 
-- **Late changes.** `applyBatch` settles before it applies a batch. A phone that was
-  offline may remove yesterday's meal, or add one to a day that has passed, after that day
-  was dropped: the first would stay in the history, the second never reach it.
 - "Today" is the phone's, up to a day off the server's (`phoneDay`), so a day can be
   recorded while another phone still shows it.
 
@@ -87,7 +108,6 @@ in `applyBatch`, and on each phone for itself. Only the server should record.
 
 - Taking a meal out of the history needs a screen, and there is none. Leave it out at
   first, or show past days on the plan?
-- Is a meal moved to another day after its day has passed worth catching?
 
 ## B. Can Claude connect
 
@@ -230,8 +250,8 @@ Today the recipes are built into the app and the server. They become two layers:
 - **Recipes and ingredients reach a phone before the plan that names them.** A phone drops
   a meal's change when it doesn't know the ingredient.
 - Recipes are sent when they change, not with every tick.
-- **A copy to download**: this work isn't in the repo, and Cloudflare's restore reaches
-  back 30 days. One address gives everything the household has.
+- **The download of step S** includes the recipes and their history: this work isn't in the
+  repo, and Cloudflare's restore reaches back 30 days.
 
 In the code: `src/lib` already takes the recipes as a parameter. The screens and the
 server read a fixed `DATA` (about 25 places); they get "the shared ones plus this
