@@ -11,13 +11,18 @@
  * (the item is written like an extra), and a planned recipe's
  * ingredient changes, `{"recipe":"lentil_dal","changes":[{"swap":"scallion","for":"onion"}]}`
  * (or, for something typed freely, `{"swap":"scallion","name":"Shallots","quantity":"2"}`).
+ *
+ * Links carry no ids: they stay short, and the same plan always gives the same
+ * link. The copy stored on the device does (`"id"` on every meal and extra).
  */
 import { z } from "zod";
 import { freeKey } from "./changes";
 import { type Dictionary, lookup } from "./data";
 import { addDays, type IsoDate, isIsoDate } from "./dates";
 import {
+	type EntryId,
 	type Extra,
+	type ExtraEntry,
 	isEmpty,
 	isItem,
 	type MealChange,
@@ -42,14 +47,17 @@ type WireChange =
  */
 type WireMeal =
 	| string
-	| { recipe: string; servings?: number; changes?: WireChange[] }
-	| { item: WireExtra; buy?: true };
+	| { recipe: string; servings?: number; changes?: WireChange[]; id?: EntryId }
+	| { item: WireExtra; buy?: true; id?: EntryId };
 /** Untagged: a custom extra always carries `quantity`, a catalog extra never does. */
 type WireExtra =
 	| { name: string; amount?: number; unit?: string }
 	| { name: string; quantity: string | null };
 /** `dates` and `extras` are left out when empty. */
-export type WirePlan = { dates?: Record<string, WireMeal[]>; extras?: WireExtra[] };
+export type WirePlan = {
+	dates?: Record<string, WireMeal[]>;
+	extras?: (WireExtra & { id?: EntryId })[];
+};
 
 const wireMeal = z.union([
 	z.string(),
@@ -146,16 +154,32 @@ function writeMeal(meal: MealEntry): WireMeal {
 	return out;
 }
 
-/** The plan as the JSON value that goes on the wire and into storage. */
+/** The plan as the JSON value that goes into a link. */
 export function toWire(plan: Plan): WirePlan {
+	return write(plan, false);
+}
+
+/** The plan as the JSON value that is stored on the device: a link's, with the ids. */
+export function toStored(plan: Plan): WirePlan {
+	return write(plan, true);
+}
+
+function write(plan: Plan, ids: boolean): WirePlan {
+	const meal = (entry: MealEntry): WireMeal => {
+		const out = writeMeal(entry);
+		if (!ids) return out;
+		return typeof out === "string" ? { recipe: out, id: entry.id } : { ...out, id: entry.id };
+	};
 	const wire: WirePlan = {};
 	const dates = Object.keys(plan.dates).sort();
 	if (dates.length > 0) {
 		wire.dates = {};
-		for (const date of dates) wire.dates[date] = (plan.dates[date] ?? []).map(writeMeal);
+		for (const date of dates) wire.dates[date] = (plan.dates[date] ?? []).map(meal);
 	}
 	if (plan.extras.length > 0) {
-		wire.extras = plan.extras.map(writeExtra);
+		wire.extras = plan.extras.map(({ id, item }) =>
+			ids ? { ...writeExtra(item), id } : writeExtra(item),
+		);
 	}
 	return wire;
 }
@@ -184,16 +208,35 @@ function readChange(raw: unknown, dictionary: Dictionary): MealChange | null {
 	return null;
 }
 
-function readMeal(meal: z.infer<typeof wireMeal>, dictionary: Dictionary): MealEntry | null {
-	if (typeof meal === "string") return { recipe: meal };
+const ID = /^[\w-]{1,64}$/;
+
+/** Gives each entry read its stored id, or a new one when it has none (a link) or one already used. */
+function idReader(newId: () => EntryId): (raw: unknown) => EntryId {
+	const used = new Set<EntryId>();
+	return (raw) => {
+		const stored = typeof raw === "object" && raw !== null && "id" in raw ? raw.id : undefined;
+		const id =
+			typeof stored === "string" && ID.test(stored) && !used.has(stored) ? stored : newId();
+		used.add(id);
+		return id;
+	};
+}
+
+function readMeal(
+	meal: z.infer<typeof wireMeal>,
+	dictionary: Dictionary,
+	idOf: (raw: unknown) => EntryId,
+): MealEntry | null {
+	if (typeof meal === "string") return { id: idOf(meal), recipe: meal };
 	if ("item" in meal) {
 		const parsed = wireExtra.safeParse(meal.item);
 		const item = parsed.success ? readExtra(parsed.data, dictionary) : null;
 		if (!item) return null;
-		return meal.buy ? { item, buy: true } : { item };
+		const id = idOf(meal);
+		return meal.buy ? { id, item, buy: true } : { id, item };
 	}
 	if (!("recipe" in meal) || typeof meal.recipe !== "string") return null;
-	const out: RecipeMeal = { recipe: meal.recipe };
+	const out: RecipeMeal = { id: idOf(meal), recipe: meal.recipe };
 	const servings = readServings(meal.servings);
 	if (servings !== undefined) out.servings = servings;
 	// One change per ingredient: a later one for the same key replaces the earlier.
@@ -242,12 +285,13 @@ export type Dropped = {
  * PLAN_HORIZON_DAYS ahead and days without meals are dropped; a day, meal or
  * extra that can't be read is dropped and the rest kept; unknown recipe ids
  * are kept. `plan` is `null` for anything that isn't a dated plan, and when
- * nothing at all could be read.
+ * nothing at all could be read. `newId` names what has no stored id.
  */
 export function readWire(
 	json: unknown,
 	today: IsoDate,
 	dictionary: Dictionary,
+	newId: () => EntryId,
 ): { plan: Plan | null; dropped: Dropped } {
 	const dropped: Dropped = { past: 0, unreadable: 0 };
 	const parsed = wirePlan.safeParse(json);
@@ -256,6 +300,7 @@ export function readWire(
 	// The weekday shape from before plans were dated is no longer read.
 	if ("days" in wire && wire.dates === undefined) return { plan: null, dropped };
 
+	const idOf = idReader(newId);
 	const horizon = addDays(today, PLAN_HORIZON_DAYS);
 	const dates: Record<IsoDate, MealEntry[]> = {};
 	for (const date of Object.keys(wire.dates ?? {}).sort()) {
@@ -276,17 +321,17 @@ export function readWire(
 		const meals: MealEntry[] = [];
 		for (const item of raw) {
 			const meal = wireMeal.safeParse(item);
-			const read = meal.success ? readMeal(meal.data, dictionary) : null;
+			const read = meal.success ? readMeal(meal.data, dictionary, idOf) : null;
 			if (read) meals.push(read);
 			else dropped.unreadable++;
 		}
 		if (meals.length > 0) dates[date] = meals;
 	}
-	const extras: Extra[] = [];
+	const extras: ExtraEntry[] = [];
 	for (const raw of wire.extras ?? []) {
 		const parsedExtra = wireExtra.safeParse(raw);
 		const extra = parsedExtra.success ? readExtra(parsedExtra.data, dictionary) : null;
-		if (extra) extras.push(extra);
+		if (extra) extras.push({ id: idOf(raw), item: extra });
 		else dropped.unreadable++;
 	}
 	const plan = { dates, extras };
@@ -294,8 +339,13 @@ export function readWire(
 }
 
 /** `readWire`, for when only the plan matters (storage). */
-export function fromWire(json: unknown, today: IsoDate, dictionary: Dictionary): Plan | null {
-	return readWire(json, today, dictionary).plan;
+export function fromWire(
+	json: unknown,
+	today: IsoDate,
+	dictionary: Dictionary,
+	newId: () => EntryId,
+): Plan | null {
+	return readWire(json, today, dictionary, newId).plan;
 }
 
 const BASE64URL = /^[A-Za-z0-9_-]*={0,2}$/;
@@ -333,6 +383,7 @@ export function readPlanParam(
 	encoded: string,
 	today: IsoDate,
 	dictionary: Dictionary,
+	newId: () => EntryId,
 ): { plan: Plan | null; passed: boolean; dropped: Dropped } {
 	const none = { plan: null, passed: false, dropped: { past: 0, unreadable: 0 } };
 	const text = fromBase64Url(encoded);
@@ -343,12 +394,17 @@ export function readPlanParam(
 	} catch {
 		return none;
 	}
-	const { plan, dropped } = readWire(json, today, dictionary);
+	const { plan, dropped } = readWire(json, today, dictionary, newId);
 	const passed = plan !== null && dropped.past > 0 && Object.keys(plan.dates).length === 0;
 	return { plan: passed || (plan && isEmpty(plan)) ? null : plan, passed, dropped };
 }
 
 /** Read a `plan` parameter as of `today`. Garbage, and a link with nothing left to cook, decode to `null`. */
-export function decodePlan(encoded: string, today: IsoDate, dictionary: Dictionary): Plan | null {
-	return readPlanParam(encoded, today, dictionary).plan;
+export function decodePlan(
+	encoded: string,
+	today: IsoDate,
+	dictionary: Dictionary,
+	newId: () => EntryId,
+): Plan | null {
+	return readPlanParam(encoded, today, dictionary, newId).plan;
 }

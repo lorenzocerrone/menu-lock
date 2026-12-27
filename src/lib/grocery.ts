@@ -140,8 +140,8 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 	}
 
 	// Dictionary ingredients without a recipe are plain grocery items: never scaled.
-	for (const extra of plan.extras) {
-		if (extra.kind === "catalog") listed.push(extra);
+	for (const { item } of plan.extras) {
+		if (item.kind === "catalog") listed.push(item);
 	}
 	for (const item of listed) {
 		const entry = data.dictionary.entries.get(item.key);
@@ -159,9 +159,9 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 	// Hand-typed things join the line of the dictionary ingredient they name, in its
 	// aisle, whether or not a recipe needs it (so its tick is the same either way);
 	// anything else gets its own line in "Other", by name.
-	for (const extra of plan.extras) {
-		if (extra.kind === "custom")
-			typed.push({ name: extra.name, quantity: extra.quantity, extra: true });
+	for (const { item } of plan.extras) {
+		if (item.kind === "custom")
+			typed.push({ name: item.name, quantity: item.quantity, extra: true });
 	}
 	for (const extra of typed) {
 		const name = extra.name.trim();

@@ -12,7 +12,7 @@ import {
 	formatStepNumber,
 	formatTiming,
 } from "../lib/format";
-import { day, isItem, type RecipeMeal } from "../lib/plan";
+import { findMeal, isItem, type RecipeMeal } from "../lib/plan";
 import { useApp } from "../state/app";
 import { DayPicker } from "../ui/DayPicker";
 import { Roll } from "../ui/Roll";
@@ -203,10 +203,11 @@ export function RecipePage() {
 	const plan = useApp((s) => s.plan);
 	const recipe = DATA.recipeById.get(id);
 	const planned = (of: Recipe): Planned | null => {
-		const [date = "", index = ""] = (ref ?? "").split(".");
-		const meal = day(plan, date)[Number(index)];
-		// A stale reference (the meal moved or was removed) just shows the recipe itself.
-		return ref && meal && !isItem(meal) && meal.recipe === of.id ? { date, meal } : null;
+		const found = ref ? findMeal(plan, ref) : null;
+		// A stale reference (the meal was removed, or is on another device) just shows the recipe itself.
+		return found && !isItem(found.meal) && found.meal.recipe === of.id
+			? { date: found.date, meal: found.meal }
+			: null;
 	};
 	if (!recipe) {
 		return (

@@ -23,10 +23,11 @@ import {
 	addItem,
 	addMeal,
 	clearMeals,
-	day,
 	dropBefore,
 	EMPTY_PLAN,
+	type EntryId,
 	type Extra,
+	findMeal,
 	isItem,
 	isRelated,
 	type MealChange,
@@ -34,7 +35,6 @@ import {
 	type Plan,
 	removeExtra,
 	removeMeal,
-	reorderMeal,
 	setChanges,
 	setItem,
 	setServings,
@@ -60,20 +60,19 @@ export type AppState = {
 	/** An ingredient on a day, without a recipe; `buy` puts it on the grocery list too. */
 	addItem: (date: IsoDate, item: Extra, buy: boolean) => void;
 	/** Change a day's ingredient: how much of it, or whether it is on the grocery list. */
-	setItem: (date: IsoDate, index: number, change: { item?: Extra; buy?: boolean }) => void;
+	setItem: (id: EntryId, change: { item?: Extra; buy?: boolean }) => void;
 	/** Change one ingredient of a planned recipe, for that meal only (replaces any earlier change to it). */
-	changeMeal: (date: IsoDate, index: number, change: MealChange) => void;
+	changeMeal: (id: EntryId, change: MealChange) => void;
 	/** Put one ingredient of a planned recipe back to the recipe's own. */
-	resetChange: (date: IsoDate, index: number, key: string) => void;
-	removeMeal: (date: IsoDate, index: number) => void;
-	/** Returns the meal's new index, or `null` when nothing moved. */
-	moveMeal: (from: IsoDate, index: number, to: IsoDate, toIndex?: number) => number | null;
-	reorderMeal: (date: IsoDate, from: number, to: number) => void;
-	setServings: (date: IsoDate, index: number, servings: number) => void;
+	resetChange: (id: EntryId, key: string) => void;
+	removeMeal: (id: EntryId) => void;
+	/** Put a meal on a day (its own one too), at a position among the others or at the end. */
+	moveMeal: (id: EntryId, to: IsoDate, toIndex?: number) => void;
+	setServings: (id: EntryId, servings: number) => void;
 	/** "meals" keeps the extras; "everything" clears them too. Both clear the ticks. */
 	clearPlan: (what: "meals" | "everything") => void;
 	addExtra: (extra: Extra) => void;
-	removeExtra: (index: number) => void;
+	removeExtra: (id: EntryId) => void;
 	toggleTick: (line: GroceryLine) => void;
 	setRange: (range: GroceryRange) => void;
 };
@@ -92,7 +91,13 @@ export function clampServings(servings: number): number {
 	return Math.min(MAX_SERVINGS, Math.max(1, Math.round(servings)));
 }
 
-export function createAppStore(data: Data, today: IsoDate, initial: StoredState) {
+/** `newId` names each meal and extra that is added. */
+export function createAppStore(
+	data: Data,
+	today: IsoDate,
+	initial: StoredState,
+	newId: () => EntryId,
+) {
 	const servingsOf = (recipe: string) => data.recipeById.get(recipe)?.servings;
 	const ownServings = (plan: Plan) => withOwnServings(plan, servingsOf);
 	type Core = Pick<AppState, "today" | "plan" | "grocery">;
@@ -128,47 +133,41 @@ export function createAppStore(data: Data, today: IsoDate, initial: StoredState)
 					addMeal(
 						plan,
 						date,
+						newId(),
 						recipe,
 						servings === undefined ? undefined : clampServings(servings),
 						servingsOf(recipe),
 					),
 				),
-			addItem: (date, item, buy) => updatePlan((plan) => addItem(plan, date, item, buy)),
-			setItem: (date, index, change) => updatePlan((plan) => setItem(plan, date, index, change)),
-			changeMeal: (date, index, change) =>
+			addItem: (date, item, buy) => updatePlan((plan) => addItem(plan, date, newId(), item, buy)),
+			setItem: (id, change) => updatePlan((plan) => setItem(plan, id, change)),
+			changeMeal: (id, change) =>
 				updatePlan((plan) => {
-					const meal = day(plan, date)[index];
+					const meal = findMeal(plan, id)?.meal;
 					if (!meal || isItem(meal)) return plan;
-					return setChanges(plan, date, index, withChange(meal.changes, change));
+					return setChanges(plan, id, withChange(meal.changes, change));
 				}),
-			resetChange: (date, index, key) =>
+			resetChange: (id, key) =>
 				updatePlan((plan) => {
-					const meal = day(plan, date)[index];
+					const meal = findMeal(plan, id)?.meal;
 					if (!meal || isItem(meal)) return plan;
-					return setChanges(plan, date, index, withoutChange(meal.changes, key));
+					return setChanges(plan, id, withoutChange(meal.changes, key));
 				}),
-			removeMeal: (date, index) => updatePlan((plan) => removeMeal(plan, date, index)),
-			moveMeal: (from, index, to, toIndex) => {
-				const moved = moveMeal(get().plan, from, index, to, toIndex);
-				if (!moved) return null;
-				updatePlan(() => moved.plan);
-				return moved.index;
-			},
-			reorderMeal: (date, from, to) => updatePlan((plan) => reorderMeal(plan, date, from, to)),
-			setServings: (date, index, servings) =>
+			removeMeal: (id) => updatePlan((plan) => removeMeal(plan, id)),
+			moveMeal: (id, to, toIndex) => updatePlan((plan) => moveMeal(plan, id, to, toIndex)),
+			setServings: (id, servings) =>
 				updatePlan((plan) => {
-					const meal = day(plan, date)[index];
-					const own =
-						!meal || isItem(meal) ? undefined : data.recipeById.get(meal.recipe)?.servings;
-					return setServings(plan, date, index, clampServings(servings), own);
+					const meal = findMeal(plan, id)?.meal;
+					const own = !meal || isItem(meal) ? undefined : servingsOf(meal.recipe);
+					return setServings(plan, id, clampServings(servings), own);
 				}),
 			clearPlan: (what) =>
 				update((state) => ({
 					plan: what === "everything" ? EMPTY_PLAN : clearMeals(state.plan),
 					grocery: clearChecked(state.grocery),
 				})),
-			addExtra: (extra) => updatePlan((plan) => addExtra(plan, extra)),
-			removeExtra: (index) => updatePlan((plan) => removeExtra(plan, index)),
+			addExtra: (extra) => updatePlan((plan) => addExtra(plan, newId(), extra)),
+			removeExtra: (id) => updatePlan((plan) => removeExtra(plan, id)),
 			toggleTick: (line) => update((state) => ({ grocery: toggleChecked(state.grocery, line) })),
 			setRange: (range) => update((state) => ({ grocery: { ...state.grocery, range } })),
 		};

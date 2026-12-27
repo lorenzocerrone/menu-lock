@@ -53,11 +53,11 @@ const recipeRoute = createRoute({
 	getParentRoute: () => shellRoute,
 	path: "/recipe/$id",
 	component: RecipePage,
-	// `meal` ("2026-11-16.0": a day and a position) opens the recipe as that planned meal has it.
+	// `meal` (a planned meal's id) opens the recipe as that planned meal has it.
 	validateSearch: z.object({
 		meal: z
 			.string()
-			.regex(/^\d{4}-\d{2}-\d{2}\.\d+$/)
+			.regex(/^[\w-]{1,64}$/)
 			.optional()
 			.catch(undefined),
 	}),

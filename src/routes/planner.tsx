@@ -33,7 +33,16 @@ import {
 	formatTotalTime,
 	formatUnknownRecipe,
 } from "../lib/format";
-import { day, isEmpty, isItem, lastDate, type MealEntry, mealCount } from "../lib/plan";
+import {
+	day,
+	type EntryId,
+	findMeal,
+	isEmpty,
+	isItem,
+	lastDate,
+	type MealEntry,
+	mealCount,
+} from "../lib/plan";
 import { useApp } from "../state/app";
 import { DayPicker } from "../ui/DayPicker";
 import { ExtraInput } from "../ui/ExtraInput";
@@ -48,14 +57,9 @@ import { buttonDanger, buttonPaper, rowButton } from "../ui/styles";
 import { copyText, toast } from "../ui/toast";
 import { Underline } from "../ui/Underline";
 
-/** A meal's place in the plan, and its id for dragging. */
-type Place = { date: IsoDate; index: number };
-const mealId = ({ date, index }: Place) => `${date}|${index}`;
-const dayId = (date: IsoDate) => `day:${date}`;
-function placeOf(id: string): Place | null {
-	const [date, index] = id.split("|");
-	return date && index !== undefined ? { date, index: Number(index) } : null;
-}
+/** Where a dragged meal can land: on a meal (its id) or on a day. */
+const DAY = "day:";
+const dayId = (date: IsoDate) => `${DAY}${date}`;
 
 const mealTitle = (entry: MealEntry) =>
 	isItem(entry)
@@ -81,7 +85,7 @@ function MealLine({ entry, children }: { entry: MealEntry; children?: ReactNode 
 }
 
 /** A meal on its ruled line: tap to open its sheet, or drag it by the handle. */
-function Meal({ place, entry, onOpen }: { place: Place; entry: MealEntry; onOpen: () => void }) {
+function Meal({ entry, onOpen }: { entry: MealEntry; onOpen: () => void }) {
 	const {
 		attributes,
 		listeners,
@@ -90,7 +94,7 @@ function Meal({ place, entry, onOpen }: { place: Place; entry: MealEntry; onOpen
 		transform,
 		transition,
 		isDragging,
-	} = useSortable({ id: mealId(place) });
+	} = useSortable({ id: entry.id });
 	return (
 		<div
 			ref={setNodeRef}
@@ -124,7 +128,7 @@ type DayProps = {
 	meals: readonly MealEntry[];
 	onAdd: () => void;
 	onExtra: () => void;
-	onOpen: (index: number) => void;
+	onOpen: (id: EntryId) => void;
 };
 
 /** One day: a notebook page when it is today or has meals, else a single ruled row. */
@@ -178,21 +182,20 @@ function Day({ date, today, meals, onAdd, onExtra, onOpen }: DayProps) {
 					<p className="flex h-line items-center text-muted">Nothing pinned yet</p>
 				) : null}
 				<SortableContext
-					items={meals.map((_, index) => mealId({ date, index }))}
+					items={meals.map((entry) => entry.id)}
 					strategy={verticalListSortingStrategy}
 				>
 					<ul>
 						<AnimatePresence initial={false} mode="popLayout">
-							{meals.map((entry, index) => (
-								// Meals have no identity of their own: the nth carbonara of the day is the key.
+							{meals.map((entry) => (
 								<motion.li
-									key={`${mealTitle(entry)}#${meals.slice(0, index).filter((m) => mealTitle(m) === mealTitle(entry)).length}`}
+									key={entry.id}
 									initial={{ opacity: 0, x: -12 }}
 									animate={{ opacity: 1, x: 0 }}
 									exit={{ opacity: 0, x: 12 }}
 									transition={{ duration: 0.18, ease: "easeOut" }}
 								>
-									<Meal place={{ date, index }} entry={entry} onOpen={() => onOpen(index)} />
+									<Meal entry={entry} onOpen={() => onOpen(entry.id)} />
 								</motion.li>
 							))}
 						</AnimatePresence>
@@ -222,28 +225,15 @@ function Day({ date, today, meals, onAdd, onExtra, onOpen }: DayProps) {
 }
 
 /** The sheet of one meal: servings, order, another day, its recipe, remove. */
-function MealSheet({
-	place,
-	onClose,
-	onPlace,
-}: {
-	place: Place;
-	onClose: () => void;
-	onPlace: (p: Place) => void;
-}) {
+function MealSheet({ id, onClose }: { id: EntryId; onClose: () => void }) {
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
-	const { setServings, reorderMeal, moveMeal, removeMeal, setItem, changeMeal, resetChange } =
-		useApp((s) => s);
+	const { setServings, moveMeal, removeMeal, setItem, changeMeal, resetChange } = useApp((s) => s);
 	const [moving, setMoving] = useState(false);
-	const meals = day(plan, place.date);
-	const entry = meals[place.index];
-	if (!entry) return null;
+	const found = findMeal(plan, id);
+	if (!found) return null;
+	const { date, index, meal: entry } = found;
 	const recipe = isItem(entry) ? undefined : DATA.recipeById.get(entry.recipe);
-	const step = (by: number) => {
-		reorderMeal(place.date, place.index, place.index + by);
-		onPlace({ date: place.date, index: place.index + by });
-	};
 
 	if (moving) {
 		return (
@@ -251,9 +241,10 @@ function MealSheet({
 				<DayPicker
 					plan={plan}
 					today={today}
-					exclude={place.date}
-					onPick={(date) => {
-						if (moveMeal(place.date, place.index, date) !== null) toast(formatMovedTo(date, today));
+					exclude={date}
+					onPick={(to) => {
+						moveMeal(id, to);
+						toast(formatMovedTo(to, today));
 						onClose();
 					}}
 				/>
@@ -269,7 +260,7 @@ function MealSheet({
 					to="/recipe/$id"
 					params={{ id: recipe.id }}
 					// The recipe as this meal has it: its servings and its changes.
-					search={(prev) => ({ ...prev, meal: `${place.date}.${place.index}` })}
+					search={(prev) => ({ ...prev, meal: id })}
 					className={rowButton}
 				>
 					View recipe and steps <span className="font-mono text-muted">›</span>
@@ -277,16 +268,16 @@ function MealSheet({
 			) : null}
 			<button
 				type="button"
-				disabled={place.index === 0}
-				onClick={() => step(-1)}
+				disabled={index === 0}
+				onClick={() => moveMeal(id, date, index - 1)}
 				className={rowButton}
 			>
 				Move up <span className="font-mono text-muted">↑</span>
 			</button>
 			<button
 				type="button"
-				disabled={place.index >= meals.length - 1}
-				onClick={() => step(1)}
+				disabled={index >= day(plan, date).length - 1}
+				onClick={() => moveMeal(id, date, index + 1)}
 				className={rowButton}
 			>
 				Move down <span className="font-mono text-muted">↓</span>
@@ -297,7 +288,7 @@ function MealSheet({
 			<button
 				type="button"
 				onClick={() => {
-					removeMeal(place.date, place.index);
+					removeMeal(id);
 					onClose();
 				}}
 				className={`${buttonDanger} mt-4 w-full`}
@@ -306,7 +297,7 @@ function MealSheet({
 			</button>
 		</div>
 	);
-	const when = formatDay(place.date, today);
+	const when = formatDay(date, today);
 
 	// A recipe: what it is, for how many, and its ingredients (each one tappable to change it).
 	if (recipe && !isItem(entry)) {
@@ -315,8 +306,8 @@ function MealSheet({
 				<MealChanges
 					recipe={recipe}
 					meal={entry}
-					onChange={(change) => changeMeal(place.date, place.index, change)}
-					onReset={(key) => resetChange(place.date, place.index, key)}
+					onChange={(change) => changeMeal(id, change)}
+					onReset={(key) => resetChange(id, key)}
 					header={
 						<>
 							<p className="font-mono text-muted text-xs">
@@ -327,7 +318,7 @@ function MealSheet({
 								<span>Servings</span>
 								<Stepper
 									value={entry.servings ?? recipe.servings}
-									onChange={(n) => setServings(place.date, place.index, n)}
+									onChange={(n) => setServings(id, n)}
 									label="Servings"
 								/>
 							</div>
@@ -346,9 +337,9 @@ function MealSheet({
 			{isItem(entry) ? (
 				<ItemEditor
 					// A fresh form when the item changes (it was saved, or another one was opened).
-					key={`${place.date}.${place.index}.${JSON.stringify(entry.item)}`}
+					key={`${id}.${JSON.stringify(entry.item)}`}
 					meal={entry}
-					onChange={(change) => setItem(place.date, place.index, change)}
+					onChange={(change) => setItem(id, change)}
 				/>
 			) : null}
 			{actions}
@@ -360,7 +351,7 @@ function MealSheet({
 export function PlannerPage() {
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
-	const { addMeal, addItem, moveMeal, reorderMeal, clearPlan } = useApp((s) => s);
+	const { addMeal, addItem, moveMeal, clearPlan } = useApp((s) => s);
 	const [adding, setAdding] = useState<IsoDate | null>(null);
 	// The day an extra is being added to, and whether it will go on the grocery list.
 	const [extraFor, setExtraFor] = useState<IsoDate | null>(null);
@@ -369,9 +360,9 @@ export function PlannerPage() {
 		setBuyExtra(true); // every extra starts on the grocery list
 		setExtraFor(date);
 	};
-	const [open, setOpen] = useState<Place | null>(null);
+	const [open, setOpen] = useState<EntryId | null>(null);
 	const [clearing, setClearing] = useState(false);
-	const [dragging, setDragging] = useState<Place | null>(null);
+	const [dragging, setDragging] = useState<EntryId | null>(null);
 	const days = planDays(today, lastDate(plan));
 
 	const sensors = useSensors(
@@ -382,19 +373,17 @@ export function PlannerPage() {
 	const drop = ({ active, over }: DragEndEvent) => {
 		setDragging(null);
 		navigator.vibrate?.(10);
-		const from = placeOf(String(active.id));
+		const id = String(active.id);
+		const from = findMeal(plan, id);
 		if (!from || !over) return;
 		const target = String(over.id);
-		const onMeal = placeOf(target);
-		const to = onMeal?.date ?? target.replace(/^day:/, "");
-		if (to === from.date) {
-			// Dropped on its own day: to that meal's position, or to the end.
-			reorderMeal(from.date, from.index, onMeal?.index ?? day(plan, to).length - 1);
-		} else if (moveMeal(from.date, from.index, to, onMeal?.index) !== null) {
-			toast(formatMovedTo(to, today));
-		}
+		// Dropped on a meal: take its position. On a day: go to its end.
+		const onMeal = findMeal(plan, target);
+		const to = onMeal?.date ?? target.slice(DAY.length);
+		moveMeal(id, to, onMeal?.index);
+		if (to !== from.date) toast(formatMovedTo(to, today));
 	};
-	const draggedEntry = dragging ? day(plan, dragging.date)[dragging.index] : undefined;
+	const draggedEntry = dragging ? findMeal(plan, dragging)?.meal : undefined;
 
 	return (
 		<>
@@ -420,7 +409,7 @@ export function PlannerPage() {
 			<DndContext
 				sensors={sensors}
 				collisionDetection={closestCenter}
-				onDragStart={({ active }) => setDragging(placeOf(String(active.id)))}
+				onDragStart={({ active }) => setDragging(String(active.id))}
 				onDragEnd={drop}
 				onDragCancel={() => setDragging(null)}
 			>
@@ -439,7 +428,7 @@ export function PlannerPage() {
 								meals={day(plan, date)}
 								onAdd={() => setAdding(date)}
 								onExtra={() => openExtra(date)}
-								onOpen={(index) => setOpen({ date, index })}
+								onOpen={setOpen}
 							/>
 						</li>
 					))}
@@ -505,7 +494,7 @@ export function PlannerPage() {
 				</p>
 			</Sheet>
 
-			{open ? <MealSheet place={open} onClose={() => setOpen(null)} onPlace={setOpen} /> : null}
+			{open ? <MealSheet id={open} onClose={() => setOpen(null)} /> : null}
 
 			<Sheet open={clearing} onClose={() => setClearing(false)} title="Clear plan">
 				<p className="mb-3 text-muted">Both also untick the grocery list.</p>

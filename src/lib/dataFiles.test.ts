@@ -41,7 +41,7 @@ it("every recipe's grocery list is one amount in one unit per line", () => {
 	if (!data) throw new Error("the data must load (see the test above)");
 	expect(data.recipes.length).toBeGreaterThan(0);
 	for (const recipe of data.recipes) {
-		const plan = addMeal(EMPTY_PLAN, "2026-01-01", recipe.id);
+		const plan = addMeal(EMPTY_PLAN, "2026-01-01", "m", recipe.id);
 		const lines = allLines(aggregate(plan, "2026-01-01", "2026-01-01", data));
 		expect(lines.length, recipe.id).toBeGreaterThan(0);
 		for (const line of lines)

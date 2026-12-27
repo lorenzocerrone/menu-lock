@@ -282,27 +282,35 @@ describe("format", () => {
 		const { dictionary } = fixtureData([recipeFile("r", 1, [{ ingredient: "salt" }])]);
 		const details = (meal: Parameters<typeof formatMealDetails>[0]) =>
 			formatMealDetails(meal, dictionary);
-		expect(details({ recipe: "dal" })).toEqual([]);
-		expect(details({ recipe: "dal", servings: 6 })).toEqual(["serves 6"]);
-		expect(details({ recipe: "dal", changes: [{ kind: "skip", key: "salt" }] })).toEqual([
+		expect(details({ id: "m", recipe: "dal" })).toEqual([]);
+		expect(details({ id: "m", recipe: "dal", servings: 6 })).toEqual(["serves 6"]);
+		expect(details({ id: "m", recipe: "dal", changes: [{ kind: "skip", key: "salt" }] })).toEqual([
 			"changed",
 		]);
 		expect(
-			details({ recipe: "dal", servings: 6, changes: [{ kind: "skip", key: "salt" }] }),
+			details({ id: "m", recipe: "dal", servings: 6, changes: [{ kind: "skip", key: "salt" }] }),
 		).toEqual(["serves 6", "changed"]);
-		expect(details({ recipe: "dal", changes: [] })).toEqual([]);
+		expect(details({ id: "m", recipe: "dal", changes: [] })).toEqual([]);
 		// An extra on a day: how much, and "plan only" when it is not to be bought.
-		expect(details({ item: { kind: "custom", name: "Leftover pizza", quantity: null } })).toEqual([
-			"plan only",
-		]);
 		expect(
-			details({ item: { kind: "custom", name: "Frozen pizza", quantity: "2 boxes" }, buy: true }),
+			details({ id: "m", item: { kind: "custom", name: "Leftover pizza", quantity: null } }),
+		).toEqual(["plan only"]);
+		expect(
+			details({
+				id: "m",
+				item: { kind: "custom", name: "Frozen pizza", quantity: "2 boxes" },
+				buy: true,
+			}),
 		).toEqual(["2 boxes"]);
 		expect(
-			details({ item: { kind: "catalog", key: "salmon", amount: 2, unit: "fillets" }, buy: true }),
+			details({
+				id: "m",
+				item: { kind: "catalog", key: "salmon", amount: 2, unit: "fillets" },
+				buy: true,
+			}),
 		).toEqual(["2 fillets"]);
-		expect(details({ item: { kind: "catalog", key: "milk" } })).toEqual(["plan only"]);
-		expect(details({ item: { kind: "catalog", key: "milk" }, buy: true })).toEqual([]);
+		expect(details({ id: "m", item: { kind: "catalog", key: "milk" } })).toEqual(["plan only"]);
+		expect(details({ id: "m", item: { kind: "catalog", key: "milk" }, buy: true })).toEqual([]);
 
 		const base = {
 			key: "onion",

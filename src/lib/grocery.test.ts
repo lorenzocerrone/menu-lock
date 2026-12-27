@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { fixtureData, recipeFile } from "./fixtures";
+import {
+	addExtra,
+	addItem,
+	addMeal,
+	fixtureData,
+	recipeFile,
+	setChanges,
+	setServings,
+} from "./fixtures";
 import { formatLineQuantity } from "./format";
 import {
 	aggregate,
@@ -19,7 +27,7 @@ import {
 	sameRange,
 	toggleChecked,
 } from "./grocery";
-import { addExtra, addItem, addMeal, EMPTY_PLAN, type Plan, setChanges, setServings } from "./plan";
+import { EMPTY_PLAN, type Plan } from "./plan";
 
 const TODAY = "2026-10-25";
 const d = (n: number) => addDays(TODAY, n);
