@@ -30,6 +30,31 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - One typed earlier moves from Other to its new line by itself. If it was ticked, it
   comes back unticked, once.
 
+**Bought / Have it** (the second step):
+
+- **The line itself is the "Bought" button**, as the tick was; "have it" is a small box at
+  its right. Two labelled buttons on fifty lines would leave no room for the names.
+- **An extra on no day leaves the plan when it is cleared**; a toast with "Undo" (6
+  seconds) puts it back under its old id. A line that was only ticked has no toast:
+  tapping it again is the undo.
+- **A line with an extra still to buy is never struck through**, whatever was bought for
+  the recipes before: the extra was added because more is wanted.
+- **A purchase records what is new**: the extras, and what the days need beyond what was
+  ticked before. It says whether some of it was an extra, which suggestions (phase 4)
+  need, and whether some was for a day of the plan.
+- **Bringing a line back removes today's purchase of it**: that was a mistake. An earlier
+  one stays: it was used up.
+- **The server keeps every purchase** in a table of its own; phones are sent only
+  today's. `/api/purchases` shows all of them, behind the same login.
+- **Extras ticked in the previous version** leave the list when the server first reads its
+  old data, without a purchase, as nobody knows when they were bought.
+
+**Restoring the server's data** was tried on a throwaway Worker (2026-12-27): Cloudflare
+can put a Durable Object back to an earlier moment, up to 30 days ago
+(`getBookmarkForTime`, `onNextSessionRestoreBookmark`, then `ctx.abort()`). By time it is
+approximate: it went back a little further than asked. The app has no button for it; it
+takes a small temporary change to `worker/household.ts`.
+
 ## Roadmap phase 2a: the shared list (started 2026-12-27)
 
 **Stable ids** (the first step; nothing visible changes):

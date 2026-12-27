@@ -4,7 +4,7 @@
  * by aisle; and the days it covers. The ticks are in ticks.ts.
  */
 import { applyChanges } from "./changes";
-import { type Data, lookup, normalizeName } from "./data";
+import { type Data, type Dictionary, lookup, normalizeName } from "./data";
 import { addDays, type IsoDate } from "./dates";
 import { type Extra, entriesIn, isItem, lastDate, type Plan } from "./plan";
 import { AISLES, type CountSpec, OTHER_AISLE, type ShoppingUnit } from "./schema";
@@ -35,6 +35,11 @@ export type GroceryLine = {
 	sources: string[];
 	/** True if an extra contributed. */
 	extra: boolean;
+	/**
+	 * True if an extra on no day contributed. That one leaves the list as soon as
+	 * it is bought, so while it is here the line is still to buy.
+	 */
+	pending: boolean;
 	/** Free-text quantities of custom extras ("1 loaf"), shown as typed. */
 	customQuantities: string[];
 };
@@ -44,6 +49,12 @@ export type GroceryAisle = { name: string; lines: GroceryLine[] };
 /** Line key for a hand-typed extra: stable per name, case-insensitive. */
 export function customKey(name: string): string {
 	return `custom:${normalizeName(name)}`;
+}
+
+/** The line an extra is on: its ingredient's, also when that was typed by hand, or one of its own. */
+export function lineKey(item: Extra, dictionary: Dictionary): string {
+	if (item.kind === "catalog") return item.key;
+	return lookup(dictionary, item.name)?.key ?? customKey(item.name);
 }
 
 /** "bread" → "Bread" (first character only; the rest is kept as typed). */
@@ -82,6 +93,7 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 			optional: true,
 			sources: [],
 			extra: false,
+			pending: false,
 			customQuantities: [],
 		};
 		if (entry.count) line.count = entry.count;
@@ -104,16 +116,22 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 	/**
 	 * Hand-typed things, which have no dictionary entry: custom extras (on a day or
 	 * not) and ingredients typed freely into a meal. `source` is the recipe the
-	 * line is for; `extra` marks an extra.
+	 * line is for; `extra` marks an extra, `pending` one on no day.
 	 */
-	const typed: { name: string; quantity: string | null; source?: string; extra: boolean }[] = [];
+	const typed: {
+		name: string;
+		quantity: string | null;
+		source?: string;
+		extra: boolean;
+		pending?: boolean;
+	}[] = [];
 	/** Dictionary ingredients asked for without a recipe: the extras, on a day or not. */
-	const listed: Extract<Extra, { kind: "catalog" }>[] = [];
+	const listed: { item: Extract<Extra, { kind: "catalog" }>; pending: boolean }[] = [];
 	for (const meal of entriesIn(plan, from, to)) {
 		if (isItem(meal)) {
 			// An extra on a day, if it is to be bought: like any other extra.
 			if (!meal.buy) continue;
-			if (meal.item.kind === "catalog") listed.push(meal.item);
+			if (meal.item.kind === "catalog") listed.push({ item: meal.item, pending: false });
 			else typed.push({ name: meal.item.name, quantity: meal.item.quantity, extra: true });
 			continue;
 		}
@@ -142,9 +160,9 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 
 	// Dictionary ingredients without a recipe are plain grocery items: never scaled.
 	for (const { item } of plan.extras) {
-		if (item.kind === "catalog") listed.push(item);
+		if (item.kind === "catalog") listed.push({ item, pending: true });
 	}
-	for (const item of listed) {
+	for (const { item, pending } of listed) {
 		const entry = data.dictionary.entries.get(item.key);
 		const line = lineFor(item.key);
 		if (!entry || !line) continue;
@@ -157,6 +175,7 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 		if (amount === null) line.optional = false;
 		else add(line, amount, false);
 		line.extra = true;
+		if (pending) line.pending = true;
 	}
 
 	// Hand-typed things join the line of the dictionary ingredient they name, in its
@@ -164,7 +183,7 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 	// anything else gets its own line in "Other", by name.
 	for (const { item } of plan.extras) {
 		if (item.kind === "custom")
-			typed.push({ name: item.name, quantity: item.quantity, extra: true });
+			typed.push({ name: item.name, quantity: item.quantity, extra: true, pending: true });
 	}
 	for (const extra of typed) {
 		const name = extra.name.trim();
@@ -186,6 +205,7 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 					optional: false,
 					sources: [],
 					extra: false,
+					pending: false,
 					customQuantities: [],
 				},
 			};
@@ -193,6 +213,7 @@ export function aggregate(plan: Plan, from: IsoDate, to: IsoDate, data: Data): G
 		}
 		slot.line.optional = false;
 		if (extra.extra) slot.line.extra = true;
+		if (extra.pending) slot.line.pending = true;
 		if (extra.source && !slot.line.sources.includes(extra.source))
 			slot.line.sources.push(extra.source);
 		const quantity = extra.quantity?.trim();

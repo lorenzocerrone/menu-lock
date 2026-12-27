@@ -76,11 +76,8 @@ test("Back after a reload keeps a meal added before it", async ({ page }) => {
 
 test("ticks on a list of extras alone survive a reload", async ({ page }) => {
 	await open(page, "/grocery", {
-		dates: {},
-		extras: [
-			{ name: "milk", amount: 1, unit: "l" },
-			{ name: "Bin bags", quantity: null },
-		],
+		dates: { [iso(0)]: [{ item: { name: "milk", amount: 1, unit: "l" }, buy: true }] },
+		extras: [{ name: "Bin bags", quantity: null }],
 	});
 	await row(page, "Milk").click();
 	await expect(row(page, "Milk")).toHaveAttribute("aria-pressed", "true");

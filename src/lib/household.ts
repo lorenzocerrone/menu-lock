@@ -6,10 +6,11 @@
 import { z } from "zod";
 import type { Data } from "./data";
 import { daysUntil, type IsoDate, isIsoDate } from "./dates";
-import { applyEdit, type Edit, editSchema, type Shared } from "./edits";
-import { aggregate, allLines, rangeEnd } from "./grocery";
+import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
+import { aggregate, allLines, lineKey, rangeEnd } from "./grocery";
 import { day, dropBefore, isItem, type Plan, plannedDates } from "./plan";
-import { pruneTicks, type Ticks } from "./ticks";
+import { keepPurchases, type Purchase } from "./purchases";
+import { covers, pruneTicks, type Ticks } from "./ticks";
 
 /**
  * Edits sent together. `id` is the batch's own: a phone that never heard back
@@ -39,17 +40,53 @@ export type ServerMessage =
 	/**
 	 * Everything, on connecting and after each change. `rev` goes up with every
 	 * change and is 0 while nobody has sent any. `done` is the batch this answers.
+	 * `purchases` are today's; a server from before phase 2b sends none.
 	 */
-	| { type: "state"; rev: number; plan: Plan; ticks: Ticks; done?: string }
+	| {
+			type: "state";
+			rev: number;
+			plan: Plan;
+			ticks: Ticks;
+			purchases?: readonly Purchase[];
+			done?: string;
+	  }
 	/** The batch can't be applied, now or later: don't send it again. */
 	| { type: "refused"; id: string };
 
-/** Without past days, and without the ticks of what nothing needs any more. */
+/** Without past days and purchases, and without the ticks of what nothing needs any more. */
 export function settle(shared: Shared, today: IsoDate, data: Data): Shared {
 	const plan = dropBefore(shared.plan, today);
-	const everything = aggregate(plan, today, rangeEnd("all", plan, today), data);
-	const ticks = pruneTicks(shared.ticks, allLines(everything));
-	return plan === shared.plan && ticks === shared.ticks ? shared : { plan, ticks };
+	const ticks = pruneTicks(shared.ticks, everything(plan, today, data));
+	const purchases = keepPurchases(shared.purchases, ({ date }) => date >= today);
+	return same(shared, { plan, ticks, purchases });
+}
+
+const everything = (plan: Plan, today: IsoDate, data: Data) =>
+	allLines(aggregate(plan, today, rangeEnd("all", plan, today), data));
+
+/**
+ * Before phase 2b an extra stayed on the list when it was ticked. Those ticked
+ * then leave it now, as they would today, instead of coming back to buy.
+ */
+export function withoutTickedExtras(shared: Shared, today: IsoDate, data: Data): Shared {
+	const bought = new Set(
+		everything(shared.plan, today, data)
+			.filter((line) => line.pending && covers(shared.ticks, line))
+			.map((line) => line.key),
+	);
+	const extras = shared.plan.extras.filter(
+		({ item }) => !bought.has(lineKey(item, data.dictionary)),
+	);
+	return settle({ ...shared, plan: { ...shared.plan, extras } }, today, data);
+}
+
+/** A purchase can't be from the future, whatever that phone's clock says. */
+export function notLater(edits: readonly Edit[], today: IsoDate): Edit[] {
+	return edits.map((edit) =>
+		edit.do === "buy" && edit.purchase.date > today
+			? { ...edit, purchase: { ...edit.purchase, date: today } }
+			: edit,
+	);
 }
 
 /**

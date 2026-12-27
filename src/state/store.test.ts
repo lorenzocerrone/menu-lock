@@ -29,6 +29,11 @@ const line = (store: ReturnType<typeof make>, key: string) => {
 	if (!found) throw new Error(`no line ${key}`);
 	return found;
 };
+/** Tap a line, as in the shop: bought, or needed after all. */
+const tap = (store: ReturnType<typeof make>, key: string) => {
+	const { bringBack, clearLine } = store.getState();
+	return ticked(store, key) ? bringBack(line(store, key)) : clearLine(line(store, key), "bought");
+};
 const ticked = (store: ReturnType<typeof make>, key: string) =>
 	isTicked(store.getState().grocery.ticks, line(store, key));
 
@@ -85,25 +90,25 @@ describe("store", () => {
 	it("brings a line back when the plan needs more than was bought, not when it needs less", () => {
 		const store = make(addMeal(EMPTY_PLAN, d(0), "dal"));
 		const s = () => store.getState();
-		s().toggleTick(line(store, "onion"));
-		s().toggleTick(line(store, "salt"));
+		tap(store, "onion");
+		tap(store, "salt");
 		expect(ticked(store, "onion")).toBe(true);
 
 		s().addMeal(d(1), "tacos"); // more onion
 		expect(ticked(store, "onion")).toBe(false);
 		expect(ticked(store, "salt")).toBe(true);
 
-		s().toggleTick(line(store, "onion"));
+		tap(store, "onion");
 		s().removeMeal(id(store, d(1), 0)); // less onion: still bought
 		expect(ticked(store, "onion")).toBe(true);
-		s().toggleTick(line(store, "onion"));
+		tap(store, "onion");
 		expect(ticked(store, "onion")).toBe(false);
 	});
 
 	it("keeps ticks whatever days the list covers", () => {
 		const store = make(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(5), "lemonade"));
 		const s = () => store.getState();
-		s().toggleTick(line(store, "lemon"));
+		tap(store, "lemon");
 		s().setRange({ days: 1 }); // the lemons are not on today's list
 		expect(allLines(groceryList(s(), data)).map((l) => l.key)).toEqual(["onion", "salt"]);
 		s().addMeal(d(0), "dal"); // the plan changes meanwhile
@@ -115,13 +120,13 @@ describe("store", () => {
 		const store = make(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(5), "tacos"));
 		const s = () => store.getState();
 		s().setRange({ days: 1 });
-		s().toggleTick(line(store, "onion")); // 150 g
+		tap(store, "onion"); // 150 g
 		s().setRange("all"); // 250 g
 		expect(ticked(store, "onion")).toBe(false);
 		s().setRange({ days: 1 });
 		expect(ticked(store, "onion")).toBe(true); // today's still is
 		s().setRange("all");
-		s().toggleTick(line(store, "onion"));
+		tap(store, "onion");
 		s().setRange({ days: 1 });
 		expect(ticked(store, "onion")).toBe(true);
 	});
@@ -129,7 +134,7 @@ describe("store", () => {
 	it("forgets a tick once nothing from today on needs it", () => {
 		const store = make(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(5), "lemonade"));
 		const s = () => store.getState();
-		for (const key of ["onion", "salt", "lemon"]) s().toggleTick(line(store, key));
+		for (const key of ["onion", "salt", "lemon"]) tap(store, key);
 		s().setToday(d(1)); // dal's day has passed
 		expect(Object.keys(s().grocery.ticks)).toEqual(["lemon"]);
 		s().removeMeal(id(store, d(5), 0));
@@ -140,7 +145,7 @@ describe("store", () => {
 		const store = make(addMeal(EMPTY_PLAN, d(0), "dal"));
 		const s = () => store.getState();
 		s().addExtra({ kind: "custom", name: "Soap", quantity: null });
-		s().toggleTick(line(store, "custom:soap"));
+		tap(store, "onion");
 		s().clearPlan("meals");
 		expect(bare(s().plan)).toEqual({
 			dates: {},
@@ -166,7 +171,7 @@ describe("store", () => {
 		s().setItem(id(store, d(0), 0), { item: pizza });
 
 		s().addMeal(d(0), "dal");
-		s().toggleTick(line(store, "onion"));
+		tap(store, "onion");
 		s().changeMeal(id(store, d(0), 1), { kind: "set", key: "onion", amount: 3 });
 		expect(line(store, "onion").amount).toBe(450);
 		expect(ticked(store, "onion")).toBe(false); // it needs more now
@@ -183,11 +188,60 @@ describe("store", () => {
 	});
 });
 
+describe("bought and have it", () => {
+	const soap = { kind: "custom", name: "Soap", quantity: "2" } as const;
+	const keys = (store: ReturnType<typeof make>) =>
+		allLines(groceryList(store.getState(), data)).map((l) => l.key);
+
+	it("an extra leaves the plan, with a purchase only when it was bought, and undo restores both", () => {
+		const store = make();
+		const s = () => store.getState();
+		s().addExtra(soap);
+		const { plan } = s();
+		const back = s().clearLine(line(store, "custom:soap"), "bought");
+		expect(s().plan.extras).toEqual([]);
+		expect(s().purchases).toMatchObject([
+			{ date: TODAY, key: "custom:soap", name: "Soap", quantities: { '"2"': 1 }, extra: true },
+		]);
+		back?.();
+		expect(s().plan).toEqual(plan);
+		expect(s().purchases).toEqual([]);
+
+		const again = s().clearLine(line(store, "custom:soap"), "have");
+		expect(s().plan.extras).toEqual([]);
+		expect(s().purchases).toEqual([]);
+		again?.();
+		expect(s().plan).toEqual(plan);
+	});
+
+	it("what the plan needs stays, struck through, and one tap undoes a mistake", () => {
+		const store = make(addMeal(EMPTY_PLAN, d(0), "dal"));
+		const s = () => store.getState();
+		expect(s().clearLine(line(store, "onion"), "bought")).toBeNull();
+		s().clearLine(line(store, "salt"), "have");
+		expect(keys(store)).toEqual(["onion", "salt"]);
+		expect([ticked(store, "onion"), ticked(store, "salt")]).toEqual([true, true]);
+		expect(s().purchases.map((p) => p.key)).toEqual(["onion"]);
+		s().bringBack(line(store, "onion"));
+		expect(ticked(store, "onion")).toBe(false);
+		expect(s().purchases).toEqual([]);
+	});
+
+	it("does nothing for a line the other phone has just cleared", () => {
+		const store = make();
+		store.getState().addExtra(soap);
+		const shown = line(store, "custom:soap");
+		store.getState().clearLine(shown, "bought");
+		expect(store.getState().clearLine(shown, "bought")).toBeNull();
+		expect(store.getState().purchases).toHaveLength(1);
+	});
+});
+
 describe("sharing", () => {
 	/** The household's server, and what it says after a phone's oldest waiting change. */
 	const server = () => {
 		let rev = 0;
-		let shared: Shared = { plan: EMPTY_PLAN, ticks: NO_TICKS };
+		let shared: Shared = { plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [] };
 		const state = (done?: string): ServerMessage => ({
 			type: "state",
 			rev,
@@ -233,7 +287,7 @@ describe("sharing", () => {
 		for (const store of [a, b]) store.getState().receive(planned);
 
 		// No connection: one buys the onions, the other plans more people and candles.
-		b.getState().toggleTick(line(b, "salt"));
+		tap(b, "salt");
 		a.getState().setServings(id(a, d(0), 0), 6);
 		a.getState().addExtra(custom("Candles"));
 		while (a.getState().waiting.length > 0) a.getState().receive(home.take(a));

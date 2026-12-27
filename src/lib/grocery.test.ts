@@ -364,6 +364,7 @@ function line(key: string, amount: number | null, customQuantities: string[] = [
 		optional: false,
 		sources: [],
 		extra: false,
+		pending: false,
 		customQuantities,
 	};
 }
@@ -373,21 +374,16 @@ const tickAll = (ticks: Ticks, ...lines: GroceryLine[]) =>
 	lines.reduce((t, l) => tick(t, l.key, quantitiesOf(l)), ticks);
 
 describe("ticks", () => {
-	it("hold for a typed extra when the recipe that shared its line goes", () => {
+	it("never count for a line with an extra still to buy", () => {
 		const data = fixtureData([
 			recipeFile("pie", 1, [{ ingredient: "milk", amount: 200, unit: "ml" }]),
 		]);
-		const both = addExtra(addMeal(EMPTY_PLAN, d(1), "pie"), {
-			kind: "custom",
-			name: "Milk",
-			quantity: null,
-		});
+		const pie = addMeal(EMPTY_PLAN, d(1), "pie");
 		const list = (p: Plan) => aggregate(p, TODAY, d(5), data);
-		const ticked = tickAll(NO_TICKS, find(list(both), "milk"));
-		const extraOnly = { ...both, dates: {} };
-		expect(find(list(extraOnly), "milk").extra).toBe(true);
-		expect(pruneTicks(ticked, allLines(list(extraOnly)))).toBe(ticked);
-		expect(isTicked(ticked, find(list(extraOnly), "milk"))).toBe(true);
+		const ticked = tickAll(NO_TICKS, find(list(pie), "milk"));
+		expect(isTicked(ticked, find(list(pie), "milk"))).toBe(true);
+		const more = addExtra(pie, { kind: "custom", name: "Milk", quantity: null });
+		expect(isTicked(ticked, find(list(more), "milk"))).toBe(false);
 	});
 
 	it("drop when a quantity beside the total grows, and stay when it shrinks", () => {

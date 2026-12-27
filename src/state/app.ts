@@ -31,6 +31,7 @@ const save = ({ base, waiting, grocery }: AppState) =>
 		plan: base.plan,
 		grocery: { ticks: base.ticks, range: grocery.range },
 		waiting,
+		purchases: base.purchases,
 	});
 save(store.getState());
 store.subscribe(save);

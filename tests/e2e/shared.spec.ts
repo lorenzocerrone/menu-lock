@@ -93,19 +93,20 @@ test("each phone keeps its own days, and the other's ticks survive them", async 
 test("changes made without a connection arrive later, and both phones agree", async () => {
 	await a.cut();
 	await row(a.page, "Matches").click();
+	await expect(row(a.page, "Matches")).toHaveCount(0);
 	await addExtra(a.page, "Glue");
 	await expect(a.page.getByRole("banner").getByRole("status")).toHaveText("offline · 2 to send");
 	await b.page.getByRole("button", { name: "Remove Candles" }).click();
 	await addExtra(b.page, "Sponges");
 
 	await a.page.reload(); // even when the app was closed in between
-	await ticked(a.page, "Matches");
+	await expect(row(a.page, "Matches")).toHaveCount(0);
 	await expect(row(a.page, "Glue")).toBeVisible();
 	await expect(row(b.page, "Glue")).toHaveCount(0);
 
 	await a.restore();
 	for (const { page } of [a, b]) {
-		await ticked(page, "Matches");
+		await expect(row(page, "Matches")).toHaveCount(0);
 		await expect(row(page, "Glue")).toBeVisible();
 		await expect(row(page, "Sponges")).toBeVisible();
 		await expect(row(page, "Candles")).toHaveCount(0);
@@ -117,5 +118,30 @@ test("a phone that is new to the household gets everything", async ({ browser },
 	const c = await phone(browser, project.use.baseURL);
 	await open(c.page, "/grocery");
 	await expect(row(c.page, "Glue")).toBeVisible();
-	await ticked(c.page, "Matches");
+	await expect(row(c.page, "Matches")).toHaveCount(0);
+});
+
+test("a purchase is saved with its date, and undo removes it", async () => {
+	const history = async (): Promise<{ name: string; date: string }[]> =>
+		(await a.page.request.get("/api/purchases")).json();
+	const named = async (name: string) =>
+		(await history()).filter((p) => p.name === name).map((p) => p.date);
+	expect(await named("Matches")).not.toEqual([]); // bought offline, two tests ago
+	await row(a.page, "Glue").click();
+	await expect(row(b.page, "Glue")).toHaveCount(0);
+	expect(await named("Glue")).toEqual([iso(0)]);
+	await a.page.getByRole("button", { name: "Undo" }).click();
+	await expect(row(b.page, "Glue")).toBeVisible();
+	expect(await named("Glue")).toEqual([]);
+
+	await b.page.getByRole("button", { name: "Have it: Glue" }).click();
+	await expect(row(a.page, "Glue")).toHaveCount(0);
+	expect(await named("Glue")).toEqual([]);
+	// The other phone's purchase: a tap on the struck-through line takes it back too.
+	await row(a.page, "Red wine").click();
+	await ticked(b.page, "Red wine");
+	expect(await named("Red wine")).toEqual([iso(0)]);
+	await row(b.page, "Red wine").click();
+	await expect(row(a.page, "Red wine")).toHaveAttribute("aria-pressed", "false");
+	expect(await named("Red wine")).toEqual([]);
 });

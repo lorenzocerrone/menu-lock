@@ -22,7 +22,10 @@ function sample(): StoredState {
 		{ id: "b1", edits: [{ do: "untick", key: "onion" }], first: true },
 		{ id: "b2", edits: [{ do: "addMeal", id: "m", date: d(2), recipe: "soup" }] },
 	];
-	return { plan, grocery, waiting };
+	const purchases: StoredState["purchases"] = [
+		{ id: "p", date: TODAY, key: "milk", name: "Milk", unit: "ml", quantities: { total: 1000 } },
+	];
+	return { plan, grocery, waiting, purchases };
 }
 
 describe("stored state", () => {
@@ -38,7 +41,7 @@ describe("stored state", () => {
 		expect(decode(raw)).toEqual(state);
 		expect(decode(encodeStored(NOTHING_STORED))).toEqual(NOTHING_STORED);
 		expect(encodeStored(NOTHING_STORED)).toBe(
-			'{"version":1,"plan":{},"grocery":{"ticks":{},"range":"all"},"waiting":[]}',
+			'{"version":1,"plan":{},"grocery":{"ticks":{},"range":"all"},"waiting":[],"purchases":[]}',
 		);
 	});
 
