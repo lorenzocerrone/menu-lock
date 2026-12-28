@@ -11,7 +11,9 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. A, B and C are done. **Next: D.** Keep this line true.
+the rest waits until a later step needs it. A, B and C are done.
+**Next: P**, then the names of D, then E. Several households wait until someone wants to join
+(the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
 | --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -19,6 +21,7 @@ the rest waits until a later step needs it. A, B and C are done. **Next: D.** Ke
 | A. Meal history       | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
 | B. Can Claude connect | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
 | C. One app            | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
+| P. Planning by Claude | Tools to read the week, find recipes and change the plan        | "Add some meals for today", said to Claude, shows on both phones        |
 | D. Households         | People, each in one household                                   | Two households see different plans; a stranger sees nothing             |
 | E. Household recipes  | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
 | F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
@@ -28,7 +31,9 @@ S came first because the steps after it store more, and can lose more; the user 
 the rest of it not essential for now (2026-12-27). A is next because it
 can't be made up afterwards: the server forgets a day's meals two weeks after it has passed. B is early because E depends on it: recipes are edited only through an AI app over
 MCP (the user, 2026-12-27), so if it can't connect, E needs another way in.
-C needs none of the others. D comes before E because an edit records who made it.
+C needs none of the others. P came up when
+the user tried to plan through Claude (issue #26). Only the names of D come before E, because
+an edit records who made it.
 
 ## Starting a step
 
@@ -209,7 +214,60 @@ still needs has to be worked out: a new function in `src/lib`.
 
 Cooking mode, if it comes, is what tonight's meal opens into, not a fourth tab.
 
+## P. Planning by Claude
+
+[Issue #26](https://github.com/lorenzocerrone/menu-lock/issues/26): asked on the phone to add
+meals for today, Claude could only say who was signed in, and clicked through the app in a
+browser on a Mac instead. This needs neither households nor recipe editing, so it comes first.
+
+**Tools**
+
+- **Read**: `get_week` (the planned meals with their ids, days, servings and what is left to
+  buy) and `search_recipes` (by time, tag and ingredient, with when each was last cooked; the
+  whole recipe on request).
+- **Change**: `add_meals` (several in one call), `update_meal` (servings, another day),
+  `remove_meal`. Swapping an ingredient can follow. No tool clears the plan.
+
+**Decided by the user** (2026-12-28)
+
+- Meals the user names are added straight away, and Claude says what it added. When Claude
+  chooses, it suggests first. Removing a meal is the way to undo.
+- "Last cooked" is included. The history is nearly empty at first.
+- "Today" is the day in Zurich: a request from Claude carries no date.
+- Not now: usual servings, dislikes and time limits (they can be told to Claude); lunch or
+  dinner on a meal (it changes the plan's screen); showing in the app that Claude added a meal
+  (step E).
+- Nothing stored changes shape, so the user may start using the app meanwhile. From then on,
+  what is stored must stay readable.
+
+**Pull requests**: 1. the reading tools; 2. the changing ones.
+
+**Where.** The tools are in `worker/mcp.ts`, which gets only the request and the email:
+`handle.ts` must give it a way to the household. Reading and applying a batch are in
+`worker/household.ts`, the second inside `webSocketMessage`. `mealNeeds` (`src/lib/needs.ts`)
+says what is left to buy, `src/lib/filters.ts` filters recipes, `src/lib/history.ts` and the
+`meals` table have what was cooked.
+
+**To get right**
+
+- **A change is an ordinary batch of `Edit`s on the same path as a phone's**, so the phones,
+  the history and the purchases stay in step. That path becomes a method both can call.
+- **A repeated call must not add a meal twice.** Phones have the batch id for this; a tool
+  call has nothing like it. An idea, not tried: say so when that recipe is already on that
+  day, and add it again only when asked to.
+- **An empty household takes the plan of the first phone** (`first`, while `rev` is 0). A
+  change from Claude before that would make the phone lose its plan.
+- The stored plan still has the past two weeks, which `get_week` must not show as coming.
+- Mark the reading tools `readOnlyHint`. Refuse unknown recipes and unreadable days with a
+  message Claude can act on.
+- Each preview has its own empty household, so a preview is the place to try the tools.
+
 ## D. People and households
+
+**In two parts** (2026-12-28). First only who someone is: the list below, with everyone in
+"home". It is needed for E, and has the household from the start. Several households, with all
+that phones must do when theirs changes, wait until someone wants to join. The user is fine
+with a list kept by hand in Cloudflare.
 
 - **Who belongs where is a private setting in Cloudflare** (a Worker secret): each email,
   a short name for the person and their household. Emails stay out of this public repo.
@@ -246,8 +304,6 @@ in the token `worker/access.ts` reads. What a phone keeps is in `src/lib/stored.
 - What does someone in no household see, and what does the app show of the household and
   its people?
 - Can a person be in two households? One is assumed; two needs a way to switch.
-- Is a list kept by hand in Cloudflare comfortable enough for the user?
-- Is anyone waiting to join? If not, only "who did this" is needed for E.
 
 ## E. Household recipes
 
@@ -267,8 +323,7 @@ Today the recipes are built into the app and the server. They become two layers:
 
 **Editing, through Claude or another AI app**
 
-- Tools: read the plan, search and read recipes, add a meal, add to the list, add or
-  change a recipe, see its history, go back to a version.
+- Tools, beside those of step P: add to the list, add or change a recipe, see its history, go back to a version.
 - **Every edit keeps the whole recipe as it was**, with the date, the person and a line on
   what changed. The person comes from the login, never from what the AI says.
 - **Going back makes a new version** that equals the old one, so nothing is ever lost and

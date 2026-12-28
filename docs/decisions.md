@@ -17,6 +17,12 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## The order after step C (2026-12-28)
+
+- **Planning through Claude comes next** (step P in the roadmap, issue #26): the user tried it,
+  and the one tool there is could only say who was signed in.
+- **Several households wait** until someone wants to join. Step E needs only the names.
+
 ## Roadmap step C: one app (2026-12-28)
 
 The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
