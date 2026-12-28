@@ -54,6 +54,7 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
                  needs, ticks, purchases, history, filters, extras, assistant (what an AI app is told),
                  planning (what it may change), people (who belongs to the household),
+                 own (the household's own recipes, laid over the shared ones),
                  format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA). Only what starts the app or the
                  server reads it (src/state/app.ts, worker/handle.ts, worker/household.ts)
@@ -97,6 +98,9 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   grocery extras may name something that is not in the dictionary, kept as typed.
 - **Never import `DATA` in a screen or a tool**: a household is getting recipes of its own (roadmap,
   step E). Screens read `useApp((s) => s.data)`, everything else takes the data as a parameter.
+- **Household recipes** (roadmap, step E; nothing makes one yet) are stored by the server, sent in the
+  `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
+  read is left out, never deleted. Their table is only ever added to.
 - Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.
 - Colours and fonts come from `src/styles/tokens.css` (Tailwind utilities `bg-paper`,
   `text-ink`, `font-mono`, `shadow-card`, `h-line`, breakpoint `wide:` = 720px). No

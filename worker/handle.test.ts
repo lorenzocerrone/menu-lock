@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { NO_OWN } from "../src/lib/own";
 import { type Env, handle, PERSON } from "./handle";
 
 const TEAM = "https://team.cloudflareaccess.com";
@@ -59,6 +60,7 @@ const env: Env = {
 				asked = [household, request.headers.get(PERSON)];
 				return new Response("the plan");
 			},
+			recipes: async () => NO_OWN,
 			look: () => Promise.reject(new Error("not in these tests")),
 			change: () => Promise.reject(new Error("not in these tests")),
 		}),

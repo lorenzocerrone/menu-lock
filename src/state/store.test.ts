@@ -380,3 +380,43 @@ describe("sharing", () => {
 		expect(s().waiting).toEqual([]);
 	});
 });
+
+describe("the household's own recipes", () => {
+	const entry = (id: string, ingredient: string, servings: number) => ({
+		id,
+		version: 1,
+		hidden: false,
+		recipe: recipeFile(id, servings, [{ ingredient, amount: 100, unit: "g" }]).json,
+	});
+	const ingredients = { "seitan-x1y2": { name: "Seitan", unit: "g", aisle: "Pantry" } };
+	const own = { rev: "a", recipes: [entry("bowl-k3f9", "seitan-x1y2", 2)], ingredients };
+	const state = (more = {}) =>
+		({ type: "state", rev: 1, plan: EMPTY_PLAN, ticks: {}, ...more }) as const;
+
+	it("arrive with the plan that names them, and stay when a message has none", () => {
+		const store = createAppStore(data, TODAY, NOTHING_STORED, testId);
+		const plan = addMeal(EMPTY_PLAN, TODAY, "bowl-k3f9");
+		const ticks = { "seitan-x1y2": { total: 100 } };
+		store.getState().receive(state({ plan, ticks, recipes: own }));
+		const s = store.getState();
+		expect(allLines(groceryList(s, s.data)).map(({ name }) => name)).toEqual(["Seitan"]);
+		expect(s.grocery.ticks).toEqual(ticks);
+		expect(s.own).toEqual(own);
+
+		store.getState().receive(state({ plan, ticks }));
+		expect(store.getState().data).toBe(s.data);
+		expect(store.getState().own).toBe(s.own);
+		// The same ones again, as after connecting: nothing to redraw.
+		store.getState().receive(state({ plan, ticks, recipes: { ...own } }));
+		expect(store.getState().data).toBe(s.data);
+		// All of them are gone, as after putting the database back.
+		store.getState().receive(state({ recipes: { rev: "", recipes: [], ingredients: {} } }));
+		expect(store.getState().data).toBe(data);
+	});
+
+	it("are there from the start when the phone has kept them", () => {
+		const store = createAppStore(data, TODAY, NOTHING_STORED, testId, own);
+		store.getState().addMeal(TODAY, "bowl-k3f9", 2); // its own servings, so none are stored
+		expect(store.getState().waiting[0]?.edits[0]).not.toHaveProperty("servings");
+	});
+});

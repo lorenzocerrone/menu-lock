@@ -27,6 +27,7 @@ import {
 	settle,
 	type WaitingBatch,
 } from "../lib/household";
+import { NO_OWN, type Own, readOwn, withOwn } from "../lib/own";
 import {
 	dropBefore,
 	type EntryId,
@@ -42,8 +43,10 @@ import { bringBack, clearLine, NO_PURCHASES, type Purchase } from "../lib/purcha
 import type { StoredState } from "../lib/stored";
 
 export type AppState = {
-	/** The recipes and ingredients everything here is about. */
+	/** The recipes and ingredients everything here is about: the shared ones with `own` over them. */
 	data: Data;
+	/** The household's own recipes and ingredients, as the server last sent them. */
+	own: Own;
 	today: IsoDate;
 	plan: Plan;
 	grocery: GroceryState;
@@ -103,12 +106,16 @@ export function clampServings(servings: number): number {
 	return Math.min(MAX_SERVINGS, Math.max(1, Math.round(servings)));
 }
 
-/** `newId` names each meal and extra that is added, and each change that is sent. */
+/**
+ * `shared` are the recipes of every household, `own` those of this one that the phone has kept.
+ * `newId` names each meal and extra that is added, and each change that is sent.
+ */
 export function createAppStore(
-	data: Data,
+	shared: Data,
 	today: IsoDate,
 	initial: StoredState,
 	newId: () => EntryId,
+	own: Own = NO_OWN,
 ) {
 	type Core = Pick<
 		AppState,
@@ -155,7 +162,16 @@ export function createAppStore(
 		const { plan, grocery, waiting, purchases } = initial;
 		const base = { plan, ticks: grocery.ticks, purchases };
 		return {
-			...show({ data, today, base, waiting, plan, grocery, purchases }),
+			own,
+			...show({
+				data: withOwn(shared, own).data,
+				today,
+				base,
+				waiting,
+				plan,
+				grocery,
+				purchases,
+			}),
 
 			receive: (message) =>
 				set((state) => {
@@ -164,12 +180,16 @@ export function createAppStore(
 						return show({ ...state, waiting });
 					}
 					const { rev, plan, ticks, purchases = NO_PURCHASES, done } = message;
+					const sent = message.recipes && readOwn(message.recipes);
+					const own = sent && sent.rev !== state.own.rev ? sent : state.own;
+					// Before the plan is read, which may name what is new.
+					const data = own === state.own ? state.data : withOwn(shared, own).data;
 					let waiting = state.waiting.filter((batch) => batch.id !== done);
 					// Nobody has shared anything yet: this phone's plan is the household's.
-					const mine = rev === 0 ? rebuild(upcoming(state.base, state.today, state.data)) : [];
+					const mine = rev === 0 ? rebuild(upcoming(state.base, state.today, data)) : [];
 					if (mine.length > 0) waiting = [{ id: newId(), edits: mine, first: true }, ...waiting];
 					if (waiting.length === state.waiting.length) waiting = state.waiting;
-					return show({ ...state, base: { plan, ticks, purchases }, waiting });
+					return { ...show({ ...state, data, base: { plan, ticks, purchases }, waiting }), own };
 				}),
 			setToday: (today) => set((state) => show({ ...state, today })),
 			addMeal: (date, recipe, servings) => {

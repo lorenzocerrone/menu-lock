@@ -30,6 +30,19 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **The tools are made for the recipes there are**, at each request, because the tags and cuisines
   Claude can ask for come from them. That takes about a third of a millisecond.
 
+**Storing and sending them** (the second pull request; nothing can make a recipe yet):
+
+- **Two new tables**: `recipe_versions` (a row per version, never changed; no recipe in it means "the
+  shared one") and `ingredients`. What was stored before is untouched.
+- **`src/lib/own.ts` lays them over the shared ones**, the same way on the server, on a phone and
+  for the tools. A shared ingredient always wins over one of the household's with the same key.
+- **The phone says which recipes it has when it connects** (`/api/household?recipes=…`), and gets them,
+  with the plan, only if they are others. It keeps them as they came, under `menu-lock.recipes`, so that
+  an updated app can read what the one before couldn't.
+- **A version of a shared recipe has that one's picture**; other recipes have the placeholder.
+- **What can't be read is in the server's log**, by its id and the field that is wrong.
+- **If the household still runs older code** just after a deploy, the tools go by the shared recipes.
+
 ## Roadmap step D, first part: who someone is (2026-12-28)
 
 - **The list is one secret, `PEOPLE`**, read by `src/lib/people.ts`. JSON with a schema (the

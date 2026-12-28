@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DATA } from "../src/dataset";
 import type { Edit } from "../src/lib/edits";
 import { applyEdit, type Shared } from "../src/lib/edits";
+import { NO_OWN, type Own } from "../src/lib/own";
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { planChange } from "../src/lib/planning";
 import { type HouseholdTools, handleMcp, type Look } from "./mcp";
@@ -9,8 +10,10 @@ import { type HouseholdTools, handleMcp, type Look } from "./mcp";
 /** Just after midnight in Zurich, still the 27th in UTC. */
 const NOW = Date.UTC(2026, 11, 27, 23, 30);
 const NOTHING: Shared = { plan: EMPTY_PLAN, ticks: {}, purchases: [] };
+let own: Own = NO_OWN;
 let household: Look = { shared: NOTHING, recorded: [] };
 beforeEach(() => {
+	own = NO_OWN;
 	household = { shared: NOTHING, recorded: [] };
 });
 const plan = (...edits: Edit[]) => {
@@ -21,6 +24,7 @@ const JSON_TYPE = { "Content-Type": "application/json" };
 
 /** As worker/household.ts does it, without the storage. */
 const tools: HouseholdTools = {
+	recipes: async () => own,
 	look: async () => household,
 	change: async (wanted, today) => {
 		const { edits, ...answer } = planChange(wanted, household.shared, today, DATA, () => "new");
@@ -77,6 +81,36 @@ describe("the MCP address", () => {
 		expect(found.answer.result.content[0].text).toContain(`id ${only.id}`);
 		const other = DATA.recipes.find((recipe) => recipe !== only);
 		expect(found.answer.result.content[0].text).not.toContain(other?.title);
+	});
+
+	it("knows the household's own recipes, and works without them", async () => {
+		const recipe = {
+			title: "Our Tiramisu",
+			author: "Ada",
+			servings: 3,
+			tags: ["ours"],
+			ingredients: [{ ingredient: "egg", amount: 3 }],
+			steps: ["Mix."],
+		};
+		own = {
+			rev: "1",
+			recipes: [
+				{ id: "tiramisu", version: 1, hidden: false, recipe: { ...recipe, id: "tiramisu" } },
+				{ id: "affogato", version: 1, hidden: true, recipe: null },
+			],
+			ingredients: {},
+		};
+		expect((await use("search_recipes", { tags: ["ours"] })).text).toContain("Our Tiramisu");
+		expect((await use("search_recipes")).text).not.toContain("id affogato");
+		expect((await use("get_recipe", { recipe: "tiramisu" })).text).toContain("serves 3");
+
+		// The household may still run older code for a while after a deploy.
+		const { recipes } = tools;
+		tools.recipes = () => Promise.reject(new Error("no such method"));
+		const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+		expect((await use("get_recipe", { recipe: "tiramisu" })).text).toContain("serves 6");
+		quiet.mockRestore();
+		tools.recipes = recipes;
 	});
 
 	it("lists its tools, with what they take, and says which ones change something", async () => {

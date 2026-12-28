@@ -10,21 +10,27 @@ import { DATA } from "../dataset";
 import { localIsoDate } from "../lib/dates";
 import { type GroceryAisle, progress } from "../lib/grocery";
 import { mealNeeds, type Need } from "../lib/needs";
+import { withOwn } from "../lib/own";
 import type { EntryId } from "../lib/plan";
 import { NOTHING_STORED } from "../lib/stored";
 import { NO_TICKS } from "../lib/ticks";
 import { newId } from "./newId";
-import { browserStorage, loadStored, saveStored } from "./storage";
+import { browserStorage, loadOwn, loadStored, saveOwn, saveStored } from "./storage";
 import { type AppState, createAppStore, groceryList } from "./store";
 
 const storage = browserStorage();
 const today = localIsoDate(new Date());
 
+/** Read first: the plan may name an ingredient of the household's own. */
+const own = loadOwn(storage);
+const { dictionary } = withOwn(DATA, own).data;
+
 export const store = createAppStore(
 	DATA,
 	today,
-	loadStored(storage, today, DATA.dictionary) ?? NOTHING_STORED,
+	loadStored(storage, today, dictionary) ?? NOTHING_STORED,
 	newId,
+	own,
 );
 
 /** What the server last sent and what it still has to get, not what is shown: that follows from them. */
@@ -36,7 +42,10 @@ const save = ({ base, waiting, grocery }: AppState) =>
 		purchases: base.purchases,
 	});
 save(store.getState());
-store.subscribe(save);
+store.subscribe((state, before) => {
+	if (state.own !== before.own) saveOwn(storage, state.own);
+	save(state);
+});
 
 // The page was left open overnight: when it is looked at again, past days drop off.
 document.addEventListener("visibilitychange", () => {
