@@ -6,7 +6,7 @@
  * means quick dinners); a time cap keeps recipes at or under it; the sections
  * combine with AND. The query travels in the URL as search params.
  */
-import type { Recipe } from "./data";
+import { plainText, type Recipe } from "./data";
 
 export type Diet = "veg" | "meat";
 export const DIETS: readonly Diet[] = ["veg", "meat"];
@@ -16,7 +16,7 @@ export const TIME_CAPS: readonly number[] = [20, 40];
 
 /** The active search and filters. Empty fields mean "no constraint". Lists are sorted and unique. */
 export type RecipeQuery = {
-	/** Free text over title and description, case-insensitive. */
+	/** Free text over title and description; case and accents don't matter. */
 	search: string;
 	diet: Diet[];
 	authors: string[];
@@ -63,11 +63,11 @@ function dietOf(recipe: Recipe): Diet {
 }
 
 function matches(query: RecipeQuery, recipe: Recipe): boolean {
-	const q = query.search.trim().toLowerCase();
+	const q = plainText(query.search.trim());
 	const text =
 		q === "" ||
-		recipe.title.toLowerCase().includes(q) ||
-		(recipe.description?.toLowerCase().includes(q) ?? false);
+		plainText(recipe.title).includes(q) ||
+		plainText(recipe.description ?? "").includes(q);
 	return (
 		text &&
 		(query.diet.length === 0 || query.diet.includes(dietOf(recipe))) &&
