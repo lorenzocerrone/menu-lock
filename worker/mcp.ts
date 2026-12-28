@@ -228,7 +228,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "find_ingredients",
 			title: "Look up ingredients",
 			description:
-				"Looks up ingredients in menu.lock by name, for writing a recipe: the key a recipe uses, the unit it is bought in and what one piece is. Without an exact match it gives the nearest ones.",
+				"Looks up ingredients in menu.lock by name, for writing a recipe: the key a recipe uses, the unit it is bought in and what one piece is. Without an exact match it gives the nearest ones: decide whether one is the same thing to buy. When there is nothing like it, try the other names it goes by (rolled oats, porridge oats) before you take it for a new one.",
 			input: z.strictObject({
 				names: z
 					.array(z.string().trim().min(1).max(100))

@@ -373,6 +373,14 @@ it("the history has every version, newest first, and the original", () => {
 	]);
 });
 
+it("findIngredients finds what shares a word, so that there is no second sugar", () => {
+	const near = (name: string) => findIngredients([name], DATA).text.split("\n").slice(1);
+	expect(near("white sugar")[0]).toContain("key sugar ");
+	expect(near("desiccated coconut").join()).toContain("coconut_milk");
+	expect(near("extra firm smoked tofu").join()).toContain("tofu");
+	expect(near("xyzzy of it")).toEqual([]);
+});
+
 it("findIngredients gives the key and the units, or the nearest ones", () => {
 	const { text } = findIngredients(["Garlic", "canned tomatoes", "guancial", "xyzzy"], shared);
 	expect(text.split("\n")).toEqual([

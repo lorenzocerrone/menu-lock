@@ -10,6 +10,7 @@ import {
 	buildDictionary,
 	type Data,
 	type Dictionary,
+	ingredientsNamed,
 	lookup,
 	plainText,
 	type Recipe,
@@ -437,10 +438,25 @@ export function readVersion(stored: unknown, id: string, data: Data): Recipe | n
 	return resolveRecipe({ ...read.data, id }, id, data.dictionary, undefined, []);
 }
 
+/**
+ * Keys of the ingredients a name could mean: what typing it would find, then those that share a
+ * word with it, the last word first ("white sugar" is Sugar).
+ */
+function nearest(dictionary: Dictionary, name: string, max: number): string[] {
+	const typed = suggest(dictionary, name, max).map(({ key }) => key);
+	const nameOf = (key: string) => dictionary.entries.get(key)?.name ?? key;
+	const sharing = (name.match(/[\p{L}]{3,}/gu) ?? [])
+		.toReversed()
+		.flatMap((word) =>
+			[...ingredientsNamed(dictionary, word)].sort((a, b) => nameOf(a).length - nameOf(b).length),
+		);
+	return [...new Set([...typed, ...sharing])].slice(0, max);
+}
+
 function noSuchIngredient(key: string, data: Data): string {
 	const known = lookup(data.dictionary, key);
 	if (known) return `"${key}" is not an ingredient's key: use "${known.key}".`;
-	const near = suggest(data.dictionary, key.replaceAll("_", " "), 3).map((found) => found.key);
+	const near = nearest(data.dictionary, key.replaceAll("_", " "), 3);
 	return `There is no ingredient "${key}". ${near.length > 0 ? `Close to it: ${near.join(", ")}.` : "Look with find_ingredients, or add it with new_ingredients."}`;
 }
 
@@ -594,11 +610,11 @@ export function findIngredients(names: readonly string[], { dictionary }: Data):
 	const lines = names.flatMap((name) => {
 		const found = lookup(dictionary, name);
 		if (found) return [`"${name}": ${entryLine(found.key, dictionary)}`];
-		const near = suggest(dictionary, name, 4);
+		const near = nearest(dictionary, name, 5);
 		if (near.length === 0) return [`"${name}": there is none, and nothing like it.`];
 		return [
 			`"${name}": there is none by that name. The nearest:`,
-			...near.map(({ key }) => `- ${entryLine(key, dictionary)}`),
+			...near.map((key) => `- ${entryLine(key, dictionary)}`),
 		];
 	});
 	return { text: lines.join("\n") };

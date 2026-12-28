@@ -73,6 +73,7 @@ Claude app: it works, and adding a recipe from a photo was what they missed.
   Another one with that title is refused, also when the first is hidden: two can't be told apart.
 - **A new ingredient whose name is known is refused**, with the key to use: two entries for one thing
   would split the grocery list. The very same entry again is taken for the one that is there.
+- **`find_ingredients` also gives what shares a word**: "white sugar" found nothing, though there is Sugar.
 - **An ingredient can't be changed or removed once saved**, like the shared ones: recipes and bought
   amounts count on it. Claude is told so, and shows the new ones before saving.
 - **Hiding is a version**, so `restore_recipe` with the one before brings the recipe back. `add_meals`
