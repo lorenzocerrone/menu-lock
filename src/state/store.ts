@@ -78,8 +78,10 @@ export type AppState = {
 	/**
 	 * A line is bought, or (`have`) at home already. What the plan's days need stays,
 	 * struck through; extras on no day leave, and then this returns the way back.
+	 * With `upTo`, only for what the days up to that one need: a meal's own shopping
+	 * (`Need.upTo` is the line), which leaves the extras on no day alone.
 	 */
-	clearLine: (line: GroceryLine, how: "bought" | "have") => (() => void) | null;
+	clearLine: (line: GroceryLine, how: "bought" | "have", upTo?: IsoDate) => (() => void) | null;
 	/** A struck-through line is needed after all. */
 	bringBack: (line: GroceryLine) => void;
 	setRange: (range: GroceryRange) => void;
@@ -196,13 +198,13 @@ export function createAppStore(
 			},
 			addExtra: (item) => edit({ do: "addExtra", id: newId(), item }),
 			removeExtra: (id) => edit({ do: "remove", ids: [id] }),
-			clearLine: (line, how) => {
+			clearLine: (line, how, upTo) => {
 				const { plan, grocery, today } = get();
 				const { edits, undo, removed } = clearLine(
-					{ plan, ticks: grocery.ticks },
+					{ plan: upTo ? { ...plan, extras: [] } : plan, ticks: grocery.ticks },
 					line,
 					today,
-					rangeEnd(grocery.range, plan, today),
+					upTo ?? rangeEnd(grocery.range, plan, today),
 					data,
 					how === "bought" ? { id: newId(), date: today } : null,
 				);
