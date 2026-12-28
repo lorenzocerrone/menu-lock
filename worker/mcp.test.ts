@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { DATA } from "../src/dataset";
 import type { Edit } from "../src/lib/edits";
 import { applyEdit, type Shared } from "../src/lib/edits";
 import { EMPTY_PLAN } from "../src/lib/plan";
-import { handleMcp, type Look } from "./mcp";
+import { planChange } from "../src/lib/planning";
+import { type HouseholdTools, handleMcp, type Look } from "./mcp";
 
 /** Just after midnight in Zurich, still the 27th in UTC. */
 const NOW = Date.UTC(2026, 11, 27, 23, 30);
@@ -17,6 +19,16 @@ const plan = (...edits: Edit[]) => {
 
 const JSON_TYPE = { "Content-Type": "application/json" };
 
+/** As worker/household.ts does it, without the storage. */
+const tools: HouseholdTools = {
+	look: async () => household,
+	change: async (wanted, today) => {
+		const { edits, ...answer } = planChange(wanted, household.shared, today, DATA, () => "new");
+		plan(...edits);
+		return answer;
+	},
+};
+
 /** The status and the answer to what an AI app sends. */
 async function send(body: unknown, headers: Record<string, string> = {}, method = "POST") {
 	const request = new Request("https://menu-lock.example/api/mcp", { method });
@@ -24,7 +36,7 @@ async function send(body: unknown, headers: Record<string, string> = {}, method 
 	Object.defineProperty(request, "headers", { value: new Headers({ ...JSON_TYPE, ...headers }) });
 	const text = typeof body === "string" ? body : JSON.stringify(body);
 	Object.defineProperty(request, "json", { value: async () => JSON.parse(text) });
-	const response = await handleMcp(request, { look: async () => household }, NOW);
+	const response = await handleMcp(request, tools, NOW);
 	const answer = await response.text();
 	return { status: response.status, answer: answer.startsWith("{") ? JSON.parse(answer) : answer };
 }
@@ -49,16 +61,44 @@ describe("the MCP address", () => {
 		expect(await send(ready)).toEqual({ status: 202, answer: "" });
 	});
 
-	it("lists its tools, with what they take, and says they only read", async () => {
+	it("lists its tools, with what they take, and says which ones change something", async () => {
 		const { tools } = (await send(ask("tools/list"))).answer.result;
-		const names = tools.map((tool: { name: string }) => tool.name);
-		expect(names).toEqual(["get_week", "search_recipes", "get_recipe"]);
-		for (const { title, description, inputSchema, annotations } of tools) {
+		type Listed = {
+			name: string;
+			annotations: { readOnlyHint: boolean; destructiveHint: boolean; idempotentHint?: boolean };
+		};
+		const hints = tools.map(({ name, annotations }: Listed) => [
+			name,
+			annotations.readOnlyHint,
+			annotations.destructiveHint,
+			annotations.idempotentHint,
+		]);
+		expect(hints).toEqual([
+			["get_week", true, false, undefined],
+			["search_recipes", true, false, undefined],
+			["get_recipe", true, false, undefined],
+			["add_meals", false, false, true],
+			["update_meal", false, true, true],
+			["remove_meal", false, true, true],
+		]);
+		for (const { title, description, inputSchema } of tools) {
 			expect(title && description).toBeTruthy();
 			expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
-			expect(annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
 		}
 		expect(tools[1].inputSchema.properties.tags.items.enum).toContain("quick");
+	});
+
+	it("adds, changes and removes a meal", async () => {
+		const meals = [{ recipe: "carbonara", day: "today" }];
+		expect((await use("add_meals", { meals })).text).toContain(
+			"Added: Spaghetti Carbonara, serves 4 · Mon 28 Dec 2026",
+		);
+		expect((await use("update_meal", { meal: "new", servings: 2 })).text).toContain("now serves 2");
+		expect((await use("get_week")).text).toContain("Spaghetti Carbonara, serves 2");
+		expect((await use("remove_meal", { meal: "new" })).text).toContain("Removed");
+		expect(household.shared.plan).toEqual(EMPTY_PLAN);
+		for (const servings of [0, 2.5, 1000])
+			expect(await use("update_meal", { meal: "new", servings })).toMatchObject({ isError: true });
 	});
 
 	it("shows the plan, by the day it is in Zurich", async () => {

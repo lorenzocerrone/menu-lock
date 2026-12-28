@@ -145,3 +145,17 @@ test("a purchase is saved with its date, and undo removes it", async () => {
 	await expect(row(a.page, "Red wine")).toHaveAttribute("aria-pressed", "false");
 	expect(await named("Red wine")).toEqual([]);
 });
+
+test("a meal an AI app adds shows on both phones without touching them", async () => {
+	for (const { page } of [a, b]) await page.goto("/#/");
+	const pesto = ({ page }: Phone) =>
+		page.getByRole("button", { name: /^Pasta with Pesto serves 3/ });
+	await expect(pesto(a)).toHaveCount(0);
+	const meals = [{ recipe: "pasta_pesto", day: "tomorrow", servings: 3 }];
+	const params = { name: "add_meals", arguments: { meals } };
+	const response = await a.page.request.post("/api/mcp", {
+		data: { jsonrpc: "2.0", id: 1, method: "tools/call", params },
+	});
+	expect(await response.text()).toContain("Added: Pasta with Pesto, serves 3");
+	for (const phone of [a, b]) await expect(pesto(phone)).toBeVisible();
+});

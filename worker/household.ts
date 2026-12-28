@@ -6,6 +6,8 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { DATA } from "../src/dataset";
+import type { Answer } from "../src/lib/assistant";
+import type { IsoDate } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
 import {
@@ -15,11 +17,14 @@ import {
 	passed,
 	phoneDay,
 	type ServerMessage,
+	type WaitingBatch,
 	withoutTickedExtras,
 } from "../src/lib/household";
 import { EMPTY_PLAN } from "../src/lib/plan";
+import { NOTHING_SHARED, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { NO_TICKS } from "../src/lib/ticks";
+import { newId } from "../src/state/newId";
 import { type Env, HISTORY, PURCHASES } from "./handle";
 import type { Look } from "./mcp";
 
@@ -79,20 +84,38 @@ export class Household extends DurableObject<Env> {
 		}
 		const { id, first } = batch.data;
 
-		const now = Date.now();
-		const { sql } = this.ctx.storage;
-		const { rev, shared } = this.read();
-		const seen = sql.exec("SELECT 1 FROM batches WHERE id = ?", id).toArray().length > 0;
+		const { rev } = this.read();
+		const seen =
+			this.ctx.storage.sql.exec("SELECT 1 FROM batches WHERE id = ?", id).toArray().length > 0;
 		if (seen || (first && rev > 0)) {
 			phone.send(JSON.stringify(this.message(id)));
 			return;
 		}
 
-		const today = phoneDay(batch.data.today, utcDate(now));
-		const edits = notLater(batch.data.edits, today);
+		const today = phoneDay(batch.data.today, utcDate(Date.now()));
+		if (!this.apply({ id, edits: batch.data.edits }, today)) this.refuse(phone, id);
+	}
+
+	/** What a tool for AI apps changes (mcp.ts): decided and done in one step, so nothing comes between. */
+	change(wanted: Wanted, today: IsoDate): Answer {
+		const { rev, shared } = this.read();
+		if (rev === 0) return NOTHING_SHARED;
+		const { edits, ...answer } = planChange(wanted, shared, today, DATA, newId);
+		if (edits.length > 0 && !this.apply({ id: newId(), edits }, today))
+			return { text: "Nothing was changed: the plan is full.", failed: true };
+		return answer;
+	}
+
+	/** Stores a new batch and tells every phone; `false` when that would be too much to store. */
+	private apply(batch: WaitingBatch, today: IsoDate): boolean {
+		const { id } = batch;
+		const now = Date.now();
+		const { sql } = this.ctx.storage;
+		const { rev, shared } = this.read();
+		const edits = notLater(batch.edits, today);
 		const json = JSON.stringify(applyBatch(shared, { id, edits }, today, DATA));
 		const cooked = passed(shared, { id, edits }, today, DATA);
-		if (json.length > MAX_STATE) return this.refuse(phone, id);
+		if (json.length > MAX_STATE) return false;
 
 		this.ctx.storage.transactionSync(() => {
 			sql.exec(
@@ -132,6 +155,7 @@ export class Household extends DurableObject<Env> {
 				// Closing: it gets the state when it connects again.
 			}
 		}
+		return true;
 	}
 
 	private refuse(phone: WebSocket, id: string): void {
