@@ -59,7 +59,11 @@ One-time setup, in the Cloudflare dashboard:
    household's emails, login by one-time PIN, session duration one month. Don't use the
    Worker's own Access tab for the live app: it blocks the WebSockets the shared list needs.
 3. **The Worker → Access → Protect this Worker → Previews only**, with the same policy.
-4. Check in a private window: the live address, a preview, and an email that isn't
+4. **For Claude**: in the Access application, **Advanced settings → Managed OAuth**, on, with
+   `https://claude.ai/api/mcp/auth_callback` as the only allowed redirect URI, localhost and
+   loopback clients off, and a grant session of one month (`730h`). Each person then adds
+   `https://<the app's address>/api/mcp` as a custom connector in Claude.
+5. Check in a private window: the live address, a preview, and an email that isn't
    on the list (it must never receive a code).
 
 The emails are entered in Cloudflare only, never in this repo.

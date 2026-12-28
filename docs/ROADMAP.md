@@ -11,7 +11,7 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. A is done. **Next: B.** Keep this line true.
+the rest waits until a later step needs it. A and B are done. **Next: C.** Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
 | --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -128,6 +128,9 @@ nothing shows in the app until step F. Showing past days on the plan, to correct
 could come with step C.
 
 ## B. Can Claude connect
+
+**Yes**: the user connected Claude to a preview and it said who they are (2026-12-28).
+`decisions.md` says how it works. What follows is the plan as it was.
 
 - Cloudflare's [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/)
   lets an app like Claude sign in through Access, and passes on who it is. It is

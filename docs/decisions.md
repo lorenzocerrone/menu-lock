@@ -17,6 +17,19 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step B: Claude can connect (2026-12-28)
+
+- **It works**: the user added a preview as a connector in Claude, signed in with the emailed
+  code, and Claude said who they are. So step E can edit recipes through an AI app.
+- **Cloudflare Access is the OAuth server** ("Managed OAuth", in beta), on the same Access
+  application as the app itself: one list of emails, and the same token for the server to
+  check. Browsers still get the login page. Claude's sign-in covers the whole app.
+- **`/api/mcp` speaks MCP by hand** (`worker/mcp.ts`), without a library or sessions, in the
+  versions 2025-06-18 and 2025-11-25. A newer client is told no, and falls back.
+- **The person is the email of the login**, not of the Claude account.
+- **Only Claude's callback is allowed.** Another AI app needs its own added.
+- Its one tool, `who_am_i`, stays until there are useful ones.
+
 ## Roadmap step A: meal history (2026-12-27)
 
 - **Every planned recipe counts as cooked once its day has passed**, with its date, title,
