@@ -88,6 +88,13 @@ describe("the MCP address", () => {
 		expect(tools[1].inputSchema.properties.tags.items.enum).toContain("quick");
 	});
 
+	it("tells Claude when to ask before it removes something", async () => {
+		const { tools } = (await send(ask("tools/list"))).answer.result;
+		const { description } = tools.find(({ name }: { name: string }) => name === "remove_meal");
+		expect(description).toContain("One meal the person named, without ingredient changes: remove");
+		expect(description).toMatch(/more than one meal.*shows as changed, always ask first/);
+	});
+
 	it("adds, changes and removes a meal", async () => {
 		const meals = [{ recipe: "carbonara", day: "today" }];
 		expect((await use("add_meals", { meals })).text).toContain(
@@ -99,6 +106,20 @@ describe("the MCP address", () => {
 		expect(household.shared.plan).toEqual(EMPTY_PLAN);
 		for (const servings of [0, 2.5, 1000])
 			expect(await use("update_meal", { meal: "new", servings })).toMatchObject({ isError: true });
+	});
+
+	it("shows a meal's ingredient changes, and names them again when it is removed", async () => {
+		plan({ do: "addMeal", id: "m1", date: "2026-12-28", recipe: "carbonara" });
+		plan({
+			do: "changeMeal",
+			id: "m1",
+			change: { kind: "swapFree", key: "guanciale", name: "Bacon", quantity: null },
+		});
+		const changed = "serves 4, changed (Bacon instead of Guanciale)";
+		expect((await use("get_week")).text).toContain(changed);
+		const { text } = await use("remove_meal", { meal: "m1" });
+		expect(text).toContain(changed);
+		expect(text).toContain("Its ingredient changes went with it");
 	});
 
 	it("shows the plan, by the day it is in Zurich", async () => {

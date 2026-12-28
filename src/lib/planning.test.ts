@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
 import { applyEdit, editSchema, type Shared } from "./edits";
 import { addItem, addMeal, bare, fixtureData, idAt, recipeFile, testId } from "./fixtures";
-import { EMPTY_PLAN, type Plan } from "./plan";
+import { EMPTY_PLAN, type Plan, setChanges } from "./plan";
 import { MAX_DAYS_AHEAD, planChange, type Wanted } from "./planning";
 
 const TODAY = "2026-10-25"; // a Sunday
@@ -134,5 +134,16 @@ describe("changing a meal for an AI app", () => {
 		const again = use(once.plan, { do: "remove", meal: dal });
 		expect(again).toMatchObject({ plan: once.plan, edits: 0, failed: undefined });
 		expect(again.text).toContain("Nothing to remove");
+	});
+
+	it("says which ingredient changes go with a meal it removes, and that they are lost", () => {
+		const changed = setChanges(plan, dal, [{ kind: "swap", key: "onion", for: "egg", amount: 2 }]);
+		const { text, dates } = use(changed, { do: "remove", meal: dal });
+		expect(Object.keys(dates)).toEqual([d(1)]);
+		expect(text).toContain("Removed: DAL, serves 4, changed (Egg 2 instead of Onion) · Sun 25 Oct");
+		expect(text).toContain(
+			"Its ingredient changes went with it: adding the recipe again doesn't bring them back.",
+		);
+		expect(use(plan, { do: "remove", meal: dal }).text).not.toContain("changes");
 	});
 });
