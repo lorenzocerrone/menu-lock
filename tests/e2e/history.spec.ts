@@ -13,12 +13,12 @@ test("Back after adding a meal keeps it", async ({ page }) => {
 	await page.getByRole("button", { name: "‹ Back" }).click(); // to the recipes
 	await page.goBack(); // to the plan, as it was before the risotto
 	await expect(page.getByRole("heading", { name: "Plan" })).toBeVisible();
-	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 	await page.goForward();
 	await page.getByRole("link", { name: "Plan" }).click();
-	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 	await page.reload();
-	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 });
 
 test("Back after changing a meal's ingredient keeps the change on the grocery list", async ({
@@ -48,13 +48,13 @@ test("Back after changing a meal's ingredient keeps the change on the grocery li
 
 test("a date far in the future can't hang the planner", async ({ page }) => {
 	await open(page, "/", { dates: { "9999-12-31": ["carbonara"], [iso(1)]: ["lasagna"] } });
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 	await expect(page.getByRole("button", { name: "Lasagna", exact: true })).toBeVisible();
 });
 
 test("Back after a reload keeps a meal added before it", async ({ page }) => {
 	await open(page, "/", { dates: { [iso(0)]: ["carbonara"] } });
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 	await page.getByRole("link", { name: "Recipes" }).click();
 	await page.getByRole("link", { name: /Tiramis/ }).click();
 	await page.getByRole("button", { name: /Add to week/ }).click();
@@ -71,7 +71,7 @@ test("Back after a reload keeps a meal added before it", async ({ page }) => {
 	await page.goBack(); // the recipes
 	await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
 	await page.getByRole("link", { name: "Plan" }).click();
-	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 });
 
 test("ticks on a list of extras alone survive a reload", async ({ page }) => {

@@ -24,6 +24,7 @@ const PLAN = JSON.stringify({
 		dates: {
 			[iso(0)]: ["carbonara", "fennel_orange_salad"],
 			[iso(1)]: [{ recipe: "beef_stew_wine_olives", servings: 6 }],
+			[iso(2)]: [{ item: { name: "Leftover pizza", quantity: null } }],
 			[iso(3)]: ["lemon_chicken_scaloppine", "roast_potatoes_rosemary"],
 			[iso(4)]: ["pasta_alla_norma", "tiramisu"],
 			[iso(6)]: [{ recipe: "lasagna", servings: 8 }],
@@ -37,11 +38,20 @@ const PLAN = JSON.stringify({
 			{ name: "Candles", quantity: "1 box" },
 		],
 	},
+	// Half shopped: today's salad is all bought, and some of the rest.
+	grocery: {
+		ticks: Object.fromEntries(
+			"fennel orange olives red_onion olive_oil salt black_pepper spaghetti egg garlic onion carrot"
+				.split(" ")
+				.map((key) => [key, { total: 1000 }]),
+		),
+	},
 });
 
-/** Add a line here for every new screen. `plan`: with the fixture plan. */
+/** Add a line here for every new screen. `plan`: with the fixture plan. `open`: the button that opens its sheet. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
+	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
 	{ name: "planner-empty", hash: "#/" },
 	{ name: "recipes", hash: "#/recipes" },
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
@@ -93,9 +103,11 @@ try {
 				await page.addStyleTag({
 					content: 'nav[aria-label="Sections"], [data-fixed] { position: static !important; }',
 				});
-				await page.waitForTimeout(400); // let entrance animations settle
+				const sheet = "open" in screen && screen.open;
+				if (sheet) await page.getByRole("button", { name: sheet }).click();
+				await page.waitForTimeout(sheet ? 800 : 400); // let entrance animations settle
 				const path = `${OUT}/${screen.name}.${viewport.name}.${colorScheme}.png`;
-				await page.screenshot({ path, fullPage: true });
+				await page.screenshot({ path, fullPage: !sheet });
 				console.log(path);
 				await context.close();
 			}

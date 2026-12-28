@@ -1,4 +1,5 @@
 import {
+	type CollisionDetection,
 	closestCenter,
 	DndContext,
 	type DragEndEvent,
@@ -18,7 +19,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { DATA } from "../dataset";
 import { type IsoDate, planDays, WEEKDAY_SHORT, weekday, ymd } from "../lib/dates";
 import {
@@ -30,10 +31,12 @@ import {
 	formatMealDetails,
 	formatMovedTo,
 	formatPlanCaption,
+	formatToBuyFor,
 	formatTotalTime,
 	formatUnknownRecipe,
 	formatWeekStart,
 } from "../lib/format";
+import { type Need, toBuy } from "../lib/needs";
 import {
 	day,
 	type EntryId,
@@ -45,11 +48,12 @@ import {
 	type MealEntry,
 	mealCount,
 } from "../lib/plan";
-import { useApp } from "../state/app";
+import { useApp, useNeeds, usePlanProgress } from "../state/app";
 import { DayPicker } from "../ui/DayPicker";
 import { ExtraInput } from "../ui/ExtraInput";
 import { ItemEditor } from "../ui/ItemEditor";
 import { MealChanges } from "../ui/MealChanges";
+import { MealShopping } from "../ui/MealShopping";
 import { PageTitle } from "../ui/PageTitle";
 import { RecipePicker } from "../ui/RecipePicker";
 import { Sheet } from "../ui/Sheet";
@@ -61,6 +65,12 @@ import { Underline } from "../ui/Underline";
 
 /** Where a dragged meal can land: on a meal (its id) or on a day. */
 const DAY = "day:";
+/** The meal or day nearest up or down: how far sideways a finger strays says nothing. */
+const nearest: CollisionDetection = (args) => {
+	const { collisionRect, active } = args;
+	const left = active.rect.current.initial?.left ?? collisionRect.left;
+	return closestCenter({ ...args, collisionRect: { ...collisionRect, left } });
+};
 const dayId = (date: IsoDate) => `${DAY}${date}`;
 
 const mealTitle = (entry: MealEntry) =>
@@ -68,26 +78,30 @@ const mealTitle = (entry: MealEntry) =>
 		? formatExtra(entry.item, DATA.dictionary).name
 		: (DATA.recipeById.get(entry.recipe)?.title ?? formatUnknownRecipe(entry.recipe));
 
-function MealLine({ entry, children }: { entry: MealEntry; children?: ReactNode }) {
+function MealName({ entry }: { entry: MealEntry }) {
+	const details = formatMealDetails(entry, DATA.dictionary);
 	return (
-		<>
-			{/* A recipe is a filled dot; an extra is a ring. */}
-			<span
-				className={`size-1.5 shrink-0 rounded-full ${isItem(entry) ? "ring-[1.5px] ring-sienna" : "bg-sienna"}`}
-			/>
-			<span className="min-w-0 flex-1 truncate font-medium">{mealTitle(entry)}</span>
-			{formatMealDetails(entry, DATA.dictionary).length > 0 ? (
-				<span className="max-w-[55%] shrink-0 truncate font-mono text-muted text-xs">
-					{formatMealDetails(entry, DATA.dictionary).join(" · ")}
-				</span>
+		<span className="min-w-0">
+			<span className="block font-medium leading-tight">{mealTitle(entry)}</span>
+			{details.length > 0 ? (
+				<span className="mt-0.5 block font-mono text-muted text-xs">{details.join(" · ")}</span>
 			) : null}
-			{children}
-		</>
+		</span>
 	);
 }
 
-/** A meal on its ruled line: tap to open its sheet, or drag it by the handle. */
-function Meal({ entry, onOpen }: { entry: MealEntry; onOpen: () => void }) {
+type MealProps = {
+	entry: MealEntry;
+	needs: readonly Need[];
+	onOpen: () => void;
+	onShop: () => void;
+};
+
+/**
+ * A meal as a ticket: the handle to drag it by, its name (a tap opens its sheet),
+ * and a stub with what is left to buy for it (a tap shows what).
+ */
+function Meal({ entry, needs, onOpen, onShop }: MealProps) {
 	const {
 		attributes,
 		listeners,
@@ -97,29 +111,51 @@ function Meal({ entry, onOpen }: { entry: MealEntry; onOpen: () => void }) {
 		transition,
 		isDragging,
 	} = useSortable({ id: entry.id });
+	const left = toBuy(needs);
 	return (
 		<div
 			ref={setNodeRef}
 			style={{ transform: CSS.Translate.toString(transform), transition }}
-			className={`flex h-line items-center ${isDragging ? "opacity-30" : ""}`}
+			className={`flex min-h-18 ${isDragging ? "opacity-30" : ""}`}
 		>
-			<button
-				type="button"
-				onClick={onOpen}
-				className="flex h-full min-w-0 flex-1 items-center gap-2.5 text-left"
-			>
-				<MealLine entry={entry} />
-			</button>
 			<button
 				type="button"
 				ref={setActivatorNodeRef}
 				{...attributes}
 				{...listeners}
 				aria-label={`Move ${mealTitle(entry)}`}
-				className="-mr-2 flex h-full w-11 shrink-0 cursor-grab touch-none items-center justify-center font-mono text-muted"
+				className="flex w-11 shrink-0 cursor-grab touch-none items-center justify-center font-mono text-muted"
 			>
 				⋮⋮
 			</button>
+			<button
+				type="button"
+				onClick={onOpen}
+				className="flex min-w-0 flex-1 items-center py-2 pr-2 text-left"
+			>
+				<MealName entry={entry} />
+			</button>
+			{needs.length > 0 ? (
+				<button
+					type="button"
+					onClick={onShop}
+					aria-label={formatToBuyFor(left, mealTitle(entry))}
+					className="flex w-17 shrink-0 flex-col items-center justify-center border-rule border-l border-dashed font-mono"
+				>
+					{left > 0 ? (
+						<>
+							<span className="font-bold text-lg text-sienna leading-none">{left}</span>
+							<span className="mt-1 text-[0.65rem] text-muted">to buy</span>
+						</>
+					) : (
+						<span className="-rotate-6 border border-sienna px-1 py-0.5 font-bold text-[0.55rem] text-sienna uppercase leading-tight tracking-wider">
+							all
+							<br />
+							bought
+						</span>
+					)}
+				</button>
+			) : null}
 		</div>
 	);
 }
@@ -128,13 +164,14 @@ type DayProps = {
 	date: IsoDate;
 	today: IsoDate;
 	meals: readonly MealEntry[];
+	needs: ReadonlyMap<EntryId, readonly Need[]>;
 	onAdd: () => void;
-	onExtra: () => void;
 	onOpen: (id: EntryId) => void;
+	onShop: (id: EntryId) => void;
 };
 
-/** One day: a notebook page when it is today or has meals, else a single ruled row. */
-function Day({ date, today, meals, onAdd, onExtra, onOpen }: DayProps) {
+/** One day: a page with its tickets when it is today or has meals, else a single ruled row. */
+function Day({ date, today, meals, needs, onAdd, onOpen, onShop }: DayProps) {
 	const { setNodeRef, isOver } = useDroppable({ id: dayId(date) });
 	const isToday = date === today;
 	const label = formatDay(date, today);
@@ -163,17 +200,21 @@ function Day({ date, today, meals, onAdd, onExtra, onOpen }: DayProps) {
 			aria-label={formatDate(date)}
 			className={`flex overflow-hidden rounded-card border border-rule-soft bg-inset shadow-card ${over}`}
 		>
-			<div
-				className={`plan-margin flex w-16 shrink-0 flex-col items-center justify-center py-3 ${isToday ? "bg-sienna text-on-sienna" : ""}`}
+			<button
+				type="button"
+				onClick={onAdd}
+				aria-label={`Add a meal on ${formatDate(date)}`}
+				className={`plan-margin flex w-16 shrink-0 flex-col items-center justify-center pt-2 font-mono ${isToday ? "bg-sienna text-on-sienna" : ""}`}
 			>
-				<span className="font-mono text-[0.65rem] uppercase tracking-widest">
+				<span className="text-[0.65rem] uppercase tracking-widest">
 					{WEEKDAY_SHORT[weekday(date)]}
 				</span>
-				<span className="font-bold font-mono text-2xl leading-none">{ymd(date)[2]}</span>
-			</div>
-			<div className="plan-lines min-w-0 flex-1 px-3">
+				<span className="font-bold text-2xl leading-none">{ymd(date)[2]}</span>
+				<span className={`flex h-7 items-center text-lg ${isToday ? "" : "text-sienna"}`}>+</span>
+			</button>
+			<div className="min-w-0 flex-1">
 				{label !== formatDate(date) ? (
-					<p className="flex h-line items-center">
+					<p className="flex h-line items-center border-rule-soft border-b px-3">
 						<span className="font-bold">
 							{label}
 							<Underline className="-mt-1 block h-1.5 w-full text-sienna" />
@@ -181,7 +222,7 @@ function Day({ date, today, meals, onAdd, onExtra, onOpen }: DayProps) {
 					</p>
 				) : null}
 				{meals.length === 0 ? (
-					<p className="flex h-line items-center text-muted">Nothing pinned yet</p>
+					<p className="flex h-line items-center px-3 text-muted">Nothing pinned yet</p>
 				) : null}
 				<SortableContext
 					items={meals.map((entry) => entry.id)}
@@ -196,31 +237,19 @@ function Day({ date, today, meals, onAdd, onExtra, onOpen }: DayProps) {
 									animate={{ opacity: 1, x: 0 }}
 									exit={{ opacity: 0, x: 12 }}
 									transition={{ duration: 0.18, ease: "easeOut" }}
+									className="border-rule-soft border-b last:border-b-0"
 								>
-									<Meal entry={entry} onOpen={() => onOpen(entry.id)} />
+									<Meal
+										entry={entry}
+										needs={needs.get(entry.id) ?? []}
+										onOpen={() => onOpen(entry.id)}
+										onShop={() => onShop(entry.id)}
+									/>
 								</motion.li>
 							))}
 						</AnimatePresence>
 					</ul>
 				</SortableContext>
-				<div className="flex h-line items-center gap-5 font-mono text-sienna text-xs">
-					<button
-						type="button"
-						onClick={onAdd}
-						aria-label={`Add a meal on ${formatDate(date)}`}
-						className="flex h-full items-center"
-					>
-						+ add a meal
-					</button>
-					<button
-						type="button"
-						onClick={onExtra}
-						aria-label={`Add an extra on ${formatDate(date)}`}
-						className="flex h-full items-center"
-					>
-						+ add an extra
-					</button>
-				</div>
 			</div>
 		</section>
 	);
@@ -363,6 +392,10 @@ export function PlannerPage() {
 		setExtraFor(date);
 	};
 	const [open, setOpen] = useState<EntryId | null>(null);
+	/** The meal whose shopping is shown. */
+	const [shopping, setShopping] = useState<EntryId | null>(null);
+	const needs = useNeeds();
+	const { left, total } = usePlanProgress();
 	const [clearing, setClearing] = useState(false);
 	const [dragging, setDragging] = useState<EntryId | null>(null);
 	const days = planDays(today, lastDate(plan));
@@ -385,14 +418,15 @@ export function PlannerPage() {
 		moveMeal(id, to, onMeal?.index);
 		if (to !== from.date) toast(formatMovedTo(to, today));
 	};
+	const shoppingFor = shopping ? findMeal(plan, shopping)?.meal : undefined;
 	const draggedEntry = dragging ? findMeal(plan, dragging)?.meal : undefined;
 
 	return (
 		<>
-			<PageTitle caption={formatPlanCaption(mealCount(entries(plan)), days.length)}>Plan</PageTitle>
+			<PageTitle caption={formatPlanCaption(mealCount(entries(plan)), left, total)}>Plan</PageTitle>
 			<DndContext
 				sensors={sensors}
-				collisionDetection={closestCenter}
+				collisionDetection={nearest}
 				onDragStart={({ active }) => setDragging(String(active.id))}
 				onDragEnd={drop}
 				onDragCancel={() => setDragging(null)}
@@ -411,16 +445,18 @@ export function PlannerPage() {
 								today={today}
 								meals={day(plan, date)}
 								onAdd={() => setAdding(date)}
-								onExtra={() => openExtra(date)}
+								needs={needs}
 								onOpen={setOpen}
+								onShop={setShopping}
 							/>
 						</li>
 					))}
 				</ol>
 				<DragOverlay>
 					{draggedEntry ? (
-						<div className="flex h-line -rotate-1 scale-[1.03] items-center gap-2.5 rounded-card border border-rule-soft bg-inset px-3 shadow-lift">
-							<MealLine entry={draggedEntry} />
+						<div className="flex min-h-18 -rotate-1 scale-[1.03] items-center rounded-card border border-rule-soft bg-inset pr-3 shadow-lift">
+							<span className="w-11 shrink-0 text-center font-mono text-muted">⋮⋮</span>
+							<MealName entry={draggedEntry} />
 						</div>
 					) : null}
 				</DragOverlay>
@@ -488,6 +524,19 @@ export function PlannerPage() {
 			</Sheet>
 
 			{open ? <MealSheet id={open} onClose={() => setOpen(null)} /> : null}
+
+			{shoppingFor ? (
+				<MealShopping
+					id={shoppingFor.id}
+					title={mealTitle(shoppingFor)}
+					onClose={() => setShopping(null)}
+					onOpenMeal={() => {
+						// The same meal, the other sheet.
+						setShopping(null);
+						setOpen(shoppingFor.id);
+					}}
+				/>
+			) : null}
 
 			<Sheet open={clearing} onClose={() => setClearing(false)} title="Clear plan">
 				<p className="mb-3 text-muted">

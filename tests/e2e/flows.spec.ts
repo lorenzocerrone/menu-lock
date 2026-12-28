@@ -104,7 +104,7 @@ test("3. the planner adds a meal, changes servings, moves, reorders and removes"
 		.getByRole("button", { name: /Tzatziki/ })
 		.click();
 	await expect(today.getByRole("listitem")).toHaveText([/Spaghetti Carbonara/, /Tzatziki/]);
-	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 
 	// Servings: shown on the meal only when they differ from the recipe's own.
 	await today.getByRole("button", { name: "Spaghetti Carbonara", exact: true }).click();
@@ -144,7 +144,7 @@ test("3. the planner adds a meal, changes servings, moves, reorders and removes"
 		.getByRole("button", { name: /^Spaghetti Carbonara/ })
 		.click();
 	await page.getByRole("button", { name: "Remove" }).click();
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 
 	// An empty day is one row that opens the picker.
 	await page
@@ -155,7 +155,55 @@ test("3. the planner adds a meal, changes servings, moves, reorders and removes"
 		.getByRole("dialog")
 		.getByRole("button", { name: /Saffron Risotto/ })
 		.click();
-	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
+});
+
+test("a meal says what is left to buy, and its stub opens the shopping for it", async ({
+	page,
+}) => {
+	// The stew needs 1 onion (150 g); the lasagna, later, more of it.
+	await open(page, "/", {
+		dates: { [iso(0)]: ["beef_stew_wine_olives"], [iso(3)]: ["lasagna"] },
+		extras: [{ name: "onion", amount: 100, unit: "g" }],
+	});
+	const stub = page.getByRole("button", { name: /for Beef Stew/ });
+	const dialog = page.getByRole("dialog");
+	const lines = dialog.getByRole("list", { name: "Shopping for this meal" }).getByRole("listitem");
+	await expect(stub).toHaveText("14to buy");
+	await stub.click();
+	await expect(dialog.getByText("Today · 14 of 14 to buy")).toBeVisible();
+	const onion = dialog.getByRole("button", { name: /^(✓ )?Onion/ });
+	await expect(onion).toContainText("150 g");
+	await expect(onion).toContainText("400 g on the list");
+
+	// Bought for today: struck through here and last, and still on the list for the lasagna.
+	await onion.click();
+	await expect(onion).toHaveAttribute("aria-pressed", "true");
+	await expect(lines.last()).toContainText("Onion");
+	await dialog.getByRole("button", { name: "Have it: Salt" }).click();
+	await expect(dialog.getByText("Today · 12 of 14 to buy")).toBeVisible();
+	await dialog.getByRole("link", { name: "Grocery list" }).click();
+	await expect(row(page, "Onion")).toHaveAttribute("aria-pressed", "false");
+	await expect(row(page, "Onion")).toContainText("400 g");
+
+	// Everything else: stamped. A reload keeps it, and a tap brings a line back.
+	await page.getByRole("link", { name: "Plan" }).click();
+	await stub.click();
+	for (let left = 12; left > 0; left--) {
+		await expect(dialog.getByText(`${left} of 14 to buy`)).toBeVisible();
+		await lines.first().getByRole("button").first().click();
+	}
+	await expect(dialog.getByText("Today · all bought")).toBeVisible();
+	await dialog.getByRole("button", { name: "Close" }).click();
+	await expect(stub).toHaveAccessibleName(/^all bought for/);
+	await page.reload();
+	await stub.click();
+	await onion.click();
+	await expect(dialog.getByText("Today · 1 of 14 to buy")).toBeVisible();
+
+	// The same meal, the other sheet.
+	await dialog.getByRole("button", { name: "Open the meal" }).click();
+	await expect(dialog.getByRole("group", { name: "Servings" })).toBeVisible();
 });
 
 test("the planner clears meals only or everything", async ({ page }) => {
@@ -166,7 +214,7 @@ test("the planner clears meals only or everything", async ({ page }) => {
 	await open(page, "/", plan);
 	await page.getByRole("button", { name: "Clear plan" }).click();
 	await page.getByRole("button", { name: /^Meals only/ }).click();
-	await expect(page.getByText("0 meals · 14 days")).toBeVisible();
+	await expect(page.getByText(/^0 meals( ·|$)/)).toBeVisible();
 	await expect(page.getByRole("button", { name: "Clear plan" })).toBeEnabled(); // the extra is still there
 	await page.getByRole("button", { name: "Clear plan" }).click();
 	await page.getByRole("button", { name: "Everything" }).click();
@@ -368,19 +416,19 @@ test("household things have their own aisle and one name, and are not a meal's i
 
 test("the last plan comes back when the app is opened again", async ({ page }) => {
 	await open(page, "/", { dates: { [iso(1)]: ["carbonara"] } });
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 	await page.goto("about:blank");
 	await page.goto("/"); // as the home-screen icon does
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 });
 
 test("an old plan link just opens the app, and leaves the plan alone", async ({ page }) => {
 	await open(page, "/", { dates: { [iso(1)]: ["carbonara"] } });
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 	const old = Buffer.from(JSON.stringify({ dates: { [iso(1)]: ["lasagna", "tiramisu"] } }));
 	await page.goto("about:blank");
 	await page.goto(`/#/?plan=${old.toString("base64url")}`);
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }),
 	).toBeVisible();

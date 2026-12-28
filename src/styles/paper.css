@@ -57,14 +57,9 @@
 	opacity: 0.8;
 }
 
-/* A day of the plan: a notebook page. A sienna margin line after the date,
-   and ruled lines under the meals (each row is one --line tall). */
+/* A day of the plan: a sienna margin line after the date. */
 .plan-margin {
 	border-right: 1.5px solid var(--sienna-line);
-}
-.plan-lines {
-	background-image: linear-gradient(to bottom, transparent calc(100% - 1px), var(--rule-soft) 0);
-	background-size: 100% var(--line);
 }
 
 /* A line drawn through something that is done (a ticked grocery line, a finished

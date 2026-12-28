@@ -9,6 +9,8 @@ import { useStore } from "zustand";
 import { DATA } from "../dataset";
 import { localIsoDate } from "../lib/dates";
 import { type GroceryAisle, progress } from "../lib/grocery";
+import { mealNeeds, type Need } from "../lib/needs";
+import type { EntryId } from "../lib/plan";
 import { NOTHING_STORED } from "../lib/stored";
 import { NO_TICKS } from "../lib/ticks";
 import { newId } from "./newId";
@@ -61,4 +63,23 @@ export function useGrocery(): { aisles: GroceryAisle[]; left: number; total: num
 	);
 	const { ticks } = grocery;
 	return useMemo(() => ({ aisles, ...progress(aisles, ticks) }), [aisles, ticks]);
+}
+
+/** What each planned meal still needs. Whatever days this phone's list covers. */
+export function useNeeds(): ReadonlyMap<EntryId, readonly Need[]> {
+	const plan = useApp((s) => s.plan);
+	const ticks = useApp((s) => s.grocery.ticks);
+	const today = useApp((s) => s.today);
+	return useMemo(() => mealNeeds(plan, ticks, today, DATA), [plan, ticks, today]);
+}
+
+/** How much of the whole plan, extras too, is left to buy. */
+export function usePlanProgress(): { left: number; total: number } {
+	const plan = useApp((s) => s.plan);
+	const ticks = useApp((s) => s.grocery.ticks);
+	const today = useApp((s) => s.today);
+	return useMemo(
+		() => progress(groceryList({ plan, grocery: { ticks, range: "all" }, today }, DATA), ticks),
+		[plan, ticks, today],
+	);
 }

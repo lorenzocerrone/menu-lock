@@ -102,7 +102,7 @@ test("a new version takes over when the app is looked at again, and keeps the pl
 			.toBe("version 2");
 		await page.goto("about:blank");
 		await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/`);
-		await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+		await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 	} finally {
 		server.closeAllConnections();
 		server.close();
