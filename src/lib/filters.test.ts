@@ -72,6 +72,19 @@ describe("filters", () => {
 		expect(ids({ ...EMPTY_QUERY, search: " roman " })).toEqual(["carbonara"]);
 	});
 
+	it("searches without minding accents, in what is typed or in the recipe", () => {
+		const accented = fixtureData([
+			recipeFile("spinach", 2, veg, { title: "Sautéed Spinach with Garlic" }),
+			recipeFile("tiramisu", 6, veg, { title: "Tiramisù", description: "From the Café Roma" }),
+		]).recipes;
+		const found = (search: string) =>
+			filterRecipes(accented, { ...EMPTY_QUERY, search }).map((r) => r.id);
+		for (const search of ["tiramisu", "Tiramisù", "TIRAMISÙ", "tiramisu\u0300", "cafe", "café"])
+			expect(found(search), search).toEqual(["tiramisu"]);
+		for (const search of ["sauteed", "Sautéed", "sautéed spinach"])
+			expect(found(search), search).toEqual(["spinach"]);
+	});
+
 	it("matches any selected author, cuisine or diet", () => {
 		expect(ids(query(author("Lorenzo"), author("Anna")))).toEqual(["salad", "oats", "dal"]);
 		expect(ids(query(cuisine("Italian"), cuisine("Indian")))).toEqual(["carbonara", "dal"]);
