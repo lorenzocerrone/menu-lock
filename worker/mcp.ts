@@ -45,8 +45,8 @@ export type HouseholdTools = {
 	change(wanted: Wanted, today: IsoDate): Promise<Answer>;
 };
 
-/** Who is asking, by their login; or why they get nothing, which every tool then answers. */
-export type Caller = { name: string; household: HouseholdTools } | { refused: string };
+/** Who is asking (their id), by their login; or why they get nothing, which every tool then answers. */
+export type Caller = { person: string; household: HouseholdTools } | { refused: string };
 
 type Tool = {
 	name: string;

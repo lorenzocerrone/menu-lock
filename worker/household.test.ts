@@ -30,12 +30,19 @@ function wake(phones: ReturnType<typeof phone>[], PEOPLE?: string) {
 	return { household, exec };
 }
 
-const LIST = "ada@new.example ada home, eve@example.com eve home, eve@example.com other home";
+const person = (id: string, ...emails: string[]) => ({ id, name: id, emails, household: "home" });
+const LIST = JSON.stringify({
+	people: [
+		person("ada", "ada@new.example"),
+		person("eve", "eve@example.com"),
+		person("other", "eve@example.com"),
+	],
+});
 
 it("closes the phones of whoever left the list when it wakes, and takes nothing from them", async () => {
-	const ada = phone({ name: "ada" }); // with a new email since
-	const gone = phone({ name: "grace" });
-	const nameless = phone(null); // connected before phones had a name
+	const ada = phone({ person: "ada" }); // with a new email since
+	const gone = phone({ person: "grace" });
+	const nameless = phone(null); // connected before connections had a person
 	const { household, exec } = wake([ada, gone, nameless], LIST);
 	expect(ada.close).not.toHaveBeenCalled();
 	for (const { close } of [gone, nameless]) expect(close).toHaveBeenCalledOnce();
@@ -51,7 +58,7 @@ it("closes the phones of whoever left the list when it wakes, and takes nothing 
 });
 
 it("closes every phone when the list is gone", () => {
-	const ada = phone({ name: "ada" });
+	const ada = phone({ person: "ada" });
 	wake([ada]);
 	expect(ada.close).toHaveBeenCalledOnce();
 });

@@ -49,13 +49,13 @@ export async function handle(
 	if (url.pathname === MCP) {
 		const caller = refused
 			? who
-			: { name: who.name, household: env.HOUSEHOLD.getByName(who.household) };
+			: { person: who.id, household: env.HOUSEHOLD.getByName(who.household) };
 		return handleMcp(request, caller, now);
 	}
 
 	if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
 	if (refused || url.pathname === ME)
-		return Response.json(refused ? who : { name: who.name }, {
+		return Response.json(refused ? who : { id: who.id, name: who.name }, {
 			status: refused ? 403 : 200,
 			headers: { "Cache-Control": "no-store" },
 		});
@@ -67,6 +67,6 @@ export async function handle(
 		return new Response("Wrong origin", { status: 403 });
 
 	const named = new Request(request);
-	named.headers.set(PERSON, encodeURIComponent(who.name));
+	named.headers.set(PERSON, who.id);
 	return env.HOUSEHOLD.getByName(who.household).fetch(named);
 }

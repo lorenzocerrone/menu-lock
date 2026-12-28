@@ -34,6 +34,8 @@ on, then discuss the plan and the open questions with the user **before** writin
 - `npm run deploy` / `npm run deploy:preview`: what Cloudflare runs after a push (see the
   README). Not needed by hand.
 - `npm run schema`: regenerate `schema/*.json` after changing `src/lib/schema.ts`.
+- `npm run people`: check a list of people (`people.json`, never committed) before it goes
+  into Cloudflare.
 - `npm run icons`: regenerate the icon PNGs after changing `public/icons/icon.svg`.
 
 `npm run check` also validates every file in `data/`. Its messages name the file and the
@@ -84,7 +86,7 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   stored must still read what is already there (a phone may be offline for days and then
   send edits made by the previous version). Ask if unsure.
 - **Emails never go in this public repo**, its tests, pull requests or logs. Who belongs to the
-  household is the secret `PEOPLE` in Cloudflare (README); what is stored uses the short name.
+  household is the secret `PEOPLE` in Cloudflare (README); what is stored uses the person's id.
 - Recipe ids and ingredient keys are in the household's plan; rename one only with
   a reason, and update every recipe and test that uses it.
 - **Closed-world ingredients in recipe files**: every recipe line references a

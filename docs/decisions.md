@@ -19,10 +19,12 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
 ## Roadmap step D, first part: who someone is (2026-12-28)
 
-- **The list is one secret, `PEOPLE`**, read by `src/lib/people.ts`. Plain words with commas, not
-  JSON, so that a slip spoils one entry and not the whole list.
-- **A mistake shuts out only the person it is about** (the user). It is told by its place in the
-  list, never by the email. One name may have two emails, for changing one without a gap.
+- **The list is one secret, `PEOPLE`**, read by `src/lib/people.ts`. JSON with a schema (the
+  user), easier to extend and to check: `npm run people` does, by the server's own rules.
+- **An id that is stored and a name that is shown** (the user's idea), so the name can change. The
+  name is looked up in the list when it is shown, never stored.
+- **A mistake shuts out only the person it is about** (the user), unless the JSON itself is
+  broken. It is told by its place in the list, never by the email. Someone may have two emails.
 - **Without the list a deploy fails** and the old version keeps running (`secrets.required` in
   `wrangler.jsonc`). Previews have no such check: there everyone is refused, and told why.
 - **`/api/me` says who is signed in**, or why they get nothing. The app asks it where it used to
@@ -32,11 +34,11 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **A connection outlives a change of the list**: since October 2026 Cloudflare keeps them open
   while the Durable Object sleeps. So it checks the list each time it wakes, before it sends or
   takes anything. If it is awake when the list changes, that can take five minutes.
-- **Phones from before this have no name attached** and are closed once; they connect again and
+- **Phones from before this have no person attached** and are closed once; they connect again and
   send what was not answered.
 - **A removed person's phone keeps its last copy** (the user): wiping it would let a typo in the
   list delete unsent changes.
-- **Nothing stored changes, and no name is recorded yet**: step E's history starts with step E.
+- **Nothing stored changes, and nobody is recorded yet**: step E's history starts with step E.
 - **Locally** the person and the list are made up, given by `npm run dev:server`.
 
 ## Roadmap step P: planning by Claude (started 2026-12-28)

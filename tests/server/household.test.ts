@@ -332,11 +332,14 @@ it("opens what was stored before phase 2b, when ticked extras stayed on the list
 
 it("gives nothing to someone who isn't on the list, or when the list is missing or wrong", async () => {
 	const stored = await (await fetch(`${HTTP}/api/household`)).json();
+	const ada = { id: "ada", name: "Ada", emails: ["ada@example.com"], household: "home" };
+	const list = (...people: unknown[]) => JSON.stringify({ people });
 	const eve = { NO_LOGIN: "eve@example.com" };
 	for (const [vars, why] of [
 		[eve, "not on this household's list"],
 		[{ PEOPLE: "" }, "is missing"],
-		[{ PEOPLE: "ada@example.com ada hmoe" }, "Entry 1 of the list can't be read"],
+		[{ PEOPLE: list({ ...ada, household: "hmoe" }) }, "a mistake in entry 1"],
+		[{ PEOPLE: `${list(ada)},` }, "can't be read"],
 	] as const) {
 		await stop();
 		await start(vars);
@@ -351,7 +354,7 @@ it("gives nothing to someone who isn't on the list, or when the list is missing 
 	}
 	// A mistake about someone else shuts out nobody, and all is as it was.
 	await stop();
-	await start({ PEOPLE: "nonsense, ada@example.com ada home" });
-	expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({ name: "ada" });
+	await start({ PEOPLE: list("nonsense", ada) });
+	expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({ id: "ada", name: "Ada" });
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(stored);
 }, 120_000);

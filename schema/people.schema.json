@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,19}$",
+            "description": "What is stored for this person. Never changes, and is never given to someone else."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "What is shown. Can change."
+          },
+          "emails": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[^\\s@]+@[^\\s@]+$"
+            },
+            "description": "The addresses this person signs in with. Can change."
+          },
+          "household": {
+            "type": "string",
+            "const": "home",
+            "description": "The only household there is, for now."
+          }
+        },
+        "required": ["id", "name", "emails", "household"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["people"],
+  "additionalProperties": false
+}

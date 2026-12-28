@@ -284,8 +284,9 @@ says what is left to buy, `src/lib/filters.ts` filters recipes, `src/lib/history
 **The names are done**, 2026-12-28; `decisions.md` says how they work and the README how the list
 is kept. What follows is the plan as it was; the rest of it is about several households.
 
-- **For E**: `handleMcp` (`worker/mcp.ts`) gets the person's short name with every call, and
+- **For E**: `handleMcp` (`worker/mcp.ts`) gets the person's id with every call, and
   a phone's connection has it attached (`worker/household.ts`). Neither is recorded yet.
+  Store the id; show the name the list has for it, or the id when the person has left.
 - **For several households**: `HOUSEHOLDS` in `src/lib/people.ts` takes only "home", because
   another word would open an empty household and the phone would drop its plan.
 

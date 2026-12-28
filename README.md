@@ -72,23 +72,32 @@ The emails are entered in Cloudflare only, never in this repo.
 ### Who belongs to the household
 
 The Access policy says who can sign in; a list says who they are. It is a secret named
-`PEOPLE`: email, short name and household, with commas or new lines between people.
+`PEOPLE`, in JSON (`schema/people.schema.json`):
 
-```
-ada@example.com ada home, grace@example.com grace home
+```json
+{
+	"people": [
+		{ "id": "ada", "name": "Ada Lovelace", "emails": ["ada@example.com"], "household": "home" },
+		{ "id": "grace", "name": "Grace", "emails": ["grace@example.com"], "household": "home" }
+	]
+}
 ```
 
+- **`id`** is what gets stored, so it never changes and is never given to someone else. Lower-case
+  letters without accents, digits and hyphens, at most 20.
+- **`name`** is what is shown and **`emails`** are what they sign in with; both can change.
+  `household` is always `home` for now.
+- **Check it first**: save it as `people.json` in this folder (git ignores that file) and run
+  `npm run people`. A missing comma shuts everyone out; any other mistake only the person it is
+  about, and the app tells them which entry it is.
 - **Where**: the Worker → **Settings → Variables and Secrets**, type **Secret**. **Production** is
   the live app. **Previews Base** is copied into each new preview; one that exists keeps its own.
 - **Keep a copy**: Cloudflare never shows a secret again, and a change means entering all of it.
-- **The short name is what gets stored**, so don't change it or give it to someone else. The
-  email can change. The household is always `home` for now.
-- **A mistake** shuts out only the person it is about; the app tells them which entry it is.
-  Without any list nobody gets in, so `npm run deploy` refuses to go live without one.
+- **Without any list** nobody gets in, so `npm run deploy` refuses to go live without one.
 - **Adding someone**: the Access policy and the list. **Removing someone**: both too. The list
   shuts them out within minutes; the login alone would last up to a month. Their phone keeps
   the last plan it had.
-- **To check**, open `/api/me` on the app's address: it says your short name.
+- **To check**, open `/api/me` on the app's address: it says your id and name.
 
 ## The old static version
 

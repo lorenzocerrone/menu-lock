@@ -38,7 +38,7 @@ const REMEMBER_MS = 90 * 24 * 60 * 60_000;
 const SHAPE = 2;
 
 /** What is kept with a connection: whose phone it is. */
-type Attached = { name: string };
+type Attached = { person: string };
 type Stored = { rev: number; shared: Shared };
 
 export class Household extends DurableObject<Env> {
@@ -63,7 +63,7 @@ export class Household extends DurableObject<Env> {
 
 		// A phone stays connected while this object sleeps, also when the list of people
 		// changes meanwhile. So each time it wakes, before it sends or takes anything, it
-		// closes the phones of whoever is gone, and any from before phones had a name. A
+		// closes the phones of any person who is gone, and any from before connections had one. A
 		// phone connects again by itself, is checked at the door, and sends again.
 		this.people = readPeople(env.PEOPLE);
 		for (const phone of ctx.getWebSockets())
@@ -83,8 +83,8 @@ export class Household extends DurableObject<Env> {
 		}
 		const { 0: phone, 1: server } = new WebSocketPair();
 		this.ctx.acceptWebSocket(server);
-		const name = decodeURIComponent(request.headers.get(PERSON) ?? "");
-		server.serializeAttachment({ name } satisfies Attached);
+		const person = request.headers.get(PERSON) ?? "";
+		server.serializeAttachment({ person } satisfies Attached);
 		server.send(JSON.stringify(this.message()));
 		return new Response(null, { status: 101, webSocket: phone });
 	}
@@ -176,7 +176,7 @@ export class Household extends DurableObject<Env> {
 
 	/** Whether the person whose phone this is is on the list. */
 	private knows(phone: WebSocket): boolean {
-		return isListed((phone.deserializeAttachment() as Attached | null)?.name, this.people);
+		return isListed((phone.deserializeAttachment() as Attached | null)?.person, this.people);
 	}
 
 	private refuse(phone: WebSocket, id: string): void {

@@ -40,6 +40,14 @@ async function token(claims: object = {}, head: object = {}, by = ours): Promise
 	return `${signed}.${encode(signature)}`;
 }
 
+const person = (id: string, household = "home") => ({
+	id,
+	name: `${id} the cook`,
+	emails: [`${id}@example.com`],
+	household,
+});
+const list = (...people: object[]) => JSON.stringify({ people });
+
 let reached = 0;
 /** Which household was asked, and for whom. */
 let asked: (string | null)[] = [];
@@ -57,7 +65,7 @@ const env: Env = {
 	},
 	ACCESS_TEAM: TEAM,
 	ACCESS_AUD: "app",
-	PEOPLE: "ada@example.com ada home, zoe@example.com Zoë home",
+	PEOPLE: list(person("ada"), person("zoe")),
 };
 /** The status, and whether the household was reached. */
 async function ask(
@@ -155,9 +163,9 @@ describe("the server", () => {
 		await answer(await token(), "household");
 		expect(asked).toEqual(["home", "ada"]);
 		await answer(await token({ email: "Zoe@Example.com" }), "household");
-		expect(asked).toEqual(["home", encodeURIComponent("zoë")]);
+		expect(asked).toEqual(["home", "zoe"]);
 		const me = await answer(await token(), "me");
-		expect([me.status, await me.json()]).toEqual([200, { name: "ada" }]);
+		expect([me.status, await me.json()]).toEqual([200, { id: "ada", name: "ada the cook" }]);
 	});
 
 	it("gives nothing to someone who isn't on the list, and says why", async () => {
@@ -166,8 +174,8 @@ describe("the server", () => {
 		for (const [jwt, more] of [
 			[eve, {}],
 			[ada, { PEOPLE: "" }],
-			[ada, { PEOPLE: "ada@example.com ada" }],
-			[ada, { PEOPLE: "ada@example.com ada home, ada@example.com lovelace home" }],
+			[ada, { PEOPLE: list(person("ada", "hmoe")) }],
+			[ada, { PEOPLE: list(person("ada"), { ...person("eva"), emails: ["ada@example.com"] }) }],
 		] as const) {
 			for (const path of ["household", "purchases", "history", "me"]) {
 				const response = await answer(jwt, path, more);
