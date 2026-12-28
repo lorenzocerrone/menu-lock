@@ -42,6 +42,9 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   did and a wrong day is seen.
 - **Suggesting first is only asked of Claude**, in the description of `add_meals`. The server
   can't tell who chose a meal.
+- **So is asking before removing** more than one meal, or one with ingredient changes, in the
+  description of `remove_meal` (issue #39): the server can't tell whether the user agreed. The
+  answer says when changes went with a meal, because adding the recipe again doesn't bring them back.
 
 ## The order after step C (2026-12-28)
 

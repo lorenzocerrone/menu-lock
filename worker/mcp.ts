@@ -177,7 +177,8 @@ const TOOLS: Tool[] = [
 	tool({
 		name: "remove_meal",
 		title: "Remove a meal from the plan",
-		description: "Takes one planned meal, or an extra on a day, off the plan in menu.lock.",
+		description:
+			"Takes one planned meal, or an extra on a day, off the plan in menu.lock. One meal the person named, without ingredient changes: remove it straight away. Before removing more than one meal, also when asked to clear the plan, or a meal that get_week shows as changed, always ask first: say which meals would go, with their ingredient changes, and remove them only when the person agrees. Adding a recipe again doesn't bring its ingredient changes back.",
 		input: z.strictObject({ meal: mealInput }),
 		annotations: CHANGES,
 		run: ({ meal }, household, today) => household.change({ do: "remove", meal }, today),

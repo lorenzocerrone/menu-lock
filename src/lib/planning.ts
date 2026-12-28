@@ -140,7 +140,12 @@ function update(
 function remove(id: EntryId, plan: Plan, today: IsoDate, data: Data): Planned {
 	const found = upcoming(plan, id, today);
 	if (!found) return said(`Nothing to remove. ${notThere(id)}`);
-	return said(`Removed: ${line(found.meal, found.date, data)}`, [{ do: "remove", ids: [id] }]);
+	const { meal, date } = found;
+	const lost =
+		!isItem(meal) && meal.changes?.length
+			? "\nIts ingredient changes went with it: adding the recipe again doesn't bring them back."
+			: "";
+	return said(`Removed: ${line(meal, date, data)}${lost}`, [{ do: "remove", ids: [id] }]);
 }
 
 /** "Lasagna, serves 6 · Tue 29 Dec 2026 (2026-12-29) · id 3f9a". */
