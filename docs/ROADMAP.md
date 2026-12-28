@@ -80,9 +80,10 @@ worth keeping in mind, not worth building yet. What brings each part back:
 - **Checking and repair (2)**: at the latest with step E. Leave out only what can't be read
   and keep the rest, as phones do with their copy, with the original set aside. An older
   copy is the last resort: the likeliest cause is a check of ours that is too strict, which
-  the copies would fail too. (Proposed to the user, not yet decided.)
-- **A backup (4)**: decide before step E. It has to be automatic: the user will never
-  download one by hand. Until then there are Cloudflare's 30 days of restore points.
+  the copies would fail too. (For recipes this is part of step E.)
+- **A backup (4)**: not planned (the user, 2026-12-28). For one household and perhaps a few
+  friends trying it out, losing data is not the end of the world, and the recipes worth
+  keeping go into the repo (step E). There are Cloudflare's 30 days of restore points.
 - **The index**: before step D.
 
 The plan as it was:
@@ -362,8 +363,6 @@ Today the recipes are built into the app and the server. They become two layers:
 - **Recipes and ingredients reach a phone before the plan that names them.** A phone drops
   a meal's change when it doesn't know the ingredient.
 - Recipes are sent when they change, not with every tick.
-- **The backup of step S** includes the recipes and their history: this work isn't in the
-  repo, and Cloudflare's restore reaches back 30 days.
 
 In the code: `src/lib` already takes the recipes as a parameter. The screens and the
 server read a fixed `DATA` (about 25 places); they get "the shared ones plus this
@@ -372,17 +371,36 @@ household's" instead. That is done by itself first, with nothing new to see.
 nothing. `readChange` in `src/lib/planCodec.ts` is what drops a change with an unknown
 ingredient. The checks and the steps of the `add-recipe` skill are the model for the tools.
 
-This step is several pull requests: the two layers, then storing and sending, then the
-tools, then what the app shows. Agree on the cut with the user first.
+**Decided by the user** (2026-12-28)
 
-**Open questions**
+- **Asking before saving**: Claude shows a new recipe, or anything it had to guess, and waits
+  for a yes. An exact change the user asked for is saved straight away, and Claude says what
+  changed. "Make it for 4" gets the question "once, or for good?": a recipe's servings also
+  count for planned meals without their own number.
+- **Shared ingredients can't be changed by a household**, only added to.
+- **A removed recipe is hidden**, from the list and the picker. Meals already planned keep
+  working, with their shopping. For a household's version of a shared recipe, Claude asks
+  whether to hide the dish or go back to the original.
+- **Pictures**: a household's version keeps the original's, a new recipe has the placeholder.
+  The recipe's page says "Your version · changed by … on …"; the cards stay as they are.
+  Mock-ups first.
+- **The history is never thinned out**: a recipe is about 1.3 KB.
+- **No backup** (step S). Instead, **the recipes that turn out well become shared ones**: the
+  user has them committed to this repo, with the `add-recipe` skill. The app needs no button
+  for it, but a tool must give the whole recipe, with any ingredients of the household's own.
 
-- Does the AI show the recipe and wait for a yes before it saves, as `add-recipe` does?
-- May a household change a shared ingredient, or only add its own?
-- What happens to planned meals when their recipe is removed?
-- What does a household's recipe show for a picture, and how is it marked as theirs?
-- How long can a history get before old versions are thinned out? Perhaps never.
-- Does the user want a way to turn a household recipe into a shared one?
+Proposed, for whoever builds it: ids of a household's own recipes and ingredients have a
+hyphen ("our-tacos"), which shared ids can't.
+
+**Pull requests**, after P and the names of D: 1. the screens and the server stop reading the
+fixed `DATA`; 2. storing the recipes with their versions, and sending them to phones; 3. the
+tools; 4. what the app shows.
+
+**Open question**
+
+- When a household's recipe becomes a shared one, its id changes. Do its planned meals and
+  its history follow, or stay with the old, hidden one? A version of a shared recipe has no
+  such problem: it goes back to the original, which by then is the same.
 
 ## F. Likes and sorting
 
