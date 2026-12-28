@@ -132,6 +132,13 @@ describe("the MCP address", () => {
 		expect(text).not.toContain("Lasagna");
 	});
 
+	it("says that the plan ends with the groceries for no day, and shows them", async () => {
+		plan({ do: "addExtra", id: "x", item: { kind: "custom", name: "Candles", quantity: "4" } });
+		const { tools } = (await send(ask("tools/list"))).answer.result;
+		expect(tools[0].description).toContain("groceries that are for no day");
+		expect((await use("get_week")).text).toMatch(/Also to buy, for no day:\n- Candles 4$/);
+	});
+
 	it("finds recipes, and says when they were cooked: yesterday, or long ago", async () => {
 		plan({ do: "addMeal", id: "old", date: "2026-12-27", recipe: "lasagna" });
 		household.recorded = [

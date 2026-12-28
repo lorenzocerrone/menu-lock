@@ -3,7 +3,7 @@ import { describeWeek, lastCooked, noSuchRecipe, searchRecipes, showRecipe } fro
 import { ingredientsNamed } from "./data";
 import { addDays } from "./dates";
 import type { Shared } from "./edits";
-import { addItem, addMeal, fixtureData, recipeFile } from "./fixtures";
+import { addExtra, addItem, addMeal, fixtureData, recipeFile } from "./fixtures";
 import { EMPTY_PLAN, type Plan, setChanges } from "./plan";
 
 const TODAY = "2026-10-25"; // a Sunday
@@ -65,6 +65,39 @@ describe("the week, for an AI app", () => {
 		expect(text).toContain("changed (without Salt, Scallion 4 instead of Onion, with Egg 2)");
 		expect(text).toContain("- Unknown recipe (gone) · id ");
 		expect(text).toContain("- Leftover pizza, extra, plan only · id ");
+	});
+});
+
+describe("the groceries for no meal, for an AI app", () => {
+	const last = (plan: Plan, ticks?: Shared["ticks"]) =>
+		describeWeek(shared(plan, ticks), TODAY, data).text.split("\n\n").at(-1);
+
+	it("ends the week, each with how much, added up as on the grocery list", () => {
+		let plan = addMeal(EMPTY_PLAN, d(0), "dal");
+		plan = addExtra(plan, { kind: "custom", name: "candles", quantity: null });
+		plan = addExtra(plan, { kind: "catalog", key: "milk", amount: 1, unit: "l" });
+		plan = addExtra(plan, { kind: "catalog", key: "milk", amount: 500, unit: "ml" });
+		plan = addExtra(plan, { kind: "custom", name: "Napkins", quantity: "2 packs" });
+		expect(last(plan)).toBe("Also to buy, for no day:\n- Milk 1.5 l\n- Candles\n- Napkins 2 packs");
+	});
+
+	it("has what is still to buy although a meal's own was bought", () => {
+		const plan = addExtra(addMeal(EMPTY_PLAN, d(0), "dal"), {
+			kind: "catalog",
+			key: "onion",
+			amount: 2,
+		});
+		expect(last(plan, { onion: { total: 150 }, salt: {} })).toBe(
+			"Also to buy, for no day:\n- Onion 300 g",
+		);
+	});
+
+	it("is left out when there are none, and an extra on a day stays with its day", () => {
+		const candles = { kind: "custom", name: "Candles", quantity: null } as const;
+		const plan = addItem(EMPTY_PLAN, d(0), candles, true);
+		const { text } = describeWeek(shared(plan), TODAY, data);
+		expect(text).toContain("- Candles, extra · 1 of 1 to buy");
+		expect(text).not.toContain("for no day");
 	});
 });
 
