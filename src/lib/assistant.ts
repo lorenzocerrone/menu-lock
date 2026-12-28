@@ -25,9 +25,18 @@ import {
 	formatTiming,
 	formatUnknownRecipe,
 } from "./format";
+import { aggregate, allLines, type GroceryLine } from "./grocery";
 import type { CookedMeal } from "./history";
 import { mealNeeds, type Need, toBuy } from "./needs";
-import { day, isItem, type MealEntry, type Plan, plannedDates, recipeDates } from "./plan";
+import {
+	day,
+	type ExtraEntry,
+	isItem,
+	type MealEntry,
+	type Plan,
+	plannedDates,
+	recipeDates,
+} from "./plan";
 
 /** An answer; `failed` when what was asked can't be done, and the text says why. */
 export type Answer = { text: string; failed?: true };
@@ -36,7 +45,10 @@ const failed = (text: string): Answer => ({ text, failed: true });
 /** The days always listed, planned or not. */
 const WEEK = 7;
 
-/** Everything planned from today on, with what is left to buy, and the free days of the next week. */
+/**
+ * Everything planned from today on, with what is left to buy, the free days of
+ * the next week, and last the groceries that are for no day.
+ */
 export function describeWeek({ plan, ticks }: Shared, today: IsoDate, data: Data): Answer {
 	const week = Array.from({ length: WEEK }, (_, i) => addDays(today, i));
 	const later = plannedDates(plan).filter((date) => date >= addDays(today, WEEK));
@@ -47,14 +59,27 @@ export function describeWeek({ plan, ticks }: Shared, today: IsoDate, data: Data
 		);
 		return [formatFullDate(date), ...(meals.length > 0 ? meals : ["- nothing planned"])].join("\n");
 	});
-	return { text: [`Today is ${formatFullDate(today)}.`, ...days].join("\n\n") };
+	const extras = describeExtras(plan.extras, today, data);
+	return { text: [`Today is ${formatFullDate(today)}.`, ...days, ...extras].join("\n\n") };
 }
+
+/** The extras on no day, added up. All are still to buy: a bought one leaves the plan. */
+function describeExtras(extras: ExtraEntry[], today: IsoDate, data: Data): string[] {
+	const lines = allLines(aggregate({ dates: {}, extras }, today, today, data));
+	if (lines.length === 0) return [];
+	return [
+		["Also to buy, for no day:", ...lines.map((line) => `- ${describeLine(line)}`)].join("\n"),
+	];
+}
+
+/** "Milk 1.5 l", or "Candles" when there is no quantity. */
+const describeLine = (line: GroceryLine) => `${line.name} ${formatLineQuantity(line)}`.trim();
 
 /** "Lasagna, serves 6 · 2 of 14 to buy: Egg 2, Salt to taste · id 3f9a". */
 function describeMeal(meal: MealEntry, needs: readonly Need[], data: Data): string {
 	const missing = needs
 		.filter((need) => !need.bought)
-		.map(({ own }) => `${own.name} ${formatLineQuantity(own)}`.trim())
+		.map(({ own }) => describeLine(own))
 		.join(", ");
 	const left = needs.length === 0 ? "" : formatNeeds(toBuy(needs), needs.length);
 	const parts = [nameMeal(meal, data), missing ? `${left}: ${missing}` : left, `id ${meal.id}`];

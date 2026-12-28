@@ -96,7 +96,7 @@ const TOOLS: Tool[] = [
 		name: "get_week",
 		title: "See the plan",
 		description:
-			"Shows the household's meal plan in menu.lock from today on: every planned meal with its day, servings, id and what is still to buy for it, and which of the next 7 days are free. Also says what day today is.",
+			"Shows the household's meal plan in menu.lock from today on: every planned meal with its day, servings, id and what is still to buy for it, and which of the next 7 days are free. It ends with the groceries that are for no day and still to buy, if there are any: they belong in the answer to what there is still to buy. Also says what day today is.",
 		input: z.strictObject({}),
 		annotations: READS,
 		run: async (_, household, today) => describeWeek((await household.look()).shared, today, DATA),

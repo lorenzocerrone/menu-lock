@@ -31,6 +31,8 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **An ingredient is found by any whole word of its names**: "chicken" is breast and thighs.
   Accents don't matter. The answer says which ingredient matched.
 - **"Today" is the day in Zurich**, also for what counts as cooked.
+- **`get_week` ends with the extras on no day** (issue #38), added up as on the grocery list, so
+  that "what do I still have to buy?" gets everything. All of them are to buy: a bought one is gone.
 
 **The tools that change the plan** (the second step):
 
