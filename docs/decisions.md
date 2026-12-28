@@ -17,7 +17,7 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
-## Roadmap step C: one app (started 2026-12-28)
+## Roadmap step C: one app (2026-12-28)
 
 The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
 
@@ -51,6 +51,11 @@ The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
 
 **Recipes say when they are planned**: the day is written on the card's tape ("Fri 1", "today
 +1" when it is planned once more), and beside the recipe in the picker.
+
+**The receipt opens into its meals**: "resolved from 9 meals" is a button, closed at first. Each
+meal has its day and what it still needs, and opens the same sheet as on the plan
+(`MealSheet`), over the list, so nobody loses their place in the shop. The names inside the
+lines stay plain text: the line is the "bought" button.
 
 ## Roadmap step B: Claude can connect (2026-12-28)
 

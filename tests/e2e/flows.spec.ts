@@ -305,6 +305,34 @@ test("4. the grocery list sums in shopping units", async ({ page }) => {
 	await expect(row(page, "Stewing beef")).toContainText("1.6 kg");
 });
 
+test("the receipt opens into its meals, and each into the meal", async ({ page }) => {
+	await open(page, "/grocery", {
+		dates: {
+			[iso(0)]: ["carbonara", { item: { name: "Leftover pizza", quantity: null } }],
+			[iso(2)]: ["beef_stew_wine_olives"],
+		},
+	});
+	const meals = page.getByRole("list", { name: "Meals", exact: true }).getByRole("listitem");
+	await expect(meals).toHaveCount(0);
+	await page.getByRole("button", { name: /^resolved from 2 meals/ }).click();
+	await expect(meals).toHaveText([/today.*Spaghetti Carbonara.*to buy/, /Beef Stew.*14 to buy/]);
+	await row(page, "Stewing beef").click();
+	await expect(meals.last()).toContainText("13 to buy");
+
+	// The meal's own sheet, over the list; its recipe, and back to the list.
+	await meals.last().getByRole("button").click();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog.getByRole("heading", { name: /^Beef Stew/ })).toBeVisible();
+	await dialog.getByRole("link", { name: /^View recipe/ }).click();
+	await expect(page.getByText(/^As planned for/)).toBeVisible();
+	await page.getByRole("button", { name: "‹ Back" }).click();
+	await expect(row(page, "Stewing beef")).toHaveAttribute("aria-pressed", "true");
+
+	await page.getByRole("button", { name: "Today", exact: true }).click();
+	await page.getByRole("button", { name: /^resolved from 1 meal/ }).click();
+	await expect(meals).toHaveText([/Spaghetti Carbonara/]);
+});
+
 test("the grocery range limits the meals, and the tab shows what is left", async ({ page }) => {
 	await open(page, "/grocery", {
 		dates: { [iso(0)]: ["tiramisu"], [iso(5)]: ["beef_stew_wine_olives"] },
