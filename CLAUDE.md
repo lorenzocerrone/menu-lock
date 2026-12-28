@@ -50,7 +50,7 @@ public/          images/<id>.svg (+ placeholder.svg), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
-                 ticks, purchases, history, filters, extras, format, stored; fixtures.ts is for tests only
+                 needs, ticks, purchases, history, filters, extras, format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA)
 src/state/       the store (store.ts), its one instance and hooks (app.ts), the live
                  connection (sync.ts), the login (session.ts), storage

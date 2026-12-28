@@ -28,6 +28,14 @@ The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
 - **"Clear plan" is small and at the bottom**: the first thing on the first screen shouldn't
   be a button that deletes everything.
 
+**What a meal still needs** (`src/lib/needs.ts`; nothing visible yet):
+
+- **An ingredient is bought for a meal when the ticks cover everything planned up to and
+  including its day**, so what was bought goes to the earliest meals. Two meals on one day
+  count together. Worked out each time from the plan and the ticks, nothing new is stored.
+- **`clearLine` can be told a day**: it then buys what the days up to that one need and
+  leaves the extras on no day alone. The purchase records only what is new.
+
 ## Roadmap step B: Claude can connect (2026-12-28)
 
 - **It works**: the user added a preview as a connector in Claude, signed in with the emailed

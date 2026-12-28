@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "../lib/dates";
 import type { Shared } from "../lib/edits";
-import { addMeal, bare, fixtureData, idAt, recipeFile, testId } from "../lib/fixtures";
+import { addExtra, addMeal, bare, fixtureData, idAt, recipeFile, testId } from "../lib/fixtures";
 import { allLines } from "../lib/grocery";
 import { applyBatch, type ServerMessage, type WaitingBatch } from "../lib/household";
+import { mealNeeds, toBuy } from "../lib/needs";
 import { EMPTY_PLAN } from "../lib/plan";
 import { NOTHING_STORED } from "../lib/stored";
 import { isTicked, NO_TICKS } from "../lib/ticks";
@@ -238,6 +239,35 @@ describe("bought and have it", () => {
 		s().bringBack(line(store, "onion"));
 		expect(ticked(store, "onion")).toBe(false);
 		expect(s().purchases).toEqual([]);
+	});
+
+	it("for one meal: covers what its day needs, not later meals or the extras", () => {
+		const plan = addExtra(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(3), "dal"), {
+			kind: "catalog",
+			key: "onion",
+			amount: 100,
+			unit: "g",
+		});
+		const store = make(plan);
+		const s = () => store.getState();
+		s().setRange({ days: 1 }); // whatever this phone's list covers
+		const needs = (date: string) =>
+			mealNeeds(s().plan, s().grocery.ticks, TODAY, data).get(idAt(plan, date, 0)) ?? [];
+		const clear = (date: string, how: "bought" | "have") => {
+			const onion = needs(date).find(({ own }) => own.key === "onion");
+			return onion && s().clearLine(onion.upTo, how, date);
+		};
+		const left = () => [d(0), d(3)].map((date) => toBuy(needs(date)));
+
+		expect(left()).toEqual([2, 2]);
+		expect(clear(d(0), "bought")).toBeNull();
+		expect(left()).toEqual([1, 2]);
+		expect(s().plan.extras).toHaveLength(1);
+		expect(s().purchases).toMatchObject([{ key: "onion", quantities: { total: 150 } }]);
+		clear(d(3), "bought"); // only what is new
+		expect(left()).toEqual([1, 1]);
+		expect(s().purchases[1]).toMatchObject({ quantities: { total: 150 } });
+		expect(ticked(store, "onion")).toBe(false); // the extra is still to buy
 	});
 
 	it("does nothing for a line the other phone has just cleared", () => {
