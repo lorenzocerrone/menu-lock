@@ -2,6 +2,7 @@
  * The server's front door. Only /api/* gets here; everything else is a static
  * file that Cloudflare serves without running this.
  */
+import { readPeople, whoIs } from "../src/lib/people";
 import { type FetchKeys, signedInAs } from "./access";
 import { type HouseholdTools, handleMcp } from "./mcp";
 
@@ -11,7 +12,9 @@ export type Env = {
 	};
 	ACCESS_TEAM: string;
 	ACCESS_AUD: string;
-	/** "1" on a developer's own machine only (tests/server); never in wrangler.jsonc. */
+	/** Who belongs to the household (src/lib/people.ts): a secret, so it can be missing. */
+	PEOPLE?: string;
+	/** On a developer's own machine only (tests/server): the email to take everyone for. Never in wrangler.jsonc. */
 	NO_LOGIN?: string;
 };
 
@@ -19,11 +22,13 @@ export type Env = {
 const LIST = "/api/household";
 export const PURCHASES = "/api/purchases";
 export const HISTORY = "/api/history";
+/** Who is signed in, or why they get nothing. */
+const ME = "/api/me";
 /** For AI apps (mcp.ts). */
 const MCP = "/api/mcp";
 
-/** One household for now, but its data is stored under a name of its own. */
-const HOUSEHOLD = "home";
+/** How the household is told whose phone connects. Always set here, whatever the phone says. */
+export const PERSON = "X-Menu-Lock-Person";
 
 export async function handle(
 	request: Request,
@@ -32,18 +37,28 @@ export async function handle(
 	now: number,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	if (![LIST, PURCHASES, HISTORY, MCP].includes(url.pathname))
+	if (![LIST, PURCHASES, HISTORY, ME, MCP].includes(url.pathname))
 		return new Response("Not found", { status: 404 });
 
 	const token = request.headers.get("Cf-Access-Jwt-Assertion");
 	const access = { team: env.ACCESS_TEAM, aud: env.ACCESS_AUD };
-	const email =
-		env.NO_LOGIN === "1" ? "nobody@localhost" : await signedInAs(token, access, fetchKeys, now);
+	const email = env.NO_LOGIN || (await signedInAs(token, access, fetchKeys, now));
 	if (email === null) return new Response("Sign in first", { status: 403 });
-	const household = env.HOUSEHOLD.getByName(HOUSEHOLD);
-	if (url.pathname === MCP) return handleMcp(request, household, now);
+	const who = whoIs(email, readPeople(env.PEOPLE));
+	const refused = "refused" in who;
+	if (url.pathname === MCP) {
+		const caller = refused
+			? who
+			: { name: who.name, household: env.HOUSEHOLD.getByName(who.household) };
+		return handleMcp(request, caller, now);
+	}
 
 	if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+	if (refused || url.pathname === ME)
+		return Response.json(refused ? who : { name: who.name }, {
+			status: refused ? 403 : 200,
+			headers: { "Cache-Control": "no-store" },
+		});
 	// Browsers let any site open a WebSocket here with the visitor's login; only ours may.
 	if (
 		request.headers.get("Upgrade") === "websocket" &&
@@ -51,5 +66,7 @@ export async function handle(
 	)
 		return new Response("Wrong origin", { status: 403 });
 
-	return household.fetch(request);
+	const named = new Request(request);
+	named.headers.set(PERSON, encodeURIComponent(who.name));
+	return env.HOUSEHOLD.getByName(who.household).fetch(named);
 }

@@ -404,3 +404,24 @@ export function formatAmountInput(amount: number | null): string {
 export function formatOffline(waiting: number): string {
 	return waiting === 0 ? "offline" : `offline · ${waiting} to send`;
 }
+
+/**
+ * Told to someone who is signed in but gets nothing, in the app and by an AI app.
+ * `unreadable`: the entries of the list with a mistake, for whoever keeps it.
+ */
+export function formatNotListed(
+	email: string,
+	why: "empty" | "unclear" | "unlisted",
+	unreadable: number[],
+): string {
+	const reason = {
+		empty: "the list of who belongs to this household is missing",
+		unclear: "this household's list gives that address two names",
+		unlisted: "that address is not on this household's list",
+	}[why];
+	const mistakes =
+		unreadable.length === 0
+			? ""
+			: ` (${unreadable.length === 1 ? "Entry" : "Entries"} ${unreadable.join(", ")} of the list can't be read.)`;
+	return `You are signed in as ${email}, but ${reason}. Ask whoever runs menu.lock to fix it.${mistakes}`;
+}

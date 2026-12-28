@@ -2,7 +2,7 @@
  * What an AI app (Claude, or another that speaks MCP) can do here
  * (docs/ROADMAP.md, step P): look at the plan, change it, and find recipes. The login is
  * Cloudflare Access's, which acts as the OAuth server; by the time a request
- * gets here, handle.ts knows it is one of the household.
+ * gets here, handle.ts knows who it is, and whether they are on the household's list.
  *
  * MCP is JSON-RPC over POST. A server that only offers tools and keeps no
  * session needs few messages, so there is no library:
@@ -44,6 +44,9 @@ export type HouseholdTools = {
 	look(): Promise<Look>;
 	change(wanted: Wanted, today: IsoDate): Promise<Answer>;
 };
+
+/** Who is asking, by their login; or why they get nothing, which every tool then answers. */
+export type Caller = { name: string; household: HouseholdTools } | { refused: string };
 
 type Tool = {
 	name: string;
@@ -205,7 +208,7 @@ const failed = (code: number, message: string): Reply => ({ error: { code, messa
 async function reply(
 	method: string,
 	params: Record<string, unknown>,
-	household: HouseholdTools,
+	caller: Caller,
 	today: IsoDate,
 ): Promise<Reply> {
 	switch (method) {
@@ -224,7 +227,7 @@ async function reply(
 		case "tools/list":
 			return { result: { tools: LISTED } };
 		case "tools/call":
-			return call(params, household, today);
+			return call(params, caller, today);
 		default:
 			return failed(-32601, "Method not found");
 	}
@@ -233,15 +236,18 @@ async function reply(
 /** Runs a tool. A mistake in what it was given is an answer too: one the AI app can act on. */
 async function call(
 	params: Record<string, unknown>,
-	household: HouseholdTools,
+	caller: Caller,
 	today: IsoDate,
 ): Promise<Reply> {
 	const wanted = TOOLS.find(({ name }) => name === params.name);
 	if (!wanted) return failed(-32602, "Unknown tool");
 	const input = wanted.input.safeParse(params.arguments ?? {});
-	const answer: Answer = input.success
-		? await wanted.run(input.data, household, today)
-		: { text: z.prettifyError(input.error), failed: true };
+	const answer: Answer =
+		"refused" in caller
+			? { text: caller.refused, failed: true }
+			: input.success
+				? await wanted.run(input.data, caller.household, today)
+				: { text: z.prettifyError(input.error), failed: true };
 	return {
 		result: { content: [{ type: "text", text: answer.text }], isError: answer.failed === true },
 	};
@@ -253,12 +259,11 @@ const json = (body: Reply, id: string | number | null, status = 200) =>
 		{ status, headers: { "Cache-Control": "no-store" } },
 	);
 
-/** Answers one MCP request from someone of this household, at `now` (ms). */
-export async function handleMcp(
-	request: Request,
-	household: HouseholdTools,
-	now: number,
-): Promise<Response> {
+/**
+ * Answers one MCP request at `now` (ms). Someone who isn't on the list can connect too: an
+ * AI app shows a tool's answer, but calls a refused connection broken.
+ */
+export async function handleMcp(request: Request, caller: Caller, now: number): Promise<Response> {
 	if (request.method !== "POST")
 		return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
 	// Another site could otherwise use the visitor's login. Browsers ask first before
@@ -280,5 +285,5 @@ export async function handleMcp(
 	// Something it only tells us: nothing to answer.
 	if (id === undefined || method === undefined) return new Response(null, { status: 202 });
 	const today = isoDateIn(new Date(now), TIME_ZONE);
-	return json(await reply(method, params, household, today), id);
+	return json(await reply(method, params, caller, today), id);
 }

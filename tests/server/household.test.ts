@@ -21,12 +21,14 @@ const today = new Date().toISOString().slice(0, 10);
 const data = mkdtempSync(join(tmpdir(), "menu-lock-server-"));
 let server: ChildProcess;
 
-async function start(): Promise<void> {
+/** With `vars`, over the made-up person and list that `npm run dev:server` has. */
+async function start(vars: Record<string, string> = {}): Promise<void> {
 	const args = `run dev:server -- --port ${PORT} --persist-to ${data}`.split(" ");
+	for (const [name, value] of Object.entries(vars)) args.push("--var", `${name}:${value}`);
 	server = spawn("npm", args, { stdio: "ignore", detached: true });
 	for (let i = 0; i < 200; i++) {
-		const up = await fetch(`${HTTP}/api/household`).catch(() => null);
-		if (up?.ok) return;
+		const up = await fetch(`${HTTP}/api/me`).catch(() => null);
+		if (up?.ok || up?.status === 403) return;
 		await new Promise((done) => setTimeout(done, 250));
 	}
 	throw new Error("the server did not start; try `npm run dev:server`");
@@ -46,7 +48,7 @@ async function stop(): Promise<void> {
 	}
 	throw new Error("the server did not stop");
 }
-beforeAll(start);
+beforeAll(() => start());
 afterAll(async () => {
 	await stop();
 	rmSync(data, { recursive: true, force: true });
@@ -327,3 +329,29 @@ it("opens what was stored before phase 2b, when ticked extras stayed on the list
 	a.send("after", add("new"));
 	expect(extras(await a.next())).toEqual(["to-buy", "new"]);
 });
+
+it("gives nothing to someone who isn't on the list, or when the list is missing or wrong", async () => {
+	const stored = await (await fetch(`${HTTP}/api/household`)).json();
+	const eve = { NO_LOGIN: "eve@example.com" };
+	for (const [vars, why] of [
+		[eve, "not on this household's list"],
+		[{ PEOPLE: "" }, "is missing"],
+		[{ PEOPLE: "ada@example.com ada hmoe" }, "Entry 1 of the list can't be read"],
+	] as const) {
+		await stop();
+		await start(vars);
+		for (const path of ["household", "purchases", "history", "me"]) {
+			const response = await fetch(`${HTTP}/api/${path}`);
+			expect(response.status).toBe(403);
+			expect(await response.json()).toEqual({ refused: expect.stringContaining(why) });
+		}
+		await expect(phone()).rejects.toThrow("refused");
+		expect(await use("get_week")).toContain(why);
+		expect(await use("add_meals", carbonara("today"))).toContain(why);
+	}
+	// A mistake about someone else shuts out nobody, and all is as it was.
+	await stop();
+	await start({ PEOPLE: "nonsense, ada@example.com ada home" });
+	expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({ name: "ada" });
+	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(stored);
+}, 120_000);

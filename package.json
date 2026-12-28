@@ -10,7 +10,7 @@
 	},
 	"scripts": {
 		"dev": "vite",
-		"dev:server": "npx --yes wrangler@4.177.0 dev --var NO_LOGIN:1",
+		"dev:server": "npx --yes wrangler@4.177.0 dev --var NO_LOGIN:ada@example.com --var \"PEOPLE:ada@example.com ada home\"",
 		"build": "tsc --noEmit && vite build && npm run build:server",
 		"build:server": "vite build --config vite.worker.config.ts",
 		"preview": "vite preview",

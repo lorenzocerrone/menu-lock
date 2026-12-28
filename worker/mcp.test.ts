@@ -36,7 +36,7 @@ async function send(body: unknown, headers: Record<string, string> = {}, method 
 	Object.defineProperty(request, "headers", { value: new Headers({ ...JSON_TYPE, ...headers }) });
 	const text = typeof body === "string" ? body : JSON.stringify(body);
 	Object.defineProperty(request, "json", { value: async () => JSON.parse(text) });
-	const response = await handleMcp(request, tools, NOW);
+	const response = await handleMcp(request, { name: "ada", household: tools }, NOW);
 	const answer = await response.text();
 	return { status: response.status, answer: answer.startsWith("{") ? JSON.parse(answer) : answer };
 }

@@ -20,12 +20,13 @@ import {
 	type WaitingBatch,
 	withoutTickedExtras,
 } from "../src/lib/household";
+import { isListed, type People, readPeople } from "../src/lib/people";
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { NO_TICKS } from "../src/lib/ticks";
 import { newId } from "../src/state/newId";
-import { type Env, HISTORY, PURCHASES } from "./handle";
+import { type Env, HISTORY, PERSON, PURCHASES } from "./handle";
 import type { Look } from "./mcp";
 
 /** Far more than any plan; a stored row may be 2 MB. */
@@ -36,9 +37,13 @@ const REMEMBER_MS = 90 * 24 * 60 * 60_000;
 /** 2: with today's purchases, and extras leave when they are bought. */
 const SHAPE = 2;
 
+/** What is kept with a connection: whose phone it is. */
+type Attached = { name: string };
 type Stored = { rev: number; shared: Shared };
 
 export class Household extends DurableObject<Env> {
+	private readonly people: People;
+
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		// `shape` is for reading old rows, should the state ever change shape.
@@ -55,6 +60,14 @@ export class Household extends DurableObject<Env> {
 		`);
 		// Answered without waking this object, so an open phone costs nothing.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+
+		// A phone stays connected while this object sleeps, also when the list of people
+		// changes meanwhile. So each time it wakes, before it sends or takes anything, it
+		// closes the phones of whoever is gone, and any from before phones had a name. A
+		// phone connects again by itself, is checked at the door, and sends again.
+		this.people = readPeople(env.PEOPLE);
+		for (const phone of ctx.getWebSockets())
+			if (!this.knows(phone)) phone.close(4003, "Connect again");
 	}
 
 	override async fetch(request: Request): Promise<Response> {
@@ -70,11 +83,14 @@ export class Household extends DurableObject<Env> {
 		}
 		const { 0: phone, 1: server } = new WebSocketPair();
 		this.ctx.acceptWebSocket(server);
+		const name = decodeURIComponent(request.headers.get(PERSON) ?? "");
+		server.serializeAttachment({ name } satisfies Attached);
 		server.send(JSON.stringify(this.message()));
 		return new Response(null, { status: 101, webSocket: phone });
 	}
 
 	override async webSocketMessage(phone: WebSocket, raw: string | ArrayBuffer): Promise<void> {
+		if (!this.knows(phone)) return; // closed when this object woke up for this message
 		const sent = parse(raw);
 		const batch = batchSchema.safeParse(sent);
 		if (!batch.success) {
@@ -156,6 +172,11 @@ export class Household extends DurableObject<Env> {
 			}
 		}
 		return true;
+	}
+
+	/** Whether the person whose phone this is is on the list. */
+	private knows(phone: WebSocket): boolean {
+		return isListed((phone.deserializeAttachment() as Attached | null)?.name, this.people);
 	}
 
 	private refuse(phone: WebSocket, id: string): void {

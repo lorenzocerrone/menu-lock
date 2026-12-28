@@ -26,6 +26,12 @@ declare class WebSocketPair {
 	1: WebSocket;
 }
 
+interface WebSocket {
+	serializeAttachment(value: unknown): void;
+	/** `null` when nothing was attached. */
+	deserializeAttachment(): unknown;
+}
+
 interface ResponseInit {
 	webSocket?: WebSocket;
 }
