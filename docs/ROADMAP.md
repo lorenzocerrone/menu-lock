@@ -11,8 +11,8 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. A, B and C are done.
-**Next: P**, then the names of D, then E. Several households wait until someone wants to join
+the rest waits until a later step needs it. A, B, C and P are done.
+**Next: the names of D**, then E. Several households wait until someone wants to join
 (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
@@ -256,7 +256,7 @@ browser on a Mac instead. This needs neither households nor recipe editing, so i
 - **MCP stays at 2025-11-25.** 2026-07-28 drops the handshake; Claude falls back for servers
   that don't offer it.
 
-**Pull requests**: 1. the reading tools (done); 2. the changing ones.
+**Pull requests**: 1. the reading tools; 2. the changing ones. Both done, 2026-12-28.
 
 **Where.** The tools are in `worker/mcp.ts`, which gets only the request and the email:
 `handle.ts` must give it a way to the household. Reading and applying a batch are in

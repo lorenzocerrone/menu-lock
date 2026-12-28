@@ -93,7 +93,25 @@ const add = (id: string): Edit => ({
 const extras = (state: { plan: { extras: { id: string }[] } }) =>
 	state.plan.extras.map((e) => e.id);
 
-it("starts empty, and tells every phone about a change", async () => {
+/** What an AI app is told when it uses a tool. */
+async function use(name: string, args: object = {}): Promise<string> {
+	const response = await fetch(`${HTTP}/api/mcp`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+		body: JSON.stringify({
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/call",
+			params: { name, arguments: args },
+		}),
+	});
+	const { result } = (await response.json()) as { result: { content: [{ text: string }] } };
+	return result.content[0].text;
+}
+
+const carbonara = (day: string) => ({ meals: [{ recipe: "carbonara", day, servings: 2 }] });
+
+it("starts empty, takes the first phone's plan, and tells every phone", async () => {
 	const [a, b] = await Promise.all([phone(), phone()]);
 	expect(await a.next()).toEqual({
 		type: "state",
@@ -104,7 +122,10 @@ it("starts empty, and tells every phone about a change", async () => {
 	});
 	expect((await b.next()).rev).toBe(0);
 
-	a.send("batch-1", add("matches"), { do: "tick", key: "custom:matches", quantities: {} });
+	// An AI app can't change it yet, so the first phone's plan still counts.
+	expect(await use("add_meals", carbonara("today"))).toContain("no plan yet");
+	const edits: Edit[] = [add("matches"), { do: "tick", key: "custom:matches", quantities: {} }];
+	a.raw(JSON.stringify({ id: "batch-1", today, edits, first: true }));
 	const [toA, toB] = await Promise.all([a.next(), b.next()]);
 	expect(toA).toMatchObject({ rev: 1, done: "batch-1", ticks: { "custom:matches": {} } });
 	expect(extras(toA)).toEqual(["matches"]);
@@ -219,22 +240,6 @@ it("refuses what it can't read, says which, and carries on", async () => {
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toMatchObject({ rev });
 });
 
-/** What an AI app is told when it uses a tool. */
-async function use(name: string, args: object = {}): Promise<string> {
-	const response = await fetch(`${HTTP}/api/mcp`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-		body: JSON.stringify({
-			jsonrpc: "2.0",
-			id: 1,
-			method: "tools/call",
-			params: { name, arguments: args },
-		}),
-	});
-	const { result } = (await response.json()) as { result: { content: [{ text: string }] } };
-	return result.content[0].text;
-}
-
 it("shows an AI app the same plan as the phones, and what was cooked before", async () => {
 	const a = await phone();
 	await a.next();
@@ -248,6 +253,38 @@ it("shows an AI app the same plan as the phones, and what was cooked before", as
 	expect(await use("get_recipe", { recipe: "carbonara", servings: 2 })).toContain(
 		"Spaghetti 160 g",
 	);
+});
+
+it("tells every phone what an AI app changes, and a repeated call changes nothing", async () => {
+	const phones = await Promise.all([phone(), phone()]);
+	const [before] = await Promise.all(phones.map((p) => p.next()));
+	const told = async () => {
+		const [a, b] = await Promise.all(phones.map((p) => p.next()));
+		expect(b).toEqual(a);
+		return a;
+	};
+	const date = addDays(today, 5);
+	// Two at the same moment, as when an answer is slow and the call is made again.
+	const said = await Promise.all([1, 2].map(() => use("add_meals", carbonara(date))));
+	expect(said.filter((text) => text.startsWith("Added"))).toHaveLength(1);
+	expect(said.filter((text) => text.startsWith("Not added"))).toHaveLength(1);
+	const added = await told();
+	expect(added?.rev).toBe((before?.rev ?? 0) + 1);
+	expect(added?.plan.dates[date]).toMatchObject([{ recipe: "carbonara", servings: 2 }]);
+
+	const meal = added?.plan.dates[date]?.[0]?.id ?? "";
+	const later = addDays(today, 6);
+	await use("update_meal", { meal, day: later, servings: 3 });
+	const moved = await told();
+	expect(moved?.plan.dates[later]).toEqual([{ id: meal, recipe: "carbonara", servings: 3 }]);
+	expect(moved?.plan.dates).not.toHaveProperty(date);
+
+	expect(await use("remove_meal", { meal })).toContain("Removed");
+	expect((await told())?.plan.dates).not.toHaveProperty(later);
+	expect(await use("remove_meal", { meal })).toContain("Nothing to remove");
+	expect(await (await fetch(`${HTTP}/api/household`)).json()).toMatchObject({
+		rev: (before?.rev ?? 0) + 3,
+	});
 });
 
 it("doesn't let another site connect", async () => {

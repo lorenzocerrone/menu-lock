@@ -62,7 +62,7 @@ function describeMeal(meal: MealEntry, needs: readonly Need[], data: Data): stri
 }
 
 /** What a planned meal is: "Lasagna, serves 6, changed (without Onion)", "Leftover pizza, plan only". */
-function nameMeal(meal: MealEntry, data: Data): string {
+export function nameMeal(meal: MealEntry, data: Data): string {
 	if (isItem(meal)) {
 		const { name } = formatExtra(meal.item, data.dictionary);
 		return [name, "extra", ...formatMealDetails(meal, data.dictionary)].join(", ");

@@ -32,6 +32,17 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   Accents don't matter. The answer says which ingredient matched.
 - **"Today" is the day in Zurich**, also for what counts as cooked.
 
+**The tools that change the plan** (the second step):
+
+- **`add_meals`, `update_meal` and `remove_meal`** become ordinary edits (`src/lib/planning.ts`) in
+  an ordinary batch: `apply` in `worker/household.ts` is the one way in, for phones and tools.
+- **Whether a meal is there already is decided in the same step as adding it**, so the same call
+  made twice at once adds it once.
+- **Each answer has the meal as it is now**, with its weekday and id, so Claude can say what it
+  did and a wrong day is seen.
+- **Suggesting first is only asked of Claude**, in the description of `add_meals`. The server
+  can't tell who chose a meal.
+
 ## The order after step C (2026-12-28)
 
 - **Planning through Claude comes next** (step P in the roadmap, issue #26): the user tried it,

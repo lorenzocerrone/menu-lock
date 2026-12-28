@@ -1,6 +1,6 @@
 /**
  * What an AI app (Claude, or another that speaks MCP) can do here
- * (docs/ROADMAP.md, step P): look at the plan and find recipes. The login is
+ * (docs/ROADMAP.md, step P): look at the plan, change it, and find recipes. The login is
  * Cloudflare Access's, which acts as the OAuth server; by the time a request
  * gets here, handle.ts knows it is one of the household.
  *
@@ -23,6 +23,7 @@ import type { Shared } from "../src/lib/edits";
 import { facets } from "../src/lib/filters";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
 import { MAX_SERVINGS } from "../src/lib/planCodec";
+import type { Wanted } from "../src/lib/planning";
 
 /**
  * The versions spoken, newest first. A newer client that finds neither gets a
@@ -39,7 +40,10 @@ const TIME_ZONE = "Europe/Zurich";
 /** The household as a tool sees it: what it shares, and the meals that are no longer in the plan. */
 export type Look = { shared: Shared; recorded: CookedMeal[] };
 /** What the tools need of the household (household.ts). */
-export type HouseholdTools = { look(): Promise<Look> };
+export type HouseholdTools = {
+	look(): Promise<Look>;
+	change(wanted: Wanted, today: IsoDate): Promise<Answer>;
+};
 
 type Tool = {
 	name: string;
@@ -47,7 +51,12 @@ type Tool = {
 	description: string;
 	/** What it takes: checked, and shown to the AI app as JSON Schema. */
 	input: z.ZodType;
-	annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: false };
+	annotations: {
+		readOnlyHint: boolean;
+		destructiveHint: boolean;
+		idempotentHint?: true;
+		openWorldHint: false;
+	};
 	run(input: unknown, household: HouseholdTools, today: IsoDate): Promise<Answer>;
 };
 /** So that `run` gets what `input` describes. */
@@ -60,6 +69,18 @@ const tool = <Input extends z.ZodType>(
 
 /** Claude can use these without asking first, and wants both of the first two said. */
 const READS = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
+/** Only adds. Like the others that change something, it may be sent again. */
+const ADDS = {
+	readOnlyHint: false,
+	destructiveHint: false,
+	idempotentHint: true,
+	openWorldHint: false,
+} as const;
+const CHANGES = { ...ADDS, destructiveHint: true } as const;
+
+const servings = z.number().int().min(1).max(MAX_SERVINGS).optional();
+const dayInput = z.string().describe('A date such as 2026-12-29, or "today" or "tomorrow"');
+const mealInput = z.string().describe("The planned meal's id, from get_week");
 
 /** When each recipe was last cooked, and what is planned. */
 function datesIn({ shared, recorded }: Look, today: IsoDate) {
@@ -114,17 +135,52 @@ const TOOLS: Tool[] = [
 			"Shows one recipe from menu.lock with all its ingredients, amounts and steps. The amounts are for the servings asked for.",
 		input: z.strictObject({
 			recipe: z.string().describe("The recipe's id, from search_recipes"),
-			servings: z
-				.number()
-				.int()
-				.min(1)
-				.max(MAX_SERVINGS)
-				.optional()
-				.describe("For how many; the recipe's own number if absent"),
+			servings: servings.describe("For how many; the recipe's own number if absent"),
 		}),
 		annotations: READS,
 		run: async ({ recipe, servings }, household, today) =>
 			showRecipe(recipe, servings, datesIn(await household.look(), today), DATA),
+	}),
+	tool({
+		name: "add_meals",
+		title: "Add meals to the plan",
+		description:
+			"Adds recipes to days of the household's meal plan in menu.lock; everyone in the household sees it at once, and the grocery list follows. For meals the person named, add them straight away and say what was added. For meals you chose, suggest them first and add them when the person agrees. A recipe goes on a day only once: for more of it, raise the servings with update_meal. If one meal can't be added, none is.",
+		input: z.strictObject({
+			meals: z
+				.array(
+					z.strictObject({
+						recipe: z.string().describe("The recipe's id, from search_recipes"),
+						day: dayInput,
+						servings: servings.describe("For how many; the recipe's own number if absent"),
+					}),
+				)
+				.min(1)
+				.max(50),
+		}),
+		annotations: ADDS,
+		run: ({ meals }, household, today) => household.change({ do: "add", meals }, today),
+	}),
+	tool({
+		name: "update_meal",
+		title: "Move a meal or change its servings",
+		description:
+			"Gives a planned meal in menu.lock another day, other servings, or both. An extra on a day can only move.",
+		input: z.strictObject({
+			meal: mealInput,
+			day: dayInput.optional(),
+			servings: servings.describe("For how many from now on, not how many more"),
+		}),
+		annotations: CHANGES,
+		run: (change, household, today) => household.change({ do: "update", ...change }, today),
+	}),
+	tool({
+		name: "remove_meal",
+		title: "Remove a meal from the plan",
+		description: "Takes one planned meal, or an extra on a day, off the plan in menu.lock.",
+		input: z.strictObject({ meal: mealInput }),
+		annotations: CHANGES,
+		run: ({ meal }, household, today) => household.change({ do: "remove", meal }, today),
 	}),
 ];
 
