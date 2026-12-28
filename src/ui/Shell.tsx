@@ -11,8 +11,8 @@ import { Roll } from "./Roll";
 import { Toasts } from "./Toasts";
 
 const TABS = [
-	{ to: "/", label: "Recipes" },
-	{ to: "/planner", label: "Plan" },
+	{ to: "/", label: "Plan" },
+	{ to: "/recipes", label: "Recipes" },
 	{ to: "/grocery", label: "Grocery" },
 ] as const;
 

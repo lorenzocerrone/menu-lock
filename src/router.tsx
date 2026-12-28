@@ -29,9 +29,16 @@ const shellRoute = createRoute({
 	component: Shell,
 });
 
-const recipesRoute = createRoute({
+/** What the app opens on. */
+const plannerRoute = createRoute({
 	getParentRoute: () => shellRoute,
 	path: "/",
+	component: PlannerPage,
+});
+
+const recipesRoute = createRoute({
+	getParentRoute: () => shellRoute,
+	path: "/recipes",
 	component: RecipesPage,
 	// The recipe search and filters (q, diet, by, cuisine, tag, time), cleaned of anything unreadable.
 	validateSearch: (search: Record<string, unknown>): QuerySearch =>
@@ -52,12 +59,6 @@ const recipeRoute = createRoute({
 	}),
 });
 
-const plannerRoute = createRoute({
-	getParentRoute: () => shellRoute,
-	path: "/planner",
-	component: PlannerPage,
-});
-
 const groceryRoute = createRoute({
 	getParentRoute: () => shellRoute,
 	path: "/grocery",
@@ -65,12 +66,12 @@ const groceryRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-	shellRoute.addChildren([recipesRoute, recipeRoute, plannerRoute, groceryRoute]),
+	shellRoute.addChildren([plannerRoute, recipesRoute, recipeRoute, groceryRoute]),
 ]);
 
 export const router = createRouter({
 	routeTree,
-	// Hash routing: URLs look like /#/planner, so the only page is index.html
+	// Hash routing: URLs look like /#/grocery, so the only page is index.html
 	// and no 404 fallback is needed.
 	history: createHashHistory(),
 });

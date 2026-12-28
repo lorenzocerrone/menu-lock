@@ -11,7 +11,7 @@ test("an expired login shows a way to sign in again, and only then", async ({ pa
 	const first = page.waitForResponse("**/sw.js");
 	await page.goto("/");
 	await first;
-	await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Plan" })).toBeVisible();
 	await expect(link).toHaveCount(0);
 
 	status = 401;

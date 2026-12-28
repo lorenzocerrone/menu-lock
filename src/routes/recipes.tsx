@@ -21,7 +21,7 @@ import { RecipeFilters } from "../ui/RecipeFilters";
 import { Sheet } from "../ui/Sheet";
 import { buttonPaper, buttonPrimary, input } from "../ui/styles";
 
-const route = getRouteApi("/shell/");
+const route = getRouteApi("/shell/recipes");
 
 /** Every recipe, with search and filters. The query lives in the address, so a filtered list can be sent. */
 export function RecipesPage() {

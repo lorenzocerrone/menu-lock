@@ -4,12 +4,17 @@ import { iso, open } from "./helpers";
 test("the three tabs navigate with hash routes", async ({ page }) => {
 	await page.goto("/");
 	await expect(page.getByRole("heading", { name: "menu.lock" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Plan" })).toBeVisible(); // what the app opens on
+	await expect(page.getByRole("link", { name: "Plan" })).toHaveAttribute("aria-current", "page");
+
+	await page.getByRole("link", { name: "Recipes" }).click();
+	await expect(page).toHaveURL(/#\/recipes$/);
 	await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
 	// The bundled data loaded and passed validation in the browser.
 	await expect(page.getByText("39 of 39")).toBeVisible();
 
 	await page.getByRole("link", { name: "Plan" }).click();
-	await expect(page).toHaveURL(/#\/planner$/);
+	await expect(page).toHaveURL(/#\/$/);
 	await expect(page.getByRole("heading", { name: "Plan" })).toBeVisible();
 
 	await page.getByRole("link", { name: "Grocery" }).click();
@@ -25,7 +30,7 @@ test("a deep link survives a reload", async ({ page }) => {
 
 test("a sheet takes the keyboard focus, keeps it, and gives it back", async ({ page }, info) => {
 	test.skip(info.project.name !== "desktop", "keyboard");
-	await open(page, "/planner");
+	await open(page, "/");
 	const trigger = page.getByRole("button", { name: /^Add a meal on / }).first();
 	await trigger.focus();
 	await page.keyboard.press("Enter");
@@ -46,8 +51,6 @@ test("an address that is no page has the tabs and a way back, keeping the plan",
 }) => {
 	await open(page, "/shopping", { dates: { [iso(1)]: ["carbonara"] } });
 	await expect(page.getByRole("heading", { name: "No such page" })).toBeVisible();
-	await page.getByRole("link", { name: "‹ All recipes" }).click();
-	await expect(page.getByText("39 of 39")).toBeVisible();
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "‹ The plan" }).click();
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 });

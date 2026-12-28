@@ -56,7 +56,7 @@ test("the first phone's plan becomes the household's, and the second one's doesn
 		extras: [{ name: "Matches", quantity: null }],
 	});
 	await expect(row(a.page, "Matches")).toBeVisible();
-	await open(b.page, "/planner", { dates: { [iso(1)]: ["lasagna"] } });
+	await open(b.page, "/", { dates: { [iso(1)]: ["lasagna"] } });
 	await expect(
 		b.page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }),
 	).toBeVisible();

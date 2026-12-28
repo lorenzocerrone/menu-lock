@@ -17,6 +17,17 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step C: one app (started 2026-12-28)
+
+The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
+
+**The plan first** (the first step):
+
+- **The app opens on the plan**, at `/`, and it is the first tab. Recipes, with their search
+  and filters in the address, are at `/recipes`. `/planner` is gone: nobody uses the app yet.
+- **"Clear plan" is small and at the bottom**: the first thing on the first screen shouldn't
+  be a button that deletes everything.
+
 ## Roadmap step B: Claude can connect (2026-12-28)
 
 - **It works**: the user added a preview as a connector in Claude, signed in with the emailed

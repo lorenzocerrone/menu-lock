@@ -41,7 +41,7 @@ function BackButton() {
 			‹ Back
 		</button>
 	) : (
-		<Link to="/" viewTransition className={buttonPaper}>
+		<Link to="/recipes" viewTransition className={buttonPaper}>
 			‹ Recipes
 		</Link>
 	);
@@ -216,7 +216,7 @@ export function RecipePage() {
 				<p className="mt-2 mb-4 font-mono text-muted text-sm">
 					recipe "{id}": not found in menu.lock
 				</p>
-				<Link to="/" className={buttonPaper}>
+				<Link to="/recipes" className={buttonPaper}>
 					‹ All recipes
 				</Link>
 			</div>

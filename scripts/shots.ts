@@ -41,11 +41,11 @@ const PLAN = JSON.stringify({
 
 /** Add a line here for every new screen. `plan`: with the fixture plan. */
 const SCREENS = [
-	{ name: "recipes", hash: "#/" },
-	{ name: "recipes-filtered", hash: "#/?diet=veg&time=20" },
+	{ name: "planner", hash: "#/", plan: true },
+	{ name: "planner-empty", hash: "#/" },
+	{ name: "recipes", hash: "#/recipes" },
+	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
 	{ name: "recipe", hash: "#/recipe/carbonara" },
-	{ name: "planner", hash: "#/planner", plan: true },
-	{ name: "planner-empty", hash: "#/planner" },
 	{ name: "grocery", hash: "#/grocery", plan: true },
 	{ name: "grocery-empty", hash: "#/grocery" },
 	{ name: "not-found", hash: "#/shopping" },
