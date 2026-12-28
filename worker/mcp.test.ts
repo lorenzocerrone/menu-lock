@@ -30,13 +30,18 @@ const tools: HouseholdTools = {
 };
 
 /** The status and the answer to what an AI app sends. */
-async function send(body: unknown, headers: Record<string, string> = {}, method = "POST") {
+async function send(
+	body: unknown,
+	headers: Record<string, string> = {},
+	method = "POST",
+	data = DATA,
+) {
 	const request = new Request("https://menu-lock.example/api/mcp", { method });
 	// `Origin` can't be set on a browser-like Request, and is read back here.
 	Object.defineProperty(request, "headers", { value: new Headers({ ...JSON_TYPE, ...headers }) });
 	const text = typeof body === "string" ? body : JSON.stringify(body);
 	Object.defineProperty(request, "json", { value: async () => JSON.parse(text) });
-	const response = await handleMcp(request, { person: "ada", household: tools }, NOW);
+	const response = await handleMcp(request, { person: "ada", household: tools }, data, NOW);
 	const answer = await response.text();
 	return { status: response.status, answer: answer.startsWith("{") ? JSON.parse(answer) : answer };
 }
@@ -59,6 +64,19 @@ describe("the MCP address", () => {
 		expect((await hello("2099-01-01")).result.protocolVersion).toBe("2025-11-25");
 		const ready = { jsonrpc: "2.0", method: "notifications/initialized" };
 		expect(await send(ready)).toEqual({ status: 202, answer: "" });
+	});
+
+	it("answers from the recipes it is given", async () => {
+		const only = DATA.recipeById.get("tiramisu");
+		if (!only) throw new Error("no tiramisu to test with");
+		const one = { ...DATA, recipes: [only], recipeById: new Map([[only.id, only]]) };
+		const { answer } = await send(ask("tools/list"), {}, "POST", one);
+		const search = answer.result.tools.find((t: { name: string }) => t.name === "search_recipes");
+		expect(search.inputSchema.properties.tags.items.enum).toEqual([...only.tags].sort());
+		const found = await send(ask("tools/call", { name: "search_recipes" }), {}, "POST", one);
+		expect(found.answer.result.content[0].text).toContain(`id ${only.id}`);
+		const other = DATA.recipes.find((recipe) => recipe !== only);
+		expect(found.answer.result.content[0].text).not.toContain(other?.title);
 	});
 
 	it("lists its tools, with what they take, and says which ones change something", async () => {

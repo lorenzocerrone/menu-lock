@@ -4,10 +4,9 @@
  * use more or less, add one). Amounts are shown for the meal's servings and
  * stored for the recipe's own.
  */
-import { type FormEvent, type ReactNode, useState } from "react";
-import { DATA } from "../dataset";
+import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { applyChanges, freeKey, type PlannedLine } from "../lib/changes";
-import type { Recipe } from "../lib/data";
+import type { Dictionary, Recipe } from "../lib/data";
 import { foodsOf, lookup } from "../lib/data";
 import { parseNumber, suggest } from "../lib/extras";
 import {
@@ -19,6 +18,7 @@ import {
 import { capitalize } from "../lib/grocery";
 import type { MealChange, RecipeMeal } from "../lib/plan";
 import { convertibleUnits } from "../lib/units";
+import { useApp } from "../state/app";
 import { buttonDanger, buttonPaper, buttonPrimary, input, rowButton } from "./styles";
 
 type Props = {
@@ -38,13 +38,10 @@ type Props = {
 const originalKey = (line: PlannedLine) => line.instead?.key ?? line.key;
 
 /** The unit a line is written in, as the unit field shows it. */
-function unitOf(line: PlannedLine): string {
-	if (line.unit === null) return DATA.dictionary.entries.get(line.key)?.unit ?? "pcs";
+function unitOf(line: PlannedLine, dictionary: Dictionary): string {
+	if (line.unit === null) return dictionary.entries.get(line.key)?.unit ?? "pcs";
 	return line.unit === "pcs" && line.count?.label ? line.count.label : line.unit;
 }
-
-/** Toilet paper doesn't go in a stew. */
-const FOODS = foodsOf(DATA.dictionary);
 
 type SearchProps = {
 	/** The field's label: "Use instead" when swapping, "Add an ingredient" when adding. */
@@ -63,11 +60,14 @@ type SearchProps = {
  * already has is shown as such, so a search never comes up empty for no reason.
  */
 function IngredientSearch({ label, exclude, onPick, onFree, autoFocus = false }: SearchProps) {
+	const dictionary = useApp((s) => s.data.dictionary);
+	// Toilet paper doesn't go in a stew.
+	const foods = useMemo(() => foodsOf(dictionary), [dictionary]);
 	const [text, setText] = useState("");
 	const typed = capitalize(text.trim());
-	const found = suggest(FOODS, text, 6);
+	const found = suggest(foods, text, 6);
 	// Already in the list under that very name: no need to offer it as typed.
-	const listed = typed !== "" && lookup(FOODS, typed) !== null;
+	const listed = typed !== "" && lookup(foods, typed) !== null;
 	const free = typed !== "" && !listed;
 	return (
 		<div>
@@ -239,16 +239,18 @@ function FreeEditor(props: EditorProps) {
 /** One ingredient of the meal, on one screen: how much of it, what to use instead, or leave it out. */
 function LineEditor(props: EditorProps & { recipe: Recipe; servings: number }) {
 	const { recipe, line, servings, swap, onChange, onDone } = props;
-	const entry = DATA.dictionary.entries.get(line.key);
+	const dictionary = useApp((s) => s.data.dictionary);
+	const entry = dictionary.entries.get(line.key);
+	const ownUnit = unitOf(line, dictionary);
 	const shown = formatAmountInput(
 		line.amount === null ? null : (line.amount * servings) / recipe.servings,
 	);
 	const [amount, setAmount] = useState(shown);
-	const [unit, setUnit] = useState(unitOf(line));
+	const [unit, setUnit] = useState(ownUnit);
 	// The units that add up with the total, then pieces and the line's own unit, which
 	// any ingredient may use: they are listed beside the total on the grocery list.
 	const units = [
-		...new Set([...(entry ? convertibleUnits(entry.unit, entry.count) : []), "pcs", unitOf(line)]),
+		...new Set([...(entry ? convertibleUnits(entry.unit, entry.count) : []), "pcs", ownUnit]),
 	];
 	const number = amount.trim() === "" ? undefined : (parseNumber(amount.trim()) ?? null);
 
@@ -256,7 +258,7 @@ function LineEditor(props: EditorProps & { recipe: Recipe; servings: number }) {
 		event.preventDefault();
 		if (number === null) return;
 		// Untouched: leave it exactly as it was (re-reading a rounded number would change it).
-		if (amount === shown && unit === unitOf(line)) return onDone();
+		if (amount === shown && unit === ownUnit) return onDone();
 		const quantity: { amount?: number; unit?: string } = {};
 		if (number !== undefined) {
 			// Stored for the recipe's own servings; "pcs" is written as no unit.
@@ -319,8 +321,9 @@ type View = { at: "list" } | { at: "edit"; key: string } | { at: "add" };
 
 export function MealChanges(props: Props) {
 	const { recipe, meal, onChange, onReset, header, footer } = props;
+	const dictionary = useApp((s) => s.data.dictionary);
 	const [view, setView] = useState<View>({ at: "list" });
-	const { lines, skipped } = applyChanges(recipe, meal.changes, DATA.dictionary);
+	const { lines, skipped } = applyChanges(recipe, meal.changes, dictionary);
 	const servings = meal.servings ?? recipe.servings;
 	const inMeal = new Set([...lines.map((l) => l.key), ...recipe.lines.map((l) => l.key)]);
 	const back = (

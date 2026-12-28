@@ -17,6 +17,19 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step E: household recipes (started 2026-12-28)
+
+[`ROADMAP.md`](ROADMAP.md) has what was agreed with the user, and the plan.
+
+**No fixed recipes** (the first pull request; nothing new to see):
+
+- **The recipes and ingredients are part of the store's state** (`data`), beside the plan. Screens
+  read them from there, so they will redraw when the household changes one.
+- **On the server they are passed in**: `handleMcp` takes them as a parameter, and the household
+  has them as `this.data`. `DATA` is read only where the app and the server start.
+- **The tools are made for the recipes there are**, at each request, because the tags and cuisines
+  Claude can ask for come from them. That takes about a third of a millisecond.
+
 ## Roadmap step D, first part: who someone is (2026-12-28)
 
 - **The list is one secret, `PEOPLE`**, read by `src/lib/people.ts`. JSON with a schema (the

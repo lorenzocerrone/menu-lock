@@ -10,7 +10,6 @@
  * What the tools say is in src/lib/assistant.ts.
  */
 import { z } from "zod";
-import { DATA } from "../src/dataset";
 import {
 	type Answer,
 	describeWeek,
@@ -18,6 +17,7 @@ import {
 	searchRecipes,
 	showRecipe,
 } from "../src/lib/assistant";
+import type { Data } from "../src/lib/data";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { facets } from "../src/lib/filters";
@@ -86,113 +86,116 @@ const dayInput = z.string().describe('A date such as 2026-12-29, or "today" or "
 const mealInput = z.string().describe("The planned meal's id, from get_week");
 
 /** When each recipe was last cooked, and what is planned. */
-function datesIn({ shared, recorded }: Look, today: IsoDate) {
+function datesIn({ shared, recorded }: Look, today: IsoDate, data: Data) {
 	const { plan } = shared;
-	const cooked = lastCooked([...recorded, ...cookedBefore(plan, today, DATA)]);
+	const cooked = lastCooked([...recorded, ...cookedBefore(plan, today, data)]);
 	return { cooked, planned: plan, today };
 }
 
-const { tags, cuisines } = facets(DATA.recipes);
-
-const TOOLS: Tool[] = [
-	tool({
-		name: "get_week",
-		title: "See the plan",
-		description:
-			"Shows the household's meal plan in menu.lock from today on: every planned meal with its day, servings, id and what is still to buy for it, and which of the next 7 days are free. It ends with the groceries that are for no day and still to buy, if there are any: they belong in the answer to what there is still to buy. Also says what day today is.",
-		input: z.strictObject({}),
-		annotations: READS,
-		run: async (_, household, today) => describeWeek((await household.look()).shared, today, DATA),
-	}),
-	tool({
-		name: "search_recipes",
-		title: "Find recipes",
-		description:
-			"Finds recipes in the household's collection in menu.lock. Everything given must fit; with nothing given it lists them all. For each: time, servings, tags, id, when it was last cooked and when it is planned. get_recipe has the ingredients and steps.",
-		input: z.strictObject({
-			words: z.string().optional().describe("Words in the title or description, in English"),
-			ingredients: z
-				.array(z.string().trim().min(1))
-				.optional()
-				.describe('Ingredients the recipe must all have, in English, such as "chicken" or "leek"'),
-			max_minutes: z
-				.number()
-				.positive()
-				.optional()
-				.describe("The most minutes, preparing and cooking together"),
-			tags: z.array(z.enum(tags)).optional().describe("Tags the recipe must all have"),
-			cuisine: z.enum(cuisines).optional(),
-			vegetarian: z
-				.boolean()
-				.optional()
-				.describe("true: only without meat and fish; false: only with"),
+/** The tools for these recipes: which tags and cuisines can be asked for depends on them. */
+function toolsFor(data: Data): Tool[] {
+	const { tags, cuisines } = facets(data.recipes);
+	return [
+		tool({
+			name: "get_week",
+			title: "See the plan",
+			description:
+				"Shows the household's meal plan in menu.lock from today on: every planned meal with its day, servings, id and what is still to buy for it, and which of the next 7 days are free. It ends with the groceries that are for no day and still to buy, if there are any: they belong in the answer to what there is still to buy. Also says what day today is.",
+			input: z.strictObject({}),
+			annotations: READS,
+			run: async (_, household, today) =>
+				describeWeek((await household.look()).shared, today, data),
 		}),
-		annotations: READS,
-		run: async (search, household, today) =>
-			searchRecipes(search, datesIn(await household.look(), today), DATA),
-	}),
-	tool({
-		name: "get_recipe",
-		title: "Read a recipe",
-		description:
-			"Shows one recipe from menu.lock with all its ingredients, amounts and steps. The amounts are for the servings asked for.",
-		input: z.strictObject({
-			recipe: z.string().describe("The recipe's id, from search_recipes"),
-			servings: servings.describe("For how many; the recipe's own number if absent"),
+		tool({
+			name: "search_recipes",
+			title: "Find recipes",
+			description:
+				"Finds recipes in the household's collection in menu.lock. Everything given must fit; with nothing given it lists them all. For each: time, servings, tags, id, when it was last cooked and when it is planned. get_recipe has the ingredients and steps.",
+			input: z.strictObject({
+				words: z.string().optional().describe("Words in the title or description, in English"),
+				ingredients: z
+					.array(z.string().trim().min(1))
+					.optional()
+					.describe(
+						'Ingredients the recipe must all have, in English, such as "chicken" or "leek"',
+					),
+				max_minutes: z
+					.number()
+					.positive()
+					.optional()
+					.describe("The most minutes, preparing and cooking together"),
+				tags: z.array(z.enum(tags)).optional().describe("Tags the recipe must all have"),
+				cuisine: z.enum(cuisines).optional(),
+				vegetarian: z
+					.boolean()
+					.optional()
+					.describe("true: only without meat and fish; false: only with"),
+			}),
+			annotations: READS,
+			run: async (search, household, today) =>
+				searchRecipes(search, datesIn(await household.look(), today, data), data),
 		}),
-		annotations: READS,
-		run: async ({ recipe, servings }, household, today) =>
-			showRecipe(recipe, servings, datesIn(await household.look(), today), DATA),
-	}),
-	tool({
-		name: "add_meals",
-		title: "Add meals to the plan",
-		description:
-			"Adds recipes to days of the household's meal plan in menu.lock; everyone in the household sees it at once, and the grocery list follows. For meals the person named, add them straight away and say what was added. For meals you chose, suggest them first and add them when the person agrees. A recipe goes on a day only once: for more of it, raise the servings with update_meal. If one meal can't be added, none is.",
-		input: z.strictObject({
-			meals: z
-				.array(
-					z.strictObject({
-						recipe: z.string().describe("The recipe's id, from search_recipes"),
-						day: dayInput,
-						servings: servings.describe("For how many; the recipe's own number if absent"),
-					}),
-				)
-				.min(1)
-				.max(50),
+		tool({
+			name: "get_recipe",
+			title: "Read a recipe",
+			description:
+				"Shows one recipe from menu.lock with all its ingredients, amounts and steps. The amounts are for the servings asked for.",
+			input: z.strictObject({
+				recipe: z.string().describe("The recipe's id, from search_recipes"),
+				servings: servings.describe("For how many; the recipe's own number if absent"),
+			}),
+			annotations: READS,
+			run: async ({ recipe, servings }, household, today) =>
+				showRecipe(recipe, servings, datesIn(await household.look(), today, data), data),
 		}),
-		annotations: ADDS,
-		run: ({ meals }, household, today) => household.change({ do: "add", meals }, today),
-	}),
-	tool({
-		name: "update_meal",
-		title: "Move a meal or change its servings",
-		description:
-			"Gives a planned meal in menu.lock another day, other servings, or both. An extra on a day can only move.",
-		input: z.strictObject({
-			meal: mealInput,
-			day: dayInput.optional(),
-			servings: servings.describe("For how many from now on, not how many more"),
+		tool({
+			name: "add_meals",
+			title: "Add meals to the plan",
+			description:
+				"Adds recipes to days of the household's meal plan in menu.lock; everyone in the household sees it at once, and the grocery list follows. For meals the person named, add them straight away and say what was added. For meals you chose, suggest them first and add them when the person agrees. A recipe goes on a day only once: for more of it, raise the servings with update_meal. If one meal can't be added, none is.",
+			input: z.strictObject({
+				meals: z
+					.array(
+						z.strictObject({
+							recipe: z.string().describe("The recipe's id, from search_recipes"),
+							day: dayInput,
+							servings: servings.describe("For how many; the recipe's own number if absent"),
+						}),
+					)
+					.min(1)
+					.max(50),
+			}),
+			annotations: ADDS,
+			run: ({ meals }, household, today) => household.change({ do: "add", meals }, today),
 		}),
-		annotations: CHANGES,
-		run: (change, household, today) => household.change({ do: "update", ...change }, today),
-	}),
-	tool({
-		name: "remove_meal",
-		title: "Remove a meal from the plan",
-		description:
-			"Takes one planned meal, or an extra on a day, off the plan in menu.lock. One meal the person named, without ingredient changes: remove it straight away. Before removing more than one meal, also when asked to clear the plan, or a meal that get_week shows as changed, always ask first: say which meals would go, with their ingredient changes, and remove them only when the person agrees. Adding a recipe again doesn't bring its ingredient changes back.",
-		input: z.strictObject({ meal: mealInput }),
-		annotations: CHANGES,
-		run: ({ meal }, household, today) => household.change({ do: "remove", meal }, today),
-	}),
-];
+		tool({
+			name: "update_meal",
+			title: "Move a meal or change its servings",
+			description:
+				"Gives a planned meal in menu.lock another day, other servings, or both. An extra on a day can only move.",
+			input: z.strictObject({
+				meal: mealInput,
+				day: dayInput.optional(),
+				servings: servings.describe("For how many from now on, not how many more"),
+			}),
+			annotations: CHANGES,
+			run: (change, household, today) => household.change({ do: "update", ...change }, today),
+		}),
+		tool({
+			name: "remove_meal",
+			title: "Remove a meal from the plan",
+			description:
+				"Takes one planned meal, or an extra on a day, off the plan in menu.lock. One meal the person named, without ingredient changes: remove it straight away. Before removing more than one meal, also when asked to clear the plan, or a meal that get_week shows as changed, always ask first: say which meals would go, with their ingredient changes, and remove them only when the person agrees. Adding a recipe again doesn't bring its ingredient changes back.",
+			input: z.strictObject({ meal: mealInput }),
+			annotations: CHANGES,
+			run: ({ meal }, household, today) => household.change({ do: "remove", meal }, today),
+		}),
+	];
+}
 
 /** The tools as an AI app is told about them. */
-const LISTED = TOOLS.map(({ run: _, input, ...about }) => ({
-	...about,
-	inputSchema: z.toJSONSchema(input),
-}));
+const listed = (tools: Tool[]) =>
+	tools.map(({ run: _, input, ...about }) => ({ ...about, inputSchema: z.toJSONSchema(input) }));
 
 const messageSchema = z.object({
 	jsonrpc: z.literal("2.0"),
@@ -209,6 +212,7 @@ async function reply(
 	method: string,
 	params: Record<string, unknown>,
 	caller: Caller,
+	data: Data,
 	today: IsoDate,
 ): Promise<Reply> {
 	switch (method) {
@@ -225,9 +229,9 @@ async function reply(
 		case "ping":
 			return { result: {} };
 		case "tools/list":
-			return { result: { tools: LISTED } };
+			return { result: { tools: listed(toolsFor(data)) } };
 		case "tools/call":
-			return call(params, caller, today);
+			return call(params, caller, data, today);
 		default:
 			return failed(-32601, "Method not found");
 	}
@@ -237,9 +241,10 @@ async function reply(
 async function call(
 	params: Record<string, unknown>,
 	caller: Caller,
+	data: Data,
 	today: IsoDate,
 ): Promise<Reply> {
-	const wanted = TOOLS.find(({ name }) => name === params.name);
+	const wanted = toolsFor(data).find(({ name }) => name === params.name);
 	if (!wanted) return failed(-32602, "Unknown tool");
 	const input = wanted.input.safeParse(params.arguments ?? {});
 	const answer: Answer =
@@ -260,10 +265,15 @@ const json = (body: Reply, id: string | number | null, status = 200) =>
 	);
 
 /**
- * Answers one MCP request at `now` (ms). Someone who isn't on the list can connect too: an
- * AI app shows a tool's answer, but calls a refused connection broken.
+ * Answers one MCP request about the recipes in `data`, at `now` (ms). Someone who isn't on
+ * the list can connect too: an AI app shows a tool's answer, but calls a refused connection broken.
  */
-export async function handleMcp(request: Request, caller: Caller, now: number): Promise<Response> {
+export async function handleMcp(
+	request: Request,
+	caller: Caller,
+	data: Data,
+	now: number,
+): Promise<Response> {
 	if (request.method !== "POST")
 		return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
 	// Another site could otherwise use the visitor's login. Browsers ask first before
@@ -285,5 +295,5 @@ export async function handleMcp(request: Request, caller: Caller, now: number): 
 	// Something it only tells us: nothing to answer.
 	if (id === undefined || method === undefined) return new Response(null, { status: 202 });
 	const today = isoDateIn(new Date(now), TIME_ZONE);
-	return json(await reply(method, params, caller, today), id);
+	return json(await reply(method, params, caller, data, today), id);
 }

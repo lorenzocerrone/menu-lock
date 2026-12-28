@@ -1,7 +1,6 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { DATA } from "../dataset";
 import {
 	activeCount,
 	activeOptions,
@@ -48,12 +47,13 @@ export function RecipesPage() {
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
 	const planned = useMemo(() => recipeDates(plan), [plan]);
-	const recipes = filterRecipes(DATA.recipes, query);
+	const all = useApp((s) => s.data.recipes);
+	const recipes = filterRecipes(all, query);
 	const active = activeOptions(query);
 
 	return (
 		<>
-			<PageTitle caption={formatShown(recipes.length, DATA.recipes.length)}>Recipes</PageTitle>
+			<PageTitle caption={formatShown(recipes.length, all.length)}>Recipes</PageTitle>
 			<div className="flex gap-2">
 				<input
 					type="search"
@@ -137,7 +137,7 @@ export function RecipesPage() {
 					</>
 				}
 			>
-				<RecipeFilters recipes={DATA.recipes} query={query} onChange={setQuery} />
+				<RecipeFilters recipes={all} query={query} onChange={setQuery} />
 			</Sheet>
 		</>
 	);

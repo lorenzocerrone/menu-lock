@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
 import { memo, useState } from "react";
-import { DATA } from "../dataset";
 import type { IsoDate } from "../lib/dates";
 import {
 	formatCleared,
@@ -51,6 +50,7 @@ function Extras() {
 	const addExtra = useApp((s) => s.addExtra);
 	const removeExtra = useApp((s) => s.removeExtra);
 	const removeMeal = useApp((s) => s.removeMeal);
+	const dictionary = useApp((s) => s.data.dictionary);
 	// The extras on a day that are to be bought, with where they are.
 	const planned = plannedDates(plan).flatMap((date) =>
 		day(plan, date).flatMap((meal) =>
@@ -75,7 +75,7 @@ function Extras() {
 			{rows.length > 0 ? (
 				<ul aria-label="Extras" className="mt-3">
 					{rows.map(({ id, item, when, remove }) => {
-						const { name, quantity } = formatExtra(item, DATA.dictionary);
+						const { name, quantity } = formatExtra(item, dictionary);
 						return (
 							<li key={id} className="flex min-h-11 items-center gap-3 border-rule-soft border-b">
 								<span className="min-w-0 flex-1 truncate">
@@ -103,8 +103,8 @@ function Extras() {
 /** A line is bought or at home: a tap you can feel, a longer one when it was the last to buy. */
 function clear(line: GroceryLine, how: "bought" | "have") {
 	const undo = store.getState().clearLine(line, how);
-	const { grocery } = store.getState();
-	const done = progress(groceryList(store.getState(), DATA), grocery.ticks).left === 0;
+	const after = store.getState();
+	const done = progress(groceryList(after, after.data), after.grocery.ticks).left === 0;
 	navigator.vibrate?.(done ? [10, 50, 25] : 8);
 	// Its extra has left the list, so there is no line to tap again.
 	if (undo) toast(formatCleared(line, how), { label: "Undo", run: undo });
@@ -113,6 +113,7 @@ function clear(line: GroceryLine, how: "bought" | "have") {
 /** The meals the list is for: closed, one line of the receipt's head; open, each with what it still needs. */
 function Meals({ meals }: { meals: readonly { date: IsoDate; meal: RecipeMeal }[] }) {
 	const today = useApp((s) => s.today);
+	const data = useApp((s) => s.data);
 	const needs = useNeeds();
 	const [shown, setShown] = useState(false);
 	const [open, setOpen] = useState<EntryId | null>(null);
@@ -146,7 +147,7 @@ function Meals({ meals }: { meals: readonly { date: IsoDate; meal: RecipeMeal }[
 										{formatDayShort(date, today)}
 									</span>
 									<span className="min-w-0 flex-1 truncate font-sans text-base">
-										{mealTitle(meal)}
+										{mealTitle(meal, data)}
 									</span>
 									<span className={`shrink-0 ${left > 0 ? "text-sienna" : "text-muted"}`}>
 										<span aria-hidden="true">{left > 0 ? left : "✓"} ›</span>

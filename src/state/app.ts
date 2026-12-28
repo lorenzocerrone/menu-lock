@@ -54,12 +54,13 @@ export function useGrocery(): { aisles: GroceryAisle[]; left: number; total: num
 	const plan = useApp((s) => s.plan);
 	const grocery = useApp((s) => s.grocery);
 	const today = useApp((s) => s.today);
+	const data = useApp((s) => s.data);
 	// A tick changes `grocery` but not the list: the lines stay the same objects,
 	// so only the ticked row re-renders.
 	const range = grocery.range;
 	const aisles = useMemo(
-		() => groceryList({ plan, grocery: { ticks: NO_TICKS, range }, today }, DATA),
-		[plan, range, today],
+		() => groceryList({ plan, grocery: { ticks: NO_TICKS, range }, today }, data),
+		[plan, range, today, data],
 	);
 	const { ticks } = grocery;
 	return useMemo(() => ({ aisles, ...progress(aisles, ticks) }), [aisles, ticks]);
@@ -70,7 +71,8 @@ export function useNeeds(): ReadonlyMap<EntryId, readonly Need[]> {
 	const plan = useApp((s) => s.plan);
 	const ticks = useApp((s) => s.grocery.ticks);
 	const today = useApp((s) => s.today);
-	return useMemo(() => mealNeeds(plan, ticks, today, DATA), [plan, ticks, today]);
+	const data = useApp((s) => s.data);
+	return useMemo(() => mealNeeds(plan, ticks, today, data), [plan, ticks, today, data]);
 }
 
 /** How much of the whole plan, extras too, is left to buy. */
@@ -78,8 +80,9 @@ export function usePlanProgress(): { left: number; total: number } {
 	const plan = useApp((s) => s.plan);
 	const ticks = useApp((s) => s.grocery.ticks);
 	const today = useApp((s) => s.today);
+	const data = useApp((s) => s.data);
 	return useMemo(
-		() => progress(groceryList({ plan, grocery: { ticks, range: "all" }, today }, DATA), ticks),
-		[plan, ticks, today],
+		() => progress(groceryList({ plan, grocery: { ticks, range: "all" }, today }, data), ticks),
+		[plan, ticks, today, data],
 	);
 }
