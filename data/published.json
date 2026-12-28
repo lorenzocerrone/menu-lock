@@ -1,0 +1,640 @@
+{
+  "recipes": [
+    "affogato",
+    "asian_beef_broccoli_rice",
+    "beef_pizzaiola",
+    "beef_stew_wine_olives",
+    "carbonara",
+    "chicken_thighs_bacon_mustard",
+    "fennel_orange_salad",
+    "grilled_zucchini_mint",
+    "guacamole",
+    "hummus",
+    "lasagna",
+    "lemon_chicken_scaloppine",
+    "meatballs_in_tomato_sauce",
+    "orecchiette_turnip_greens_sausage",
+    "panna_cotta",
+    "panzanella",
+    "pasta_alla_norma",
+    "pasta_amatriciana",
+    "pasta_asparagus_guanciale",
+    "pasta_cherry_tomatoes_mozzarella",
+    "pasta_pesto",
+    "pasta_sugo_finto",
+    "peperonata",
+    "pork_loin_white_wine",
+    "prosciutto_breadsticks",
+    "pumpkin_sausage_risotto",
+    "radicchio_gorgonzola_walnut_risotto",
+    "radicchio_speck_risotto",
+    "ricotta_lemon_cake",
+    "roast_potatoes_rosemary",
+    "rocket_pear_parmesan_salad",
+    "saffron_risotto",
+    "sauteed_spinach",
+    "spaghetti_anchovies_taralli",
+    "tiramisu",
+    "tomato_bruschetta",
+    "tzatziki",
+    "wrap_tomato_feta_onion",
+    "wrap_tomato_yogurt_chicken"
+  ],
+  "ingredients": {
+    "tomato": {
+      "unit": "g",
+      "perPiece": 120
+    },
+    "cucumber": {
+      "unit": "g",
+      "perPiece": 300
+    },
+    "red_onion": {
+      "unit": "g",
+      "perPiece": 100
+    },
+    "onion": {
+      "unit": "g",
+      "perPiece": 150
+    },
+    "garlic": {
+      "unit": "g",
+      "label": "clove",
+      "perPiece": 4
+    },
+    "olives": {
+      "unit": "g"
+    },
+    "banana": {
+      "unit": "pcs"
+    },
+    "chives": {
+      "unit": "g"
+    },
+    "basil": {
+      "unit": "g"
+    },
+    "lettuce": {
+      "unit": "g"
+    },
+    "bell_pepper": {
+      "unit": "g",
+      "perPiece": 150
+    },
+    "broccoli": {
+      "unit": "g"
+    },
+    "scallion": {
+      "unit": "g",
+      "perPiece": 15
+    },
+    "zucchini": {
+      "unit": "g",
+      "perPiece": 200
+    },
+    "spinach": {
+      "unit": "g"
+    },
+    "mushrooms": {
+      "unit": "g"
+    },
+    "potato": {
+      "unit": "g",
+      "perPiece": 200
+    },
+    "lemon": {
+      "unit": "pcs"
+    },
+    "lime": {
+      "unit": "pcs"
+    },
+    "ginger": {
+      "unit": "g",
+      "label": "thumb",
+      "perPiece": 20
+    },
+    "rosemary": {
+      "unit": "g",
+      "label": "sprig",
+      "perPiece": 2
+    },
+    "cherry_tomatoes": {
+      "unit": "g"
+    },
+    "parsley": {
+      "unit": "g"
+    },
+    "carrot": {
+      "unit": "g",
+      "perPiece": 80
+    },
+    "celery": {
+      "unit": "g",
+      "label": "stalk",
+      "perPiece": 40
+    },
+    "turnip_greens": {
+      "unit": "g"
+    },
+    "asparagus": {
+      "unit": "g"
+    },
+    "eggplant": {
+      "unit": "g",
+      "perPiece": 300
+    },
+    "radicchio": {
+      "unit": "g",
+      "label": "head",
+      "perPiece": 300
+    },
+    "pumpkin": {
+      "unit": "g"
+    },
+    "green_beans": {
+      "unit": "g"
+    },
+    "mint": {
+      "unit": "g"
+    },
+    "fennel": {
+      "unit": "g",
+      "perPiece": 300
+    },
+    "orange": {
+      "unit": "pcs"
+    },
+    "rocket": {
+      "unit": "g"
+    },
+    "pear": {
+      "unit": "pcs"
+    },
+    "avocado": {
+      "unit": "pcs"
+    },
+    "cilantro": {
+      "unit": "g"
+    },
+    "mixed_berries": {
+      "unit": "g"
+    },
+    "guanciale": {
+      "unit": "g"
+    },
+    "ground_beef": {
+      "unit": "g"
+    },
+    "chicken_breast": {
+      "unit": "g"
+    },
+    "sausage": {
+      "unit": "pcs",
+      "perPiece": 70
+    },
+    "ground_pork": {
+      "unit": "g"
+    },
+    "speck": {
+      "unit": "g"
+    },
+    "pork_loin": {
+      "unit": "g"
+    },
+    "chicken_thigh": {
+      "unit": "g",
+      "label": "thigh",
+      "perPiece": 120
+    },
+    "bacon": {
+      "unit": "g"
+    },
+    "beef_steak": {
+      "unit": "g"
+    },
+    "stewing_beef": {
+      "unit": "g"
+    },
+    "prosciutto": {
+      "unit": "g"
+    },
+    "salmon": {
+      "unit": "g",
+      "label": "fillet",
+      "perPiece": 125
+    },
+    "anchovies": {
+      "unit": "g"
+    },
+    "egg": {
+      "unit": "pcs",
+      "perPiece": 55
+    },
+    "pecorino": {
+      "unit": "g"
+    },
+    "butter": {
+      "unit": "g"
+    },
+    "feta": {
+      "unit": "g"
+    },
+    "milk": {
+      "unit": "ml"
+    },
+    "mozzarella": {
+      "unit": "g"
+    },
+    "cheddar": {
+      "unit": "g"
+    },
+    "greek_yogurt": {
+      "unit": "g"
+    },
+    "parmesan": {
+      "unit": "g"
+    },
+    "ricotta": {
+      "unit": "g"
+    },
+    "ricotta_salata": {
+      "unit": "g"
+    },
+    "gorgonzola": {
+      "unit": "g"
+    },
+    "mascarpone": {
+      "unit": "g"
+    },
+    "cream": {
+      "unit": "ml"
+    },
+    "spaghetti": {
+      "unit": "g"
+    },
+    "oats": {
+      "unit": "g"
+    },
+    "rice": {
+      "unit": "g"
+    },
+    "short_pasta": {
+      "unit": "g"
+    },
+    "orzo": {
+      "unit": "g"
+    },
+    "arborio_rice": {
+      "unit": "g"
+    },
+    "egg_noodles": {
+      "unit": "g"
+    },
+    "bucatini": {
+      "unit": "g"
+    },
+    "orecchiette": {
+      "unit": "g"
+    },
+    "lasagna_sheets": {
+      "unit": "g"
+    },
+    "pizza_dough": {
+      "unit": "g"
+    },
+    "tortilla": {
+      "unit": "pcs"
+    },
+    "flour": {
+      "unit": "g"
+    },
+    "taralli": {
+      "unit": "g"
+    },
+    "breadcrumbs": {
+      "unit": "g"
+    },
+    "ladyfingers": {
+      "unit": "g"
+    },
+    "rustic_bread": {
+      "unit": "g",
+      "label": "slice",
+      "perPiece": 40
+    },
+    "breadsticks": {
+      "unit": "g"
+    },
+    "lentils": {
+      "unit": "g"
+    },
+    "tofu": {
+      "unit": "g"
+    },
+    "chickpeas": {
+      "unit": "pcs",
+      "label": "can",
+      "perPiece": 400
+    },
+    "black_beans": {
+      "unit": "pcs",
+      "label": "can",
+      "perPiece": 400
+    },
+    "sugar": {
+      "unit": "g"
+    },
+    "baking_powder": {
+      "unit": "g"
+    },
+    "soy_sauce": {
+      "unit": "ml"
+    },
+    "miso_paste": {
+      "unit": "g"
+    },
+    "coconut_milk": {
+      "unit": "ml",
+      "label": "can",
+      "perPiece": 400
+    },
+    "chopped_tomatoes": {
+      "unit": "pcs",
+      "label": "can",
+      "perPiece": 400
+    },
+    "wakame": {
+      "unit": "g"
+    },
+    "tomato_paste": {
+      "unit": "g"
+    },
+    "peanut_butter": {
+      "unit": "g"
+    },
+    "peeled_tomatoes": {
+      "unit": "pcs",
+      "label": "can",
+      "perPiece": 400
+    },
+    "tomato_passata": {
+      "unit": "ml"
+    },
+    "white_wine": {
+      "unit": "ml"
+    },
+    "red_wine": {
+      "unit": "ml"
+    },
+    "pine_nuts": {
+      "unit": "g"
+    },
+    "walnuts": {
+      "unit": "g"
+    },
+    "mustard": {
+      "unit": "g"
+    },
+    "capers": {
+      "unit": "g"
+    },
+    "espresso": {
+      "unit": "ml"
+    },
+    "cocoa_powder": {
+      "unit": "g"
+    },
+    "gelatin": {
+      "unit": "g",
+      "label": "sheet",
+      "perPiece": 2
+    },
+    "vanilla_extract": {
+      "unit": "ml"
+    },
+    "tahini": {
+      "unit": "g"
+    },
+    "tortilla_chips": {
+      "unit": "g"
+    },
+    "peas": {
+      "unit": "g"
+    },
+    "vanilla_ice_cream": {
+      "unit": "g",
+      "label": "scoop",
+      "perPiece": 60
+    },
+    "black_pepper": {
+      "unit": "g"
+    },
+    "salt": {
+      "unit": "g"
+    },
+    "oregano": {
+      "unit": "g"
+    },
+    "curry_powder": {
+      "unit": "g"
+    },
+    "olive_oil": {
+      "unit": "ml"
+    },
+    "sesame_oil": {
+      "unit": "ml"
+    },
+    "honey": {
+      "unit": "g"
+    },
+    "vegetable_broth": {
+      "unit": "ml"
+    },
+    "cumin": {
+      "unit": "g"
+    },
+    "paprika": {
+      "unit": "g"
+    },
+    "chili_flakes": {
+      "unit": "g"
+    },
+    "vegetable_oil": {
+      "unit": "ml"
+    },
+    "nutmeg": {
+      "unit": "g"
+    },
+    "saffron": {
+      "unit": "pcs",
+      "label": "sachet",
+      "perPiece": 0.125
+    },
+    "red_wine_vinegar": {
+      "unit": "ml"
+    },
+    "balsamic_vinegar": {
+      "unit": "ml"
+    },
+    "toilet_paper": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "paper_towels": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "tissues": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "napkins": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "dish_soap": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "dishwasher_tablets": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "dishwasher_salt": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "rinse_aid": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "laundry_detergent": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "fabric_softener": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "sponges": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "cleaning_cloths": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "bin_bags": {
+      "unit": "pcs",
+      "label": "roll"
+    },
+    "compost_bags": {
+      "unit": "pcs",
+      "label": "roll"
+    },
+    "all_purpose_cleaner": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "bathroom_cleaner": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "toilet_cleaner": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "glass_cleaner": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "descaler": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "bleach": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "baking_paper": {
+      "unit": "pcs",
+      "label": "roll"
+    },
+    "aluminium_foil": {
+      "unit": "pcs",
+      "label": "roll"
+    },
+    "cling_film": {
+      "unit": "pcs",
+      "label": "roll"
+    },
+    "freezer_bags": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "hand_soap": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "shower_gel": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "shampoo": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "conditioner": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "toothpaste": {
+      "unit": "pcs",
+      "label": "tube"
+    },
+    "toothbrush": {
+      "unit": "pcs"
+    },
+    "dental_floss": {
+      "unit": "pcs"
+    },
+    "deodorant": {
+      "unit": "pcs"
+    },
+    "razor_blades": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "cotton_buds": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "cotton_pads": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "sanitary_pads": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "tampons": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "sunscreen": {
+      "unit": "pcs",
+      "label": "bottle"
+    },
+    "plasters": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "batteries": {
+      "unit": "pcs",
+      "label": "pack"
+    },
+    "light_bulb": {
+      "unit": "pcs"
+    }
+  }
+}

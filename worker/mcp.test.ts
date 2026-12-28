@@ -2,18 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DATA } from "../src/dataset";
 import type { Edit } from "../src/lib/edits";
 import { applyEdit, type Shared } from "../src/lib/edits";
-import { NO_OWN, type Own } from "../src/lib/own";
+import { NO_OWN, type Own, withOwn } from "../src/lib/own";
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { planChange } from "../src/lib/planning";
+import { planVersion, type Version } from "../src/lib/recipeChanges";
 import { type HouseholdTools, handleMcp, type Look } from "./mcp";
 
 /** Just after midnight in Zurich, still the 27th in UTC. */
 const NOW = Date.UTC(2026, 11, 27, 23, 30);
 const NOTHING: Shared = { plan: EMPTY_PLAN, ticks: {}, purchases: [] };
 let own: Own = NO_OWN;
+/** Of the one recipe a test changes. */
+let versions: Version[] = [];
 let household: Look = { shared: NOTHING, recorded: [] };
 beforeEach(() => {
 	own = NO_OWN;
+	versions = [];
 	household = { shared: NOTHING, recorded: [] };
 });
 const plan = (...edits: Edit[]) => {
@@ -26,6 +30,18 @@ const JSON_TYPE = { "Content-Type": "application/json" };
 const tools: HouseholdTools = {
 	recipes: async () => own,
 	look: async () => household,
+	versions: async () => versions,
+	changeRecipe: async (wish, person, today) => {
+		const { data } = withOwn(DATA, own);
+		const { plan } = household.shared;
+		const now = { shared: DATA, data, versionsOf: () => versions, plan, today };
+		const { save, edits: _, ...answer } = planVersion(wish, now);
+		if (save) {
+			versions = [...versions, { ...save, date: today, by: person }];
+			own = { ...own, rev: `${save.version}`, recipes: [save] };
+		}
+		return answer;
+	},
 	change: async (wanted, today) => {
 		const { edits, ...answer } = planChange(wanted, household.shared, today, DATA, () => "new");
 		plan(...edits);
@@ -113,6 +129,50 @@ describe("the MCP address", () => {
 		tools.recipes = recipes;
 	});
 
+	it("changes a recipe for good, for the person who is signed in, and back", async () => {
+		const read = async () => {
+			const { text } = await use("get_recipe", { recipe: "carbonara", to_change: true });
+			return JSON.parse(text.slice(text.lastIndexOf("\n") + 1));
+		};
+		const recipe = await read();
+		recipe.ingredients[1].amount = 200;
+		const saved = await use("change_recipe", { version: 0, recipe });
+		expect(saved.text).toContain("Guanciale 150 g → 200 g");
+		expect(versions).toMatchObject([{ version: 1, by: "ada" }]);
+		expect((await use("get_recipe", { recipe: "carbonara" })).text).toMatch(
+			/the household's own version 1 · id carbonara/,
+		);
+		expect((await use("recipe_history", { recipe: "carbonara" })).text).toContain("· ada ·");
+		const old = await use("recipe_history", { recipe: "carbonara", version: 0 });
+		expect(old.text).toContain('"amount":150');
+		expect((await use("recipe_history", { recipe: "carbonara", version: 9 })).isError).toBe(true);
+
+		await use("restore_recipe", { recipe: "carbonara", version: 0 });
+		expect((await read()).ingredients[1].amount).toBe(150);
+		// Who did it can't be said, and a picture can't be set.
+		for (const more of [{ person: "zoe" }, { recipe: { ...recipe, image: "x.svg" } }])
+			expect((await use("change_recipe", { version: 2, recipe, ...more })).isError).toBe(true);
+		expect(versions).toHaveLength(2);
+	});
+
+	it("says when the household's own version can't be read", async () => {
+		own = { ...own, recipes: [{ id: "carbonara", version: 3, hidden: false, recipe: "{" }] };
+		const { text } = await use("get_recipe", { recipe: "carbonara", to_change: true });
+		expect(text).toContain("version 3 can't be read");
+		expect(text).toContain("Version 3, as change_recipe takes it");
+	});
+
+	it("says so when a tool fails, instead of breaking the connection", async () => {
+		const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+		const { versions } = tools;
+		tools.versions = () => Promise.reject(new Error("no such method"));
+		const { text, isError } = await use("recipe_history", { recipe: "carbonara" });
+		expect(isError).toBe(true);
+		expect(text).toContain("try again");
+		tools.versions = versions;
+		quiet.mockRestore();
+	});
+
 	it("lists its tools, with what they take, and says which ones change something", async () => {
 		const { tools } = (await send(ask("tools/list"))).answer.result;
 		type Listed = {
@@ -129,6 +189,10 @@ describe("the MCP address", () => {
 			["get_week", true, false, undefined],
 			["search_recipes", true, false, undefined],
 			["get_recipe", true, false, undefined],
+			["find_ingredients", true, false, undefined],
+			["change_recipe", false, false, true],
+			["recipe_history", true, false, undefined],
+			["restore_recipe", false, false, true],
 			["add_meals", false, false, true],
 			["update_meal", false, true, true],
 			["remove_meal", false, true, true],

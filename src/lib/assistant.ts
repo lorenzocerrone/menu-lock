@@ -207,6 +207,8 @@ export function showRecipe(
 	servings: number | undefined,
 	dates: Dates,
 	data: Data,
+	/** Which version it is, in words. */
+	version = "",
 ): Answer {
 	const recipe = findRecipe(name, data);
 	if (!recipe) return failed(noSuchRecipe(name, data));
@@ -223,6 +225,7 @@ export function showRecipe(
 		recipe.vegetarian ? "vegetarian" : "",
 		recipe.tags.join(", "),
 		...datesOf(recipe, dates),
+		version,
 		`id ${recipe.id}`,
 	];
 	const text = [

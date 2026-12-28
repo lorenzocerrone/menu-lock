@@ -159,3 +159,30 @@ test("a meal an AI app adds shows on both phones without touching them", async (
 	expect(await response.text()).toContain("Added: Pasta with Pesto, serves 3");
 	for (const phone of [a, b]) await expect(pesto(phone)).toBeVisible();
 });
+
+test("a recipe changed for good through an AI app changes on both phones, and back", async () => {
+	const use = async (name: string, args: object): Promise<string> => {
+		const response = await a.page.request.post("/api/mcp", {
+			data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+		});
+		return (await response.json()).result.content[0].text;
+	};
+	await a.page.goto("/#/recipe/hummus");
+	await b.page.goto("/#/recipes");
+	const text = await use("get_recipe", { recipe: "hummus", to_change: true });
+	const recipe = JSON.parse(text.slice(text.lastIndexOf("\n") + 1));
+	const changed = { ...recipe, title: "Our Hummus", servings: recipe.servings + 1 };
+	expect(await use("change_recipe", { version: 0, recipe: changed })).toContain("Saved Our Hummus");
+	const title = ({ page }: Phone) => page.getByRole("heading", { name: "Our Hummus" });
+	for (const phone of [a, b]) await expect(title(phone)).toBeVisible();
+
+	// It is on the phone: there after a restart, before the server has said anything.
+	await b.page.route("**/api/**", (route) => route.abort());
+	await b.page.routeWebSocket("**/api/household*", (socket) => socket.close());
+	await b.page.reload();
+	await expect(title(b)).toBeVisible();
+	await b.page.unrouteAll();
+
+	expect(await use("restore_recipe", { recipe: "hummus", version: 0 })).toContain("Back to the");
+	await expect(a.page.getByRole("heading", { name: "Hummus", exact: true })).toBeVisible();
+});

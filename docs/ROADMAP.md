@@ -12,8 +12,8 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
 the rest waits until a later step needs it. A, B, C, P and the names of D are done.
-**Now: E**, in five pull requests; the first is live, the second (storing recipes and
-sending them to the phones) is made. Several households wait until someone wants to join
+**Now: E**, in five pull requests; the first two are live, the third (changing a
+recipe through Claude, its history, going back) is made. Several households wait until someone wants to join
 (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
@@ -446,10 +446,10 @@ ingredient. The checks and the steps of the `add-recipe` skill are the model for
 
 1. The screens and the server stop reading the fixed `DATA`. Made; `decisions.md` says how.
 2. Storing the recipes with their versions, sending, keeping and reading them. Nothing can make one
-   yet. Made; `decisions.md` says how. Still to do in 3: writing a version and telling the phones
-   (`readRecipes` runs only when the household wakes), and the test that guards the shared ingredients.
-3. Through Claude: change a recipe, see its history, go back.
-4. Through Claude: new recipes, own ingredients, hiding.
+   yet. Made; `decisions.md` says how.
+3. Through Claude: change a recipe, see its history, go back. Made; `decisions.md` says how.
+4. Through Claude: new recipes, own ingredients, hiding. `add_meals` must then refuse a hidden recipe
+   (it is still in `recipeById`), and the ids and keys of `writtenSchema` allow a hyphen.
 5. What the app shows, after mock-ups.
 
 **Once there are household recipes, don't go back further than 2.** Tried: the server before it

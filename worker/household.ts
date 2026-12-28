@@ -8,7 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 import { DATA } from "../src/dataset";
 import type { Answer } from "../src/lib/assistant";
 import type { Data } from "../src/lib/data";
-import type { IsoDate } from "../src/lib/dates";
+import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
 import {
@@ -23,14 +23,15 @@ import {
 	withoutTickedExtras,
 } from "../src/lib/household";
 import { NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
-import { isListed, type People, readPeople } from "../src/lib/people";
+import { isListed, nameOf, type People, readPeople } from "../src/lib/people";
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
+import { planVersion, type RecipeWish, type Version } from "../src/lib/recipeChanges";
 import { NO_TICKS } from "../src/lib/ticks";
 import { newId } from "../src/state/newId";
 import { type Env, HISTORY, PERSON, PURCHASES } from "./handle";
-import type { Look } from "./mcp";
+import { type Look, TIME_ZONE } from "./mcp";
 
 /** Far more than any plan; a stored row may be 2 MB. */
 const MAX_STATE = 1_000_000;
@@ -145,8 +146,77 @@ export class Household extends DurableObject<Env> {
 		return answer;
 	}
 
+	/**
+	 * What a tool for AI apps changes in a recipe, for good (mcp.ts). The version, and what goes with
+	 * it on the plan, are saved together or not at all, and sent together.
+	 */
+	changeRecipe(wish: RecipeWish, person: string, today: IsoDate): Answer {
+		const { data } = this;
+		const { plan } = this.read().shared;
+		const versionsOf = (id: string) => this.versions(id);
+		const planned = planVersion(wish, { shared: DATA, data, versionsOf, plan, today });
+		const { save, edits, ...answer } = planned;
+		if (!save) return answer;
+		const { sql } = this.ctx.storage;
+		try {
+			this.ctx.storage.transactionSync(() => {
+				sql.exec(
+					"INSERT INTO recipe_versions (id, version, at, person, what, hidden, json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+					save.id,
+					save.version,
+					Date.now(),
+					person,
+					save.what,
+					save.hidden ? 1 : 0,
+					save.recipe && JSON.stringify(save.recipe),
+				);
+				this.readRecipes();
+				if (edits.length > 0 && !this.store({ id: newId(), edits }, today))
+					throw new Error("the plan is full");
+			});
+		} catch (error) {
+			this.readRecipes(); // as they were
+			throw error;
+		}
+		this.tell({ ...this.message(), recipes: this.own });
+		return answer;
+	}
+
+	/** The stored versions of a recipe, oldest first. */
+	versions(id: string): Version[] {
+		return this.ctx.storage.sql
+			.exec<{
+				version: number;
+				at: number;
+				person: string;
+				what: string;
+				hidden: number;
+				json: string | null;
+			}>(
+				"SELECT version, at, person, what, hidden, json FROM recipe_versions WHERE id = ? ORDER BY version",
+				id,
+			)
+			.toArray()
+			.map(({ version, at, person, what, hidden, json }) => ({
+				version,
+				date: isoDateIn(new Date(at), TIME_ZONE),
+				by: nameOf(person, this.people),
+				what,
+				hidden: hidden !== 0,
+				recipe: readJson(json),
+			}));
+	}
+
 	/** Stores a new batch and tells every phone; `false` when that would be too much to store. */
 	private apply(batch: WaitingBatch, today: IsoDate): boolean {
+		if (!this.store(batch, today)) return false;
+		// The sender's copy says `done` with the same state that has its change in it.
+		this.tell(this.message(batch.id));
+		return true;
+	}
+
+	/** Stores a new batch, but tells no one. */
+	private store(batch: WaitingBatch, today: IsoDate): boolean {
 		const { id } = batch;
 		const now = Date.now();
 		const { sql } = this.ctx.storage;
@@ -184,17 +254,19 @@ export class Household extends DurableObject<Env> {
 			sql.exec("INSERT INTO batches (id, at) VALUES (?, ?)", id, now);
 			sql.exec("DELETE FROM batches WHERE at < ?", now - REMEMBER_MS);
 		});
+		return true;
+	}
 
-		// The sender's copy says `done` with the same state that has its change in it.
-		const message = JSON.stringify(this.message(id));
+	/** Sends a message to every phone. */
+	private tell(message: ServerMessage): void {
+		const text = JSON.stringify(message);
 		for (const socket of this.ctx.getWebSockets()) {
 			try {
-				socket.send(message);
+				socket.send(text);
 			} catch {
 				// Closing: it gets the state when it connects again.
 			}
 		}
-		return true;
 	}
 
 	/** Whether the person whose phone this is is on the list. */
@@ -220,7 +292,7 @@ export class Household extends DurableObject<Env> {
 		return { rev, shared: withoutTickedExtras(shared, day, this.data) };
 	}
 
-	/** Reads the household's own recipes: when it wakes, as nothing changes them yet. */
+	/** Reads the household's own recipes: when it wakes, and when one changes. */
 	private readRecipes(): void {
 		const { sql } = this.ctx.storage;
 		const [newest] = sql
@@ -228,7 +300,11 @@ export class Household extends DurableObject<Env> {
 				"SELECT rowid AS n, at FROM recipe_versions ORDER BY rowid DESC LIMIT 1",
 			)
 			.toArray();
-		if (!newest) return;
+		if (!newest) {
+			this.own = NO_OWN;
+			this.data = DATA;
+			return;
+		}
 		// SQLite takes the other columns from the row that has the MAX.
 		const rows = sql
 			.exec<{ id: string; version: number; hidden: number; json: string | null }>(
@@ -246,11 +322,10 @@ export class Household extends DurableObject<Env> {
 					id,
 					version,
 					hidden: hidden !== 0,
-					// Text that isn't JSON stays text, which is no recipe and is reported.
-					recipe: json === null ? null : (parse(json) ?? json),
+					recipe: readJson(json),
 				}),
 			),
-			ingredients: Object.fromEntries(entries.map(({ key, json }) => [key, parse(json) ?? json])),
+			ingredients: Object.fromEntries(entries.map(({ key, json }) => [key, readJson(json)])),
 		};
 		const { data, problems } = withOwn(DATA, this.own);
 		this.data = data;
@@ -294,13 +369,16 @@ export class Household extends DurableObject<Env> {
 			.map(({ json }) => JSON.parse(json));
 	}
 
-	private message(done?: string): ServerMessage {
+	private message(done?: string): Extract<ServerMessage, { type: "state" }> {
 		const { rev, shared } = this.read();
 		return { type: "state", rev, ...shared, ...(done === undefined ? {} : { done }) };
 	}
 }
 
 const utcDate = (time: number) => new Date(time).toISOString().slice(0, 10);
+
+/** Text that isn't JSON stays text, which is no recipe and is reported. */
+const readJson = (json: string | null): unknown => (json === null ? null : (parse(json) ?? json));
 
 function parse(raw: string | ArrayBuffer): unknown {
 	if (typeof raw !== "string") return null;

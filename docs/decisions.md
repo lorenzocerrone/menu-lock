@@ -43,6 +43,26 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **What can't be read is in the server's log**, by its id and the field that is wrong.
 - **If the household still runs older code** just after a deploy, the tools go by the shared recipes.
 
+**Changing them through Claude** (the third pull request):
+
+- **`change_recipe` takes the whole recipe**, as `get_recipe` with `to_change` gives it, and the version it
+  was made from. The server compares it with the one before and writes the line on what changed, so
+  an ingredient that Claude dropped by mistake shows ("without Garlic").
+- **The same call twice saves once**: when the recipe is already as sent, the answer is "already so", also
+  if the version is old by then. Any other change from an old version is refused, with who
+  changed what since and the recipe as it is now.
+- **`restore_recipe` takes no version to start from**: nothing is lost by it, and it can be undone.
+  Going back to 0 follows the shared recipe again, with later fixes to it.
+- **The version and the converted amounts on planned meals are saved in one step**, and sent in one
+  message. A phone that was offline can still send an amount meant for the old servings: rare, and
+  seen on the list. Not handled.
+- **The person's id is stored**, and the history given to Claude has the name from the list.
+- **Asking first is only asked of Claude**, in the descriptions, as with the plan's tools.
+- **`data/published.json` guards the shared recipes and ingredients**: a test fails when one is gone, or
+  its unit, piece or piece size is different. `npm run published` adds new ones.
+- **A tool that fails says to look and try again in a minute**: just after a deploy the household can
+  still run the code from before it.
+
 ## Roadmap step D, first part: who someone is (2026-12-28)
 
 - **The list is one secret, `PEOPLE`**, read by `src/lib/people.ts`. JSON with a schema (the
