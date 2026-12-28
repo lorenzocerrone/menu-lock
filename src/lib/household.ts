@@ -9,6 +9,7 @@ import { addDays, daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
 import { aggregate, allLines, lineKey, rangeEnd } from "./grocery";
 import { type CookedMeal, cookedBefore } from "./history";
+import type { Own } from "./own";
 import { day, dropBefore, isItem, KEEP_PAST_DAYS, type Plan, plannedDates } from "./plan";
 import { keepPurchases, type Purchase } from "./purchases";
 import { covers, pruneTicks, type Ticks } from "./ticks";
@@ -41,7 +42,9 @@ export type ServerMessage =
 	/**
 	 * Everything, on connecting and after each change. `rev` goes up with every
 	 * change and is 0 while nobody has sent any. `done` is the batch this answers.
-	 * `purchases` are today's; a server from before phase 2b sends none.
+	 * `purchases` are today's; a server from before phase 2b sends none. `recipes` are
+	 * the household's own, only when they changed or the phone has others: they come
+	 * with the plan, so that a phone always knows what the plan names.
 	 */
 	| {
 			type: "state";
@@ -49,10 +52,14 @@ export type ServerMessage =
 			plan: Plan;
 			ticks: Ticks;
 			purchases?: readonly Purchase[];
+			recipes?: Own;
 			done?: string;
 	  }
 	/** The batch can't be applied, now or later: don't send it again. */
 	| { type: "refused"; id: string };
+
+/** In the address a phone connects to: the `rev` of the own recipes it has. */
+export const RECIPES = "recipes";
 
 /** The earliest day the shared plan still has. */
 const oldest = (today: IsoDate) => addDays(today, -KEEP_PAST_DAYS);

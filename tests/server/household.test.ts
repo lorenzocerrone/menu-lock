@@ -61,11 +61,11 @@ afterEach(() => {
 });
 
 /** A phone: what it sends, and what it is told, in order. */
-async function phone(origin = HTTP) {
+async function phone(origin = HTTP, query = "") {
 	const inbox: unknown[] = [];
 	const waiting: ((message: unknown) => void)[] = [];
 	// Node's WebSocket takes headers, unlike a browser's.
-	const socket = new WebSocket(`${HTTP.replace("http", "ws")}/api/household`, {
+	const socket = new WebSocket(`${HTTP.replace("http", "ws")}/api/household${query}`, {
 		headers: { Origin: origin },
 	} as never);
 	open.add(socket);
@@ -328,6 +328,65 @@ it("opens what was stored before phase 2b, when ticked extras stayed on the list
 	expect(state).toMatchObject({ ticks: {}, purchases: [] });
 	a.send("after", add("new"));
 	expect(extras(await a.next())).toEqual(["to-buy", "new"]);
+});
+
+it("sends its own recipes to a phone that doesn't have them, but not with every change", async () => {
+	await stop();
+	const files = globSync(join(data, "**/*.sqlite")).filter((file) => !file.includes("metadata"));
+	const recipe = (title: string, ingredient: string) =>
+		JSON.stringify({
+			id: "tacos-k3f9",
+			title,
+			author: "Ada",
+			servings: 2,
+			ingredients: [{ ingredient, amount: 100, unit: "g" }],
+			steps: ["Fold."],
+		});
+	for (const file of files) {
+		const db = new DatabaseSync(file);
+		if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'recipe_versions'").get()) {
+			const add = db.prepare("INSERT INTO recipe_versions VALUES (?, ?, ?, 'ada', '', ?, ?)");
+			add.run("tacos-k3f9", 1, 10, 0, recipe("Tacos", "onion"));
+			add.run("tacos-k3f9", 2, 20, 0, recipe("Better Tacos", "seitan-x1y2"));
+			add.run("affogato", 1, 30, 1, null);
+			add.run("carbonara", 1, 40, 0, "{ broken");
+			const seitan = JSON.stringify({ name: "Seitan", unit: "g", aisle: "Pantry" });
+			db.prepare("INSERT INTO ingredients VALUES ('seitan-x1y2', 20, 'ada', ?)").run(seitan);
+		}
+		db.close();
+	}
+	await start();
+
+	const a = await phone();
+	const { recipes } = await a.next();
+	expect(recipes?.recipes).toMatchObject([
+		{ id: "affogato", hidden: true, recipe: null },
+		{ id: "carbonara", recipe: "{ broken" },
+		{ id: "tacos-k3f9", version: 2, recipe: { title: "Better Tacos" } },
+	]);
+	expect(Object.keys(recipes?.ingredients ?? {})).toEqual(["seitan-x1y2"]);
+	const b = await phone(HTTP, `?recipes=${encodeURIComponent(recipes?.rev ?? "")}`);
+	expect(await b.next()).not.toHaveProperty("recipes");
+	const c = await phone(HTTP, "?recipes=another");
+	expect((await c.next()).recipes).toEqual(recipes);
+
+	// The server counts with them: what was bought for one stays bought, and Claude finds it.
+	a.send(
+		"tacos",
+		{ do: "addMeal", id: "tacos", date: addDays(today, 1), recipe: "tacos-k3f9" },
+		{ do: "tick", key: "seitan-x1y2", quantities: { total: 100 } },
+		{ do: "addMeal", id: "eaten", date: addDays(today, -20), recipe: "tacos-k3f9" },
+	);
+	const after = await a.next();
+	expect(after).not.toHaveProperty("recipes");
+	expect(after.ticks).toEqual({ "seitan-x1y2": { total: 100 } });
+	expect((await cooked()).find(({ id }) => id === "eaten")).toMatchObject({
+		title: "Better Tacos",
+	});
+	const found = await use("search_recipes");
+	expect(found).toContain("Better Tacos");
+	expect(found).not.toContain("id affogato");
+	expect(found).toContain("id carbonara"); // the shared one, as its own can't be read
 });
 
 it("gives nothing to someone who isn't on the list, or when the list is missing or wrong", async () => {

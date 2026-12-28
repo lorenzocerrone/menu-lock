@@ -80,6 +80,10 @@ export type Data = {
 	recipeById: ReadonlyMap<string, Recipe>;
 };
 
+/** The order recipes are listed in. */
+export const byTitle = (a: Recipe, b: Recipe) =>
+	a.title < b.title ? -1 : a.title > b.title ? 1 : 0;
+
 /** A recipe file as read from disk: its name ("lentil_dal.json") and parsed JSON. */
 export type RecipeFile = { file: string; json: unknown };
 
@@ -274,7 +278,8 @@ function dictionaryProblems(raw: Record<string, Ingredient>): string[] {
 	return problems;
 }
 
-function resolveRecipe(
+/** A recipe as written, resolved against the dictionary. What is wrong with it is added to `problems`. */
+export function resolveRecipe(
 	raw: RawRecipe,
 	where: string,
 	dictionary: Dictionary,
@@ -383,7 +388,7 @@ export function loadData(
 		recipes.push(recipe);
 		recipeById.set(recipe.id, recipe);
 	}
-	recipes.sort((a, b) => (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
+	recipes.sort(byTitle);
 
 	if (problems.length > 0) return { data: null, problems };
 	return { data: { dictionary, recipes, recipeById }, problems };

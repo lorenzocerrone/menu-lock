@@ -5,6 +5,7 @@
  */
 import type { Dictionary } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
+import { NO_OWN, type Own, readOwn } from "../lib/own";
 import { decodeStored, encodeStored, type StoredState } from "../lib/stored";
 import { newId } from "./newId";
 
@@ -50,15 +51,42 @@ export function loadStored(
 	return raw === null ? null : decodeStored(raw, today, dictionary, newId);
 }
 
-/** Write the state. Failures (quota, private mode) are ignored on purpose. */
+/** Write the state. Failures (quota, private mode) are ignored on purpose, here and below. */
 export function saveStored(
 	storage: Pick<Storage, "setItem"> | null,
 	state: StoredState,
 	key: string = STORAGE_KEY,
 ): void {
+	// When it fails: the server has the plan, and what it doesn't have is still in memory.
+	write(storage, key, encodeStored(state));
+}
+
+/** Where the household's own recipes are kept: apart, so that a tick doesn't write them again. */
+export const OWN_KEY = STORAGE_KEY.replace(/state$/, "recipes");
+
+/** The household's own recipes, as this phone last got them. */
+export function loadOwn(storage: Pick<Storage, "getItem"> | null, key: string = OWN_KEY): Own {
+	const raw = storage && read(storage, key);
 	try {
-		storage?.setItem(key, encodeStored(state));
+		return (raw && readOwn(JSON.parse(raw))) || NO_OWN;
 	} catch {
-		// Nothing to do: the server has the plan, and what it doesn't have is still in memory.
+		return NO_OWN; // the server sends them again
+	}
+}
+
+/** Keep them. When it fails, the phone still has the old ones, says so, and gets these again. */
+export function saveOwn(
+	storage: Pick<Storage, "setItem"> | null,
+	own: Own,
+	key: string = OWN_KEY,
+): void {
+	write(storage, key, JSON.stringify(own));
+}
+
+function write(storage: Pick<Storage, "setItem"> | null, key: string, text: string): void {
+	try {
+		storage?.setItem(key, text);
+	} catch {
+		// See above: nothing is lost.
 	}
 }

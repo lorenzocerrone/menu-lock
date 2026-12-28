@@ -6,7 +6,7 @@
  */
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import type { ServerMessage } from "../lib/household";
+import { RECIPES, type ServerMessage } from "../lib/household";
 import { toast } from "../ui/toast";
 import { checkSession, letIn } from "./session";
 import type { AppStore } from "./store";
@@ -159,7 +159,12 @@ export function useOffline(): boolean {
 export function startLiveList(store: AppStore): void {
 	const address = `${window.location.origin.replace(/^http/, "ws")}/api/household`;
 	const sync = startSync(store, {
-		open: () => new WebSocket(address) as Socket,
+		open: () => {
+			// Which of the household's own recipes this phone has, so they come only if they changed.
+			const { rev } = store.getState().own;
+			const have = rev === "" ? "" : `?${RECIPES}=${encodeURIComponent(rev)}`;
+			return new WebSocket(address + have) as Socket;
+		},
 		onOffline: (offline) => {
 			connection.setState({ offline });
 			if (!offline) letIn();

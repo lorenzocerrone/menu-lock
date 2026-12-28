@@ -17,10 +17,12 @@ import {
 	notLater,
 	passed,
 	phoneDay,
+	RECIPES,
 	type ServerMessage,
 	type WaitingBatch,
 	withoutTickedExtras,
 } from "../src/lib/household";
+import { NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { isListed, type People, readPeople } from "../src/lib/people";
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, planChange, type Wanted } from "../src/lib/planning";
@@ -38,14 +40,18 @@ const REMEMBER_MS = 90 * 24 * 60 * 60_000;
 /** 2: with today's purchases, and extras leave when they are bought. */
 const SHAPE = 2;
 
+/** Goes up when what is sent of a recipe changes, so that every phone gets them again. */
+const RECIPES_SHAPE = 1;
+
 /** What is kept with a connection: whose phone it is. */
 type Attached = { person: string };
 type Stored = { rev: number; shared: Shared };
 
 export class Household extends DurableObject<Env> {
 	private readonly people: People;
-	/** The recipes and ingredients its plan is about. */
-	private readonly data: Data = DATA;
+	/** Its own recipes and ingredients, and all there are with them: what its plan is about. */
+	private own: Own = NO_OWN;
+	private data: Data = DATA;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -60,7 +66,20 @@ export class Household extends DurableObject<Env> {
 			CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 			CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS meals (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
+			-- Every version of the household's own recipes; only ever added to. No json: the shared recipe.
+			CREATE TABLE IF NOT EXISTS recipe_versions (
+				id TEXT NOT NULL,
+				version INTEGER NOT NULL,
+				at INTEGER NOT NULL,
+				person TEXT NOT NULL,
+				what TEXT NOT NULL,
+				hidden INTEGER NOT NULL,
+				json TEXT,
+				PRIMARY KEY (id, version)
+			);
+			CREATE TABLE IF NOT EXISTS ingredients (key TEXT PRIMARY KEY, at INTEGER NOT NULL, person TEXT NOT NULL, json TEXT NOT NULL);
 		`);
+		this.readRecipes();
 		// Answered without waking this object, so an open phone costs nothing.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 
@@ -81,14 +100,15 @@ export class Household extends DurableObject<Env> {
 					? this.purchases()
 					: pathname === HISTORY
 						? this.history()
-						: this.message();
+						: { ...this.message(), ...this.unless("") };
 			return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 		}
 		const { 0: phone, 1: server } = new WebSocketPair();
 		this.ctx.acceptWebSocket(server);
 		const person = request.headers.get(PERSON) ?? "";
 		server.serializeAttachment({ person } satisfies Attached);
-		server.send(JSON.stringify(this.message()));
+		const has = new URL(request.url).searchParams.get(RECIPES) ?? "";
+		server.send(JSON.stringify({ ...this.message(), ...this.unless(has) }));
 		return new Response(null, { status: 101, webSocket: phone });
 	}
 
@@ -198,6 +218,53 @@ export class Household extends DurableObject<Env> {
 		// The day before, so no phone's own day is dropped early.
 		const day = utcDate(Date.now() - 24 * 60 * 60_000);
 		return { rev, shared: withoutTickedExtras(shared, day, this.data) };
+	}
+
+	/** Reads the household's own recipes: when it wakes, as nothing changes them yet. */
+	private readRecipes(): void {
+		const { sql } = this.ctx.storage;
+		const [newest] = sql
+			.exec<{ n: number; at: number }>(
+				"SELECT rowid AS n, at FROM recipe_versions ORDER BY rowid DESC LIMIT 1",
+			)
+			.toArray();
+		if (!newest) return;
+		// SQLite takes the other columns from the row that has the MAX.
+		const rows = sql
+			.exec<{ id: string; version: number; hidden: number; json: string | null }>(
+				"SELECT id, MAX(version) AS version, hidden, json FROM recipe_versions GROUP BY id",
+			)
+			.toArray();
+		const entries = sql
+			.exec<{ key: string; json: string }>("SELECT key, json FROM ingredients")
+			.toArray();
+		this.own = {
+			// With the time too: a database put back to an earlier day counts the same numbers again.
+			rev: `${RECIPES_SHAPE}.${newest.n}.${newest.at}`,
+			recipes: rows.map(
+				({ id, version, hidden, json }): OwnRecipe => ({
+					id,
+					version,
+					hidden: hidden !== 0,
+					// Text that isn't JSON stays text, which is no recipe and is reported.
+					recipe: json === null ? null : (parse(json) ?? json),
+				}),
+			),
+			ingredients: Object.fromEntries(entries.map(({ key, json }) => [key, parse(json) ?? json])),
+		};
+		const { data, problems } = withOwn(DATA, this.own);
+		this.data = data;
+		if (problems.length > 0) console.error(`Own recipes left out: ${problems.join("; ")}`);
+	}
+
+	/** Its own recipes for a message, unless they are the ones someone `has`. */
+	private unless(has: string): { recipes?: Own } {
+		return this.own.rev === has ? {} : { recipes: this.own };
+	}
+
+	/** Its own recipes, for the tools for AI apps (mcp.ts). */
+	recipes(): Own {
+		return this.own;
 	}
 
 	/** What the tools for AI apps go by (mcp.ts). */

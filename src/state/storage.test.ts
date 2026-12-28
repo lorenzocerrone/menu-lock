@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { addMeal, fixtureData, recipeFile } from "../lib/fixtures";
+import { NO_OWN } from "../lib/own";
 import { EMPTY_PLAN } from "../lib/plan";
-import { loadStored, saveStored, storageKey } from "./storage";
+import { loadOwn, loadStored, OWN_KEY, saveOwn, saveStored, storageKey } from "./storage";
 
 const TODAY = "2026-10-25";
 const { dictionary } = fixtureData([recipeFile("r", 1, [{ ingredient: "salt" }])]);
@@ -68,5 +69,21 @@ describe("stored state", () => {
 				"menu-lock.state",
 			),
 		).toBeNull();
+	});
+});
+
+describe("the household's own recipes", () => {
+	it("are kept as they came, under a key of their own", () => {
+		const storage = fakeStorage();
+		const own = { rev: "1.2.3", recipes: [{ id: "dal", new: "field" }], ingredients: {} };
+		saveOwn(storage, own);
+		expect([...storage.items.keys()]).toEqual(["menu-lock.recipes"]);
+		expect(loadOwn(storage)).toEqual(own);
+	});
+
+	it("are none when there is nothing, or nothing readable", () => {
+		for (const storage of [null, refusing, fakeStorage(), fakeStorage({ [OWN_KEY]: "{ oops" })])
+			expect(loadOwn(storage)).toBe(NO_OWN);
+		expect(() => saveOwn(refusing, NO_OWN)).not.toThrow();
 	});
 });

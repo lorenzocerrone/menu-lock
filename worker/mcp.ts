@@ -22,6 +22,7 @@ import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { facets } from "../src/lib/filters";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
+import { type Own, withOwn } from "../src/lib/own";
 import { MAX_SERVINGS } from "../src/lib/planCodec";
 import type { Wanted } from "../src/lib/planning";
 
@@ -41,6 +42,8 @@ const TIME_ZONE = "Europe/Zurich";
 export type Look = { shared: Shared; recorded: CookedMeal[] };
 /** What the tools need of the household (household.ts). */
 export type HouseholdTools = {
+	/** Its own recipes and ingredients. */
+	recipes(): Promise<Own>;
 	look(): Promise<Look>;
 	change(wanted: Wanted, today: IsoDate): Promise<Answer>;
 };
@@ -212,7 +215,7 @@ async function reply(
 	method: string,
 	params: Record<string, unknown>,
 	caller: Caller,
-	data: Data,
+	shared: Data,
 	today: IsoDate,
 ): Promise<Reply> {
 	switch (method) {
@@ -229,11 +232,23 @@ async function reply(
 		case "ping":
 			return { result: {} };
 		case "tools/list":
-			return { result: { tools: listed(toolsFor(data)) } };
+			return { result: { tools: listed(toolsFor(await dataOf(caller, shared))) } };
 		case "tools/call":
-			return call(params, caller, data, today);
+			return call(params, caller, await dataOf(caller, shared), today);
 		default:
 			return failed(-32601, "Method not found");
+	}
+}
+
+/** The recipes a caller can use: the shared ones, with their household's own over them. */
+async function dataOf(caller: Caller, shared: Data): Promise<Data> {
+	if ("refused" in caller) return shared;
+	try {
+		return withOwn(shared, await caller.household.recipes()).data;
+	} catch (error) {
+		// For some minutes after a deploy the household may still run the code before this one.
+		console.error("No own recipes", error);
+		return shared;
 	}
 }
 
@@ -265,13 +280,13 @@ const json = (body: Reply, id: string | number | null, status = 200) =>
 	);
 
 /**
- * Answers one MCP request about the recipes in `data`, at `now` (ms). Someone who isn't on
+ * Answers one MCP request about the `shared` recipes and the caller's own, at `now` (ms). Someone who isn't on
  * the list can connect too: an AI app shows a tool's answer, but calls a refused connection broken.
  */
 export async function handleMcp(
 	request: Request,
 	caller: Caller,
-	data: Data,
+	shared: Data,
 	now: number,
 ): Promise<Response> {
 	if (request.method !== "POST")
@@ -295,5 +310,5 @@ export async function handleMcp(
 	// Something it only tells us: nothing to answer.
 	if (id === undefined || method === undefined) return new Response(null, { status: 202 });
 	const today = isoDateIn(new Date(now), TIME_ZONE);
-	return json(await reply(method, params, caller, data, today), id);
+	return json(await reply(method, params, caller, shared, today), id);
 }
