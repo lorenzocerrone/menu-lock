@@ -63,6 +63,23 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **A tool that fails says to look and try again in a minute**: just after a deploy the household can
   still run the code from before it.
 
+**New recipes, own ingredients, hiding** (the fourth pull request). The user tried the third in the
+Claude app: it works, and adding a recipe from a photo was what they missed.
+
+- **`add_recipe` takes the recipe and its new ingredients in one call**, saved in one step, so there is
+  never a recipe without its ingredients. `change_recipe` takes new ingredients too.
+- **The server makes the ids** (`cowboy_cookies-k3f9`), so an AI app can't choose one that is taken.
+- **The same call twice saves once**: a recipe with that title and the same content is "already there".
+  Another one with that title is refused, also when the first is hidden: two can't be told apart.
+- **A new ingredient whose name is known is refused**, with the key to use: two entries for one thing
+  would split the grocery list. The very same entry again is taken for the one that is there.
+- **`find_ingredients` also gives what shares a word**: "white sugar" found nothing, though there is Sugar.
+- **An ingredient can't be changed or removed once saved**, like the shared ones: recipes and bought
+  amounts count on it. Claude is told so, and shows the new ones before saving.
+- **Hiding is a version**, so `restore_recipe` with the one before brings the recipe back. `add_meals`
+  refuses a hidden one, and `search_recipes` with `hidden` lists them.
+- **`search_recipes` says which of the household's recipes can't be read**, so that the person hears of it.
+
 ## Roadmap step D, first part: who someone is (2026-12-28)
 
 - **The list is one secret, `PEOPLE`**, read by `src/lib/people.ts`. JSON with a schema (the

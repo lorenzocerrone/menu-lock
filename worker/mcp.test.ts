@@ -34,16 +34,33 @@ const tools: HouseholdTools = {
 	changeRecipe: async (wish, person, today) => {
 		const { data } = withOwn(DATA, own);
 		const { plan } = household.shared;
-		const now = { shared: DATA, data, versionsOf: () => versions, plan, today };
+		const now = {
+			shared: DATA,
+			data,
+			versionsOf: () => versions,
+			plan,
+			today,
+			ending: () => "new1",
+		};
 		const { save, edits: _, ...answer } = planVersion(wish, now);
 		if (save) {
 			versions = [...versions, { ...save, date: today, by: person }];
-			own = { ...own, rev: `${save.version}`, recipes: [save] };
+			own = {
+				rev: `${save.version}`,
+				recipes: [save],
+				ingredients: { ...own.ingredients, ...save.ingredients },
+			};
 		}
 		return answer;
 	},
 	change: async (wanted, today) => {
-		const { edits, ...answer } = planChange(wanted, household.shared, today, DATA, () => "new");
+		const { edits, ...answer } = planChange(
+			wanted,
+			household.shared,
+			today,
+			withOwn(DATA, own).data,
+			() => "new",
+		);
 		plan(...edits);
 		return answer;
 	},
@@ -155,10 +172,38 @@ describe("the MCP address", () => {
 		expect(versions).toHaveLength(2);
 	});
 
+	it("adds a recipe with an ingredient of its own, gives it all back, and hides it", async () => {
+		const seitan = { key: "seitan", name: "Seitan", unit: "g", aisle: "Pantry" };
+		const recipe = {
+			title: "Seitan Tacos",
+			author: "Ada",
+			servings: 2,
+			ingredients: [{ ingredient: "seitan", amount: 300, unit: "g" }],
+			steps: ["Fold."],
+		};
+		const added = await use("add_recipe", { recipe, new_ingredients: [seitan] });
+		expect(added).toMatchObject({ isError: false });
+		const id = "seitan_tacos-new1";
+		const whole = await use("get_recipe", { recipe: id, to_change: true });
+		expect(whole.text).toContain('own ingredients in it: {"seitan-new1":{"name":"Seitan"');
+		await use("add_meals", { meals: [{ recipe: id, day: "today" }] });
+		expect((await use("get_week")).text).toContain("Seitan 300 g");
+
+		await use("hide_recipe", { recipe: id });
+		expect((await use("search_recipes")).text).not.toContain(id);
+		expect((await use("search_recipes", { hidden: true })).text).toContain("1 of 1 hidden recipes");
+		const again = await use("add_meals", { meals: [{ recipe: id, day: "tomorrow" }] });
+		expect(again).toMatchObject({ isError: true, text: expect.stringContaining("is hidden") });
+		// Soap is no ingredient of a recipe.
+		const soap = { ...seitan, aisle: "Household" };
+		expect((await use("add_recipe", { recipe, new_ingredients: [soap] })).isError).toBe(true);
+	});
+
 	it("says when the household's own version can't be read", async () => {
 		own = { ...own, recipes: [{ id: "carbonara", version: 3, hidden: false, recipe: "{" }] };
 		const { text } = await use("get_recipe", { recipe: "carbonara", to_change: true });
 		expect(text).toContain("version 3 can't be read");
+		expect((await use("search_recipes")).text).toContain("can't be read: recipe carbonara");
 		expect(text).toContain("Version 3, as change_recipe takes it");
 	});
 
@@ -191,6 +236,8 @@ describe("the MCP address", () => {
 			["get_recipe", true, false, undefined],
 			["find_ingredients", true, false, undefined],
 			["change_recipe", false, false, true],
+			["add_recipe", false, false, true],
+			["hide_recipe", false, true, true],
 			["recipe_history", true, false, undefined],
 			["restore_recipe", false, false, true],
 			["add_meals", false, false, true],

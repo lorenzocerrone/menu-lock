@@ -113,6 +113,8 @@ export type RecipeSearch = {
 	tags?: string[] | undefined;
 	cuisine?: string | undefined;
 	vegetarian?: boolean | undefined;
+	/** Only the ones the household has hidden. */
+	hidden?: boolean | undefined;
 };
 
 /** What is known about a recipe besides the recipe: when it was cooked, and when it will be. */
@@ -127,7 +129,10 @@ export function searchRecipes(search: RecipeSearch, dates: Dates, data: Data): A
 		name,
 		keys: ingredientsNamed(data.dictionary, name),
 	}));
-	const found = filterRecipes(data.recipes, {
+	const from = search.hidden
+		? [...data.recipeById.values()].filter((recipe) => !data.recipes.includes(recipe))
+		: data.recipes;
+	const found = filterRecipes(from, {
 		...EMPTY_QUERY,
 		diet: search.vegetarian === undefined ? [] : [search.vegetarian ? "veg" : "meat"],
 		cuisines: search.cuisine === undefined ? [] : [search.cuisine],
@@ -144,7 +149,7 @@ export function searchRecipes(search: RecipeSearch, dates: Dates, data: Data): A
 		.filter(({ keys }) => keys.size === 0)
 		.map(({ name }) => `No ingredient is called "${name}".`);
 	const lines = found.map(({ recipe, has }) => `- ${describeRecipe(recipe, has, dates)}`);
-	const shown = `${formatShown(found.length, data.recipes.length)} recipes${found.length > 0 ? ":" : "."}`;
+	const shown = `${formatShown(found.length, from.length)}${search.hidden ? " hidden" : ""} recipes${found.length > 0 ? ":" : "."}`;
 	return { text: [...unknown, shown, ...lines].join("\n") };
 }
 
@@ -177,11 +182,13 @@ export function lastCooked(meals: readonly CookedMeal[]): Map<string, IsoDate> {
 	return last;
 }
 
-/** A recipe by its id, or by its exact title. */
+/** A recipe by its id, or by its exact title; also a hidden one, when no other has that title. */
 export function findRecipe(name: string, data: Data): Recipe | undefined {
 	return (
 		data.recipeById.get(name.trim()) ??
-		data.recipes.find((recipe) => plainText(recipe.title) === plainText(name.trim()))
+		[...data.recipes, ...data.recipeById.values()].find(
+			(recipe) => plainText(recipe.title) === plainText(name.trim()),
+		)
 	);
 }
 

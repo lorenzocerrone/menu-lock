@@ -446,6 +446,39 @@ it("changes a recipe for good with what goes with it on the plan, tells every ph
 	expect(history).toMatch(/is at version 2:\n- version 2 .*\n- version 1 .*\n- version 0/);
 });
 
+it("adds a recipe with a new ingredient once, and has both after a restart", async () => {
+	const a = await phone();
+	await a.next();
+	const recipe = {
+		title: "Cowboy Cookies",
+		author: "Ada",
+		servings: 24,
+		ingredients: [{ ingredient: "brown_sugar", amount: 200, unit: "g" }],
+		steps: ["Bake."],
+	};
+	const sugar = { key: "brown_sugar", name: "Brown sugar", unit: "g", aisle: "Pantry" };
+	const call = () => use("add_recipe", { recipe, new_ingredients: [sugar] });
+	const said = await Promise.all([call(), call()]);
+	expect(said.filter((text) => text.startsWith("Saved"))).toHaveLength(1);
+	expect(said.filter((text) => text.startsWith("Already there"))).toHaveLength(1);
+	const { recipes } = await a.next();
+	const key = Object.keys(recipes?.ingredients ?? {}).find((one) => one.startsWith("brown"));
+	expect(key).toMatch(/^brown_sugar-[a-z0-9]{4}$/);
+	expect(recipes?.recipes).toContainEqual(
+		expect.objectContaining({
+			id: expect.stringMatching(/^cowboy_cookies-[a-z0-9]{4}$/),
+			recipe: expect.objectContaining({
+				ingredients: [{ ingredient: key, amount: 200, unit: "g" }],
+			}),
+		}),
+	);
+	await stop();
+	await start();
+	expect(await use("get_recipe", { recipe: "Cowboy Cookies" })).toContain("Brown sugar 200 g");
+	expect(await use("hide_recipe", { recipe: "Cowboy Cookies" })).toContain("Hidden");
+	expect(await use("search_recipes")).not.toContain("Cowboy");
+});
+
 it("gives nothing to someone who isn't on the list, or when the list is missing or wrong", async () => {
 	const stored = await (await fetch(`${HTTP}/api/household`)).json();
 	const ada = { id: "ada", name: "Ada", emails: ["ada@example.com"], household: "home" };

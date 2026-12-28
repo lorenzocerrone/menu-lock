@@ -4,7 +4,7 @@
   "properties": {
     "id": {
       "type": "string",
-      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*(-[a-z0-9]{4})?$",
       "description": "Equals the file name. Never changes once published."
     },
     "title": {
@@ -60,7 +60,7 @@
         "properties": {
           "ingredient": {
             "type": "string",
-            "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
+            "pattern": "^[a-z0-9]+(_[a-z0-9]+)*(-[a-z0-9]{4})?$",
             "description": "A key of data/ingredients.json."
           },
           "amount": {

@@ -94,17 +94,18 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   household is the secret `PEOPLE` in Cloudflare (README); what is stored uses the person's id.
 - **Never remove or rename a shared recipe or ingredient**, or change an ingredient's unit or piece
   size: plans and households' own recipes use them, and the repo can't see those. A test guards it.
-- **Closed-world ingredients in recipe files**: every recipe line references a
-  dictionary key, or validation fails. Its amount may be in any unit: what converts
+- **Closed-world ingredients in recipes**: every recipe line references a
+  dictionary key (or one of the household's own), or validation fails. Its amount may be in any unit: what converts
   into the ingredient's shopping unit is added up on the grocery list, what doesn't is
   listed beside the total ("250 g + 1 ball"). Only a planned meal's changes and the
   grocery extras may name something that is not in the dictionary, kept as typed.
 - **Never import `DATA` in a screen or a tool**: a household is getting recipes of its own (roadmap,
   step E). Screens read `useApp((s) => s.data)`, everything else takes the data as a parameter.
-- **Household recipes** (roadmap, step E) are versions of shared ones,
-  changed only through an AI app (`src/lib/recipeChanges.ts`). They are stored by the server, sent in the
+- **Household recipes** (roadmap, step E) are versions of shared ones, or new ones with their own
+  ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). They are added, changed and hidden only through an AI app (`src/lib/recipeChanges.ts`). They are stored by the server, sent in the
   `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
-  read is left out, never deleted. Their table is only ever added to.
+  read is left out, never deleted. Their tables are only ever added to. A hidden one is in
+  `data.recipeById` but not in `data.recipes`.
 - Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.
 - Colours and fonts come from `src/styles/tokens.css` (Tailwind utilities `bg-paper`,
   `text-ink`, `font-mono`, `shadow-card`, `h-line`, breakpoint `wide:` = 720px). No

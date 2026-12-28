@@ -6,7 +6,17 @@
  */
 import { z } from "zod";
 import { type Answer, findRecipe, noSuchRecipe } from "./assistant";
-import { type Data, lookup, type Recipe, type RecipeLine, resolveRecipe } from "./data";
+import {
+	buildDictionary,
+	type Data,
+	type Dictionary,
+	ingredientsNamed,
+	lookup,
+	plainText,
+	type Recipe,
+	type RecipeLine,
+	resolveRecipe,
+} from "./data";
 import type { IsoDate } from "./dates";
 import type { Edit } from "./edits";
 import { suggest } from "./extras";
@@ -20,7 +30,16 @@ import {
 } from "./format";
 import { isItem, type Plan, plannedDates, recipeDates } from "./plan";
 import { MAX_SERVINGS } from "./planCodec";
-import { type RawRecipe, type RawRecipeLine, recipeLineSchema, recipeSchema } from "./schema";
+import {
+	AISLES,
+	HOUSEHOLD_AISLE,
+	type Ingredient,
+	ingredientSchema,
+	type RawRecipe,
+	type RawRecipeLine,
+	recipeLineSchema,
+	recipeSchema,
+} from "./schema";
 
 /** A recipe as an AI app sends it: as in a recipe file, but without a picture. */
 export const writtenSchema = recipeSchema.omit({ image: true }).extend({
@@ -33,13 +52,35 @@ export const writtenSchema = recipeSchema.omit({ image: true }).extend({
 		.array(
 			recipeLineSchema.extend({
 				ingredient: recipeLineSchema.shape.ingredient.describe(
-					"The ingredient's key, from get_recipe or find_ingredients",
+					"The ingredient's key, from get_recipe or find_ingredients, or of one in new_ingredients",
 				),
 			}),
 		)
 		.min(1),
 });
 export type WrittenRecipe = z.infer<typeof writtenSchema>;
+
+/** A recipe that isn't there yet: its id is made here. */
+export const newRecipeSchema = writtenSchema.omit({ id: true }).extend({
+	author: writtenSchema.shape.author.describe(
+		"Whose recipe it is, by first name: the person's own if they don't say. Ask if you don't know it; never yours.",
+	),
+});
+
+/** An ingredient that isn't there yet, sent with the recipe that uses it. */
+export const newIngredientSchema = ingredientSchema.extend({
+	key: z
+		.string()
+		.regex(/^[a-z0-9]+(_[a-z0-9]+)*$/, "must be snake_case")
+		.max(40)
+		.describe(
+			'What the recipe\'s lines call it here, such as "brown_sugar". It gets an ending when it is saved.',
+		),
+	aisle: z
+		.enum(AISLES.filter((aisle) => aisle !== HOUSEHOLD_AISLE))
+		.describe("Meat and Fish make a recipe not vegetarian."),
+});
+export type NewIngredient = z.infer<typeof newIngredientSchema>;
 
 /** Far more than any recipe: the longest shared one is 1,700 characters. */
 const MAX_RECIPE = 20_000;
@@ -59,14 +100,20 @@ export type Version = {
 
 export type RecipeWish =
 	/** `version` is the one the change was made from. */
-	| { do: "change"; version: number; recipe: WrittenRecipe }
+	| { do: "change"; version: number; recipe: WrittenRecipe; ingredients?: NewIngredient[] }
+	| { do: "add"; recipe: z.infer<typeof newRecipeSchema>; ingredients?: NewIngredient[] }
+	/** Out of the list and the picker. */
+	| { do: "hide"; recipe: string }
 	/** 0: the shared recipe. */
 	| { do: "restore"; recipe: string; version: number };
 
 /** What to store. */
 export type NewVersion = Pick<Version, "version" | "what" | "hidden"> & {
 	id: string;
-	recipe: RawRecipe | null;
+	/** As in a recipe file; `null`: the shared one. */
+	recipe: unknown;
+	/** New ones it uses, by key. */
+	ingredients: Readonly<Record<string, Ingredient>>;
 };
 /** The version to save, if any, the edits that go with it, and what to say once it is done. */
 export type PlannedVersion = Answer & { save?: NewVersion; edits: Edit[] };
@@ -83,21 +130,34 @@ export type RecipesNow = {
 	versionsOf: (id: string) => readonly Version[];
 	plan: Plan;
 	today: IsoDate;
+	/** Four random letters or digits, for the id of something new. */
+	ending: () => string;
 };
 
 export function planVersion(wish: RecipeWish, now: RecipesNow): PlannedVersion {
-	return wish.do === "change" ? change(wish, now) : restore(wish, now);
+	switch (wish.do) {
+		case "change":
+			return change(wish, now);
+		case "add":
+			return add(wish, now);
+		case "restore":
+			return restore(wish, now);
+		case "hide":
+			return hide(wish.recipe, now);
+	}
 }
 
 function change(
-	{ version: from, recipe: wanted }: Extract<RecipeWish, { do: "change" }>,
+	{ version: from, recipe: wanted, ingredients }: Extract<RecipeWish, { do: "change" }>,
 	now: RecipesNow,
 ): PlannedVersion {
 	const { data, versionsOf } = now;
 	const before = data.recipeById.get(wanted.id);
 	if (!before) return refused(`Nothing was changed. ${noSuchRecipe(wanted.id, data)}`);
-	const { recipe: after, problems } = check(wanted, data);
-	if (!after) return refused(["Nothing was changed.", ...problems].join("\n"));
+	const checked = check(wanted, ingredients, now);
+	if ("problems" in checked)
+		return refused(["Nothing was changed.", ...checked.problems].join("\n"));
+	const { recipe: after, made } = checked;
 
 	const versions = versionsOf(wanted.id);
 	const current = versions.at(-1);
@@ -112,14 +172,96 @@ function change(
 				`Nothing was changed: this was made from version ${from}, and the recipe is at version ${at}.`,
 				...since,
 				"Make the change again from the recipe as it is now, and ask the person first if the two changes clash:",
-				asWritten(before, at),
+				asWritten(before, at, now),
 			].join("\n"),
 		);
 	}
 	const what = compareRecipes(before, after).join("; ");
 	const save = { id: after.id, version: at + 1, what, hidden: current?.hidden ?? false };
-	return saved(before, after, { ...save, recipe: toWritten(after) }, now);
+	return saved(before, after, { ...save, recipe: toWritten(after), ingredients: made }, now);
 }
+
+function add(
+	{ recipe: wanted, ingredients }: Extract<RecipeWish, { do: "add" }>,
+	now: RecipesNow,
+): PlannedVersion {
+	const { data, ending } = now;
+	const id = newKey(wanted.title, (one) => data.recipeById.has(one), ending);
+	const checked = check({ ...wanted, id }, ingredients, now);
+	if ("problems" in checked) return refused(["Nothing was saved.", ...checked.problems].join("\n"));
+	const { recipe, made } = checked;
+
+	// Also how the same call made again is known: it must not make a second one.
+	const there = findRecipe(wanted.title, data);
+	if (there) {
+		const hidden = data.recipes.includes(there) ? "" : ", hidden: restore_recipe brings it back";
+		return sameRecipe({ ...there, id }, recipe)
+			? { text: `Already there: ${there.title} (id ${there.id}${hidden})`, edits: [] }
+			: refused(
+					`Nothing was saved: there is already a recipe called ${there.title} (id ${there.id}${hidden}). Ask the person whether to change that one with change_recipe, or give this one another title.`,
+				);
+	}
+	return {
+		text: [
+			`Saved ${nameVersion(recipe, 1)}, id ${id}. Everyone in the household has it now.`,
+			...madeLine(made),
+			"It isn't planned yet: add_meals does that. To undo: hide_recipe.",
+		].join("\n"),
+		save: {
+			id,
+			version: 1,
+			what: "New recipe",
+			hidden: false,
+			recipe: toWritten(recipe),
+			ingredients: made,
+		},
+		edits: [],
+	};
+}
+
+function hide(name: string, { data, versionsOf, plan, today }: RecipesNow): PlannedVersion {
+	const recipe = findRecipe(name, data);
+	if (!recipe) return refused(`Nothing was changed. ${noSuchRecipe(name, data)}`);
+	const { id, title } = recipe;
+	const current = versionsOf(id).at(-1);
+	if (current?.hidden) return { text: `Already hidden: ${title}`, edits: [] };
+	const at = current?.version ?? 0;
+	return {
+		text: [
+			`Hidden: ${title} is no longer among the recipes.`,
+			...plannedLine(plan, id, today, "it stays there, with its shopping"),
+			`To undo: restore_recipe with version ${at}.`,
+		].join("\n"),
+		save: {
+			id,
+			version: at + 1,
+			what: "Hidden",
+			hidden: true,
+			recipe: current?.recipe ?? null,
+			ingredients: {},
+		},
+		edits: [],
+	};
+}
+
+/** "Brown sugar" → "brown_sugar-k3f9", with an ending that isn't `taken`. */
+function newKey(name: string, taken: (key: string) => boolean, ending: () => string): string {
+	const words = plainText(name).match(/[a-z0-9]+/g) ?? ["recipe"];
+	const slug = words.join("_").slice(0, 40).replace(/_$/, "");
+	for (;;) {
+		const key = `${slug}-${ending()}`;
+		if (!taken(key)) return key;
+	}
+}
+
+const madeLine = (made: Readonly<Record<string, Ingredient>>) => {
+	const names = Object.values(made).map(({ name, unit }) => `${name} (${unit})`);
+	return names.length > 0 ? [`New ingredients: ${names.join(", ")}.`] : [];
+};
+const plannedLine = (plan: Plan, id: string, today: IsoDate, then: string) => {
+	const dates = (recipeDates(plan).get(id) ?? []).filter((date) => date >= today);
+	return dates.length > 0 ? [`It is planned ${formatPlannedOn(dates, today)}: ${then}.`] : [];
+};
 
 function restore(
 	{ recipe: name, version: to }: Extract<RecipeWish, { do: "restore" }>,
@@ -151,6 +293,7 @@ function restore(
 		(original ? !current || current.recipe === null : sameRecipe(before, after));
 	if (there) return { text: `Already so: ${nameVersion(before, at)}`, edits: [] };
 	const changes = compareRecipes(before, after);
+	if (hidden !== (current?.hidden ?? false)) changes.push(hidden ? "hidden" : "no longer hidden");
 	const what = [
 		to === 0 ? "Back to the original" : `Back to version ${to}`,
 		...(changes.length > 0 ? [changes.join("; ")] : []),
@@ -158,7 +301,14 @@ function restore(
 	return saved(
 		before,
 		after,
-		{ id, version: at + 1, what, hidden, recipe: original ? null : toWritten(after) },
+		{
+			id,
+			version: at + 1,
+			what,
+			hidden,
+			recipe: original ? null : toWritten(after),
+			ingredients: {},
+		},
 		now,
 	);
 }
@@ -170,12 +320,10 @@ function saved(
 	{ plan, today }: RecipesNow,
 ): PlannedVersion {
 	const edits = rescaled(plan, after.id, before.servings, after.servings);
-	const dates = (recipeDates(plan).get(after.id) ?? []).filter((date) => date >= today);
 	const lines = [
 		`Saved ${nameVersion(after, save.version)}: ${save.what}`,
-		dates.length > 0
-			? `It is planned ${formatPlannedOn(dates, today)}: that and the grocery list follow.`
-			: "",
+		...madeLine(save.ingredients),
+		...plannedLine(plan, after.id, today, "that and the grocery list follow"),
 		edits.length > 0
 			? "Amounts changed by hand on a planned meal were converted to the new number of servings."
 			: "",
@@ -209,16 +357,77 @@ function rescaled(plan: Plan, recipe: string, from: number, to: number): Edit[] 
 		);
 }
 
-/** A recipe someone wants to save, resolved; or everything that is wrong with it. */
-function check(wanted: WrittenRecipe, data: Data): { recipe: Recipe | null; problems: string[] } {
-	const problems = wanted.ingredients.flatMap(({ ingredient }) =>
-		data.dictionary.entries.has(ingredient) ? [] : [noSuchIngredient(ingredient, data)],
+/**
+ * A recipe someone wants to save, resolved, with the ingredients `made` for it; or everything
+ * that is wrong with them.
+ */
+function check(
+	wanted: WrittenRecipe,
+	wantedIngredients: readonly NewIngredient[] = [],
+	{ data, ending }: RecipesNow,
+): { recipe: Recipe; made: Record<string, Ingredient> } | { problems: string[] } {
+	const problems: string[] = [];
+	const made: Record<string, Ingredient> = {};
+	/** What a new ingredient is called in the call → the key it has. */
+	const keys = new Map<string, string>();
+	let { dictionary } = data;
+	for (const { key, ...entry } of wantedIngredients) {
+		const at = `new ingredient ${key}`;
+		if (keys.has(key)) problems.push(`${at}: it is there twice.`);
+		else if (dictionary.entries.has(key))
+			problems.push(`${at}: "${key}" is already an ingredient. Use it, without adding it.`);
+		else if (!wanted.ingredients.some((line) => line.ingredient === key))
+			problems.push(`${at}: the recipe doesn't use it.`);
+		if (entry.count?.plural && !entry.count.label)
+			problems.push(`${at}: count.plural without count.label.`);
+		// Two entries with one name would split the grocery list.
+		const known = [entry.name, ...(entry.aliases ?? [])]
+			.map((name) => ({ name, found: lookup(dictionary, name) }))
+			.find(({ found }) => found !== null);
+		if (known?.found) {
+			// The same one again: the call was made before, or another recipe brought it.
+			if (sameEntry(known.found.ingredient, entry)) keys.set(key, known.found.key);
+			else
+				problems.push(
+					`${at}: "${known.name}" is already there. Use its key: ${entryLine(known.found.key, dictionary)}`,
+				);
+			continue;
+		}
+		const own = newKey(key, (one) => dictionary.entries.has(one), ending);
+		keys.set(key, own);
+		made[own] = entry;
+		dictionary = buildDictionary(Object.fromEntries([...dictionary.entries, [own, entry]]));
+	}
+	const known = { ...data, dictionary };
+	const ingredients = wanted.ingredients.map((line) => ({
+		...line,
+		ingredient: keys.get(line.ingredient) ?? line.ingredient,
+	}));
+	const tried = new Set(wantedIngredients.map(({ key }) => key));
+	for (const { ingredient } of ingredients)
+		if (!dictionary.entries.has(ingredient) && !tried.has(ingredient))
+			problems.push(noSuchIngredient(ingredient, known));
+	if (JSON.stringify([wanted, wantedIngredients]).length > MAX_RECIPE)
+		problems.push("The recipe is too long.");
+	if (problems.length > 0) return { problems };
+	const recipe = resolveRecipe(
+		{ ...wanted, ingredients },
+		"recipe",
+		dictionary,
+		undefined,
+		problems,
 	);
-	if (JSON.stringify(wanted).length > MAX_RECIPE) problems.push("The recipe is too long.");
-	if (problems.length > 0) return { recipe: null, problems };
-	const recipe = resolveRecipe(wanted, "recipe", data.dictionary, undefined, problems);
-	return { recipe: problems.length > 0 ? null : recipe, problems };
+	return problems.length > 0 ? { problems } : { recipe, made };
 }
+
+/** The same thing to buy, whatever its other names are. */
+const sameEntry = (a: Ingredient, b: Ingredient) =>
+	a.name === b.name &&
+	a.unit === b.unit &&
+	a.aisle === b.aisle &&
+	a.vegetarian === b.vegetarian &&
+	a.count?.label === b.count?.label &&
+	a.count?.perPiece === b.count?.perPiece;
 
 /** A stored version, resolved; `null` when it can't be read (any more). */
 export function readVersion(stored: unknown, id: string, data: Data): Recipe | null {
@@ -229,11 +438,26 @@ export function readVersion(stored: unknown, id: string, data: Data): Recipe | n
 	return resolveRecipe({ ...read.data, id }, id, data.dictionary, undefined, []);
 }
 
+/**
+ * Keys of the ingredients a name could mean: what typing it would find, then those that share a
+ * word with it, the last word first ("white sugar" is Sugar).
+ */
+function nearest(dictionary: Dictionary, name: string, max: number): string[] {
+	const typed = suggest(dictionary, name, max).map(({ key }) => key);
+	const nameOf = (key: string) => dictionary.entries.get(key)?.name ?? key;
+	const sharing = (name.match(/[\p{L}]{3,}/gu) ?? [])
+		.toReversed()
+		.flatMap((word) =>
+			[...ingredientsNamed(dictionary, word)].sort((a, b) => nameOf(a).length - nameOf(b).length),
+		);
+	return [...new Set([...typed, ...sharing])].slice(0, max);
+}
+
 function noSuchIngredient(key: string, data: Data): string {
 	const known = lookup(data.dictionary, key);
 	if (known) return `"${key}" is not an ingredient's key: use "${known.key}".`;
-	const near = suggest(data.dictionary, key.replaceAll("_", " "), 3).map((found) => found.key);
-	return `There is no ingredient "${key}". ${near.length > 0 ? `Close to it: ${near.join(", ")}.` : "find_ingredients looks for one."}`;
+	const near = nearest(data.dictionary, key.replaceAll("_", " "), 3);
+	return `There is no ingredient "${key}". ${near.length > 0 ? `Close to it: ${near.join(", ")}.` : "Look with find_ingredients, or add it with new_ingredients."}`;
 }
 
 /** A recipe as in a recipe file, without its picture. Read again, it is the same recipe. */
@@ -321,9 +545,24 @@ function compareSteps(before: readonly string[], after: readonly string[]): stri
 const nameVersion = ({ title, servings }: Recipe, version: number) =>
 	`${title}, ${formatServes(servings)}, ${version === 0 ? "the original" : `version ${version}`}`;
 
-/** A recipe to be changed and sent back. */
-export const asWritten = (recipe: Recipe, version: number) =>
-	`Version ${version}, as change_recipe takes it:\n${JSON.stringify(toWritten(recipe))}`;
+/** A recipe to be changed and sent back, with the household's own ingredients in it. */
+export function asWritten(
+	recipe: Recipe,
+	version: number,
+	now: Pick<RecipesNow, "shared" | "data">,
+) {
+	const own = recipe.lines.flatMap(({ key }) => {
+		const entry = now.data.dictionary.entries.get(key);
+		return entry && !now.shared.dictionary.entries.has(key) ? [[key, entry]] : [];
+	});
+	return [
+		...(own.length > 0
+			? [`This household's own ingredients in it: ${JSON.stringify(Object.fromEntries(own))}`]
+			: []),
+		`Version ${version}, as change_recipe takes it:`,
+		JSON.stringify(toWritten(recipe)),
+	].join("\n");
+}
 
 const describeVersion = ({ version, date, by, what }: Version) =>
 	`- version ${version} · ${formatFullDate(date)} · ${by} · ${what}`;
@@ -345,35 +584,37 @@ export function describeHistory(
 	return { text: [head, ...lines, ...original].join("\n") };
 }
 
+/** "Garlic · key garlic · bought in g · 1 clove is 4 g · Produce". */
+function entryLine(key: string, dictionary: Dictionary): string {
+	const entry = dictionary.entries.get(key);
+	if (!entry) return key;
+	const { label, perPiece } = entry.count ?? {};
+	const grams = entry.unit === "pcs" ? "g" : entry.unit;
+	return [
+		entry.name,
+		`key ${key}`,
+		`bought in ${entry.unit}`,
+		perPiece
+			? `1 ${label ?? "piece"} is ${perPiece} ${grams}`
+			: label
+				? `counted by the ${label}`
+				: "",
+		entry.aisle,
+	]
+		.filter(Boolean)
+		.join(" · ");
+}
+
 /** Ingredients by name, with what a recipe needs to know to use them. */
 export function findIngredients(names: readonly string[], { dictionary }: Data): Answer {
-	const entryLine = (key: string) => {
-		const entry = dictionary.entries.get(key);
-		if (!entry) return key;
-		const { label, perPiece } = entry.count ?? {};
-		const grams = entry.unit === "pcs" ? "g" : entry.unit;
-		return [
-			entry.name,
-			`key ${key}`,
-			`bought in ${entry.unit}`,
-			perPiece
-				? `1 ${label ?? "piece"} is ${perPiece} ${grams}`
-				: label
-					? `counted by the ${label}`
-					: "",
-			entry.aisle,
-		]
-			.filter(Boolean)
-			.join(" · ");
-	};
 	const lines = names.flatMap((name) => {
 		const found = lookup(dictionary, name);
-		if (found) return [`"${name}": ${entryLine(found.key)}`];
-		const near = suggest(dictionary, name, 4);
+		if (found) return [`"${name}": ${entryLine(found.key, dictionary)}`];
+		const near = nearest(dictionary, name, 5);
 		if (near.length === 0) return [`"${name}": there is none, and nothing like it.`];
 		return [
 			`"${name}": there is none by that name. The nearest:`,
-			...near.map(({ key }) => `- ${entryLine(key)}`),
+			...near.map((key) => `- ${entryLine(key, dictionary)}`),
 		];
 	});
 	return { text: lines.join("\n") };

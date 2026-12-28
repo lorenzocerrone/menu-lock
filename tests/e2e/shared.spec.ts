@@ -160,13 +160,15 @@ test("a meal an AI app adds shows on both phones without touching them", async (
 	for (const phone of [a, b]) await expect(pesto(phone)).toBeVisible();
 });
 
+/** What an AI app is told when it uses a tool. */
+async function use(name: string, args: object): Promise<string> {
+	const response = await a.page.request.post("/api/mcp", {
+		data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
+	});
+	return (await response.json()).result.content[0].text;
+}
+
 test("a recipe changed for good through an AI app changes on both phones, and back", async () => {
-	const use = async (name: string, args: object): Promise<string> => {
-		const response = await a.page.request.post("/api/mcp", {
-			data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } },
-		});
-		return (await response.json()).result.content[0].text;
-	};
 	await a.page.goto("/#/recipe/hummus");
 	await b.page.goto("/#/recipes");
 	const text = await use("get_recipe", { recipe: "hummus", to_change: true });
@@ -178,11 +180,55 @@ test("a recipe changed for good through an AI app changes on both phones, and ba
 
 	// It is on the phone: there after a restart, before the server has said anything.
 	await b.page.route("**/api/**", (route) => route.abort());
-	await b.page.routeWebSocket("**/api/household*", (socket) => socket.close());
+	let cut = true;
+	await b.page.routeWebSocket("**/api/household*", (socket) => {
+		if (cut) socket.close();
+		else socket.connectToServer();
+	});
 	await b.page.reload();
 	await expect(title(b)).toBeVisible();
+	// `unrouteAll` leaves the socket's route in place.
+	cut = false;
 	await b.page.unrouteAll();
+	await b.page.reload();
 
 	expect(await use("restore_recipe", { recipe: "hummus", version: 0 })).toContain("Back to the");
 	await expect(a.page.getByRole("heading", { name: "Hummus", exact: true })).toBeVisible();
+});
+
+test("a recipe added through an AI app can be planned and shopped for, and goes when it is hidden", async () => {
+	const recipe = {
+		title: "Seitan Tacos",
+		author: "Ada",
+		servings: 2,
+		ingredients: [{ ingredient: "seitan", amount: 300, unit: "g" }],
+		steps: ["Fold."],
+	};
+	const seitan = { key: "seitan", name: "Seitan", unit: "g", aisle: "Pantry" };
+	await a.page.goto("/#/recipes");
+	await b.page.goto("/#/recipes");
+	expect(await use("add_recipe", { recipe, new_ingredients: [seitan] })).toContain("Saved");
+	const card = ({ page }: Phone) => page.getByRole("heading", { name: "Seitan Tacos" });
+	for (const phone of [a, b]) await expect(card(phone)).toBeVisible();
+
+	// Planned on the phone, like any other.
+	await a.page.goto("/#/");
+	await a.page
+		.getByRole("button", { name: /^Add a meal on/ })
+		.first()
+		.click();
+	await a.page
+		.getByRole("dialog")
+		.getByRole("button", { name: /^Seitan Tacos/ })
+		.click();
+	await b.page.goto("/#/grocery");
+	await expect(row(b.page, "Seitan")).toContainText("300 g");
+	await row(b.page, "Seitan").click();
+	await expect(row(b.page, "Seitan")).toHaveAttribute("aria-pressed", "true");
+
+	expect(await use("hide_recipe", { recipe: "Seitan Tacos" })).toContain("it stays there");
+	await expect(row(b.page, "Seitan")).toHaveAttribute("aria-pressed", "true");
+	await b.page.goto("/#/recipes");
+	await expect(b.page.getByRole("heading", { name: "Hummus" })).toBeVisible();
+	await expect(card(b)).toHaveCount(0);
 });
