@@ -240,7 +240,23 @@ browser on a Mac instead. This needs neither households nor recipe editing, so i
 - Nothing stored changes shape, so the user may start using the app meanwhile. From then on,
   what is stored must stay readable.
 
-**Pull requests**: 1. the reading tools; 2. the changing ones.
+**Decided with the user before building** (2026-12-28; these win over the points above)
+
+- **The whole recipe is a tool of its own**, `get_recipe`. `who_am_i` goes.
+- **Never the same recipe twice on one day through Claude**, also when asked: a repeated "add it
+  again" would double it too. More food is more servings. The server checks and adds in one
+  step. A repeat that arrives after the meal was moved or removed does add it again.
+- **While the household is empty, the changing tools refuse** and say to add something in the
+  app first. Letting Claude's meals in and merging the first phone's plan later would let phones
+  bring back what Claude had removed.
+- **Nothing more than 4 weeks ahead**: the plan shows every day up to the last meal.
+- **If one meal of a call can't be added, none is**, and the answer names every problem.
+- **Extras on a day** are shown, and can be moved and removed, not added.
+- A day is a date, "today" or "tomorrow".
+- **MCP stays at 2025-11-25.** 2026-07-28 drops the handshake; Claude falls back for servers
+  that don't offer it.
+
+**Pull requests**: 1. the reading tools (done); 2. the changing ones.
 
 **Where.** The tools are in `worker/mcp.ts`, which gets only the request and the email:
 `handle.ts` must give it a way to the household. Reading and applying a batch are in

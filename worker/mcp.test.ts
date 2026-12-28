@@ -1,5 +1,19 @@
-import { describe, expect, it } from "vitest";
-import { handleMcp } from "./mcp";
+import { beforeEach, describe, expect, it } from "vitest";
+import type { Edit } from "../src/lib/edits";
+import { applyEdit, type Shared } from "../src/lib/edits";
+import { EMPTY_PLAN } from "../src/lib/plan";
+import { handleMcp, type Look } from "./mcp";
+
+/** Just after midnight in Zurich, still the 27th in UTC. */
+const NOW = Date.UTC(2026, 11, 27, 23, 30);
+const NOTHING: Shared = { plan: EMPTY_PLAN, ticks: {}, purchases: [] };
+let household: Look = { shared: NOTHING, recorded: [] };
+beforeEach(() => {
+	household = { shared: NOTHING, recorded: [] };
+});
+const plan = (...edits: Edit[]) => {
+	household = { ...household, shared: edits.reduce(applyEdit, household.shared) };
+};
 
 const JSON_TYPE = { "Content-Type": "application/json" };
 
@@ -10,11 +24,16 @@ async function send(body: unknown, headers: Record<string, string> = {}, method 
 	Object.defineProperty(request, "headers", { value: new Headers({ ...JSON_TYPE, ...headers }) });
 	const text = typeof body === "string" ? body : JSON.stringify(body);
 	Object.defineProperty(request, "json", { value: async () => JSON.parse(text) });
-	const response = await handleMcp(request, "ada@example.com");
+	const response = await handleMcp(request, { look: async () => household }, NOW);
 	const answer = await response.text();
 	return { status: response.status, answer: answer.startsWith("{") ? JSON.parse(answer) : answer };
 }
 const ask = (method: string, params?: object) => ({ jsonrpc: "2.0", id: 7, method, params });
+
+async function use(name: string, args?: object): Promise<{ text: string; isError: boolean }> {
+	const { answer } = await send(ask("tools/call", { name, arguments: args }));
+	return { text: answer.result.content[0].text, isError: answer.result.isError };
+}
 
 describe("the MCP address", () => {
 	it("introduces itself, in the version asked for when it speaks it", async () => {
@@ -30,13 +49,48 @@ describe("the MCP address", () => {
 		expect(await send(ready)).toEqual({ status: 202, answer: "" });
 	});
 
-	it("has one tool, which says who is signed in", async () => {
-		const { answer } = await send(ask("tools/list"));
-		expect(answer.result.tools.map((tool: { name: string }) => tool.name)).toEqual(["who_am_i"]);
-		const call = await send(ask("tools/call", { name: "who_am_i", arguments: {} }));
-		expect(call.answer.result.content).toEqual([
-			{ type: "text", text: "Signed in to menu.lock as ada@example.com." },
-		]);
+	it("lists its tools, with what they take, and says they only read", async () => {
+		const { tools } = (await send(ask("tools/list"))).answer.result;
+		const names = tools.map((tool: { name: string }) => tool.name);
+		expect(names).toEqual(["get_week", "search_recipes", "get_recipe"]);
+		for (const { title, description, inputSchema, annotations } of tools) {
+			expect(title && description).toBeTruthy();
+			expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
+			expect(annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+		}
+		expect(tools[1].inputSchema.properties.tags.items.enum).toContain("quick");
+	});
+
+	it("shows the plan, by the day it is in Zurich", async () => {
+		plan({ do: "addMeal", id: "old", date: "2026-12-27", recipe: "lasagna" });
+		plan({ do: "addMeal", id: "m1", date: "2026-12-28", recipe: "carbonara", servings: 2 });
+		const { text, isError } = await use("get_week");
+		expect(isError).toBe(false);
+		expect(text).toContain("Today is Mon 28 Dec 2026 (2026-12-28).");
+		expect(text).toContain("Spaghetti Carbonara, serves 2 · 6 of 6 to buy: Guanciale 75 g");
+		expect(text).not.toContain("Lasagna");
+	});
+
+	it("finds recipes, and says when they were cooked: yesterday, or long ago", async () => {
+		plan({ do: "addMeal", id: "old", date: "2026-12-27", recipe: "lasagna" });
+		household.recorded = [
+			{ id: "x", date: "2026-11-02", recipe: "tiramisu", title: "Tiramisù", servings: 6 },
+			{ id: "y", date: "2026-11-01", recipe: "lasagna", title: "Lasagna", servings: 6 },
+		];
+		expect((await use("search_recipes", { words: "lasagna" })).text).toContain(
+			"last cooked Sun 27 Dec 2026",
+		);
+		expect((await use("search_recipes", { words: "tiramisu" })).text).toContain(
+			"last cooked Mon 2 Nov 2026",
+		);
+	});
+
+	it("explains a mistake so that it can be corrected", async () => {
+		const tag = await use("search_recipes", { tags: ["fast"] });
+		expect(tag.isError).toBe(true);
+		expect(tag.text).toContain("quick");
+		expect(await use("get_recipe", { recipe: "carbonnara" })).toMatchObject({ isError: true });
+		expect((await use("get_week", { days: 3 })).isError).toBe(true);
 	});
 
 	it("says so when it can't do what is asked", async () => {

@@ -1,0 +1,137 @@
+import { describe, expect, it } from "vitest";
+import { describeWeek, lastCooked, noSuchRecipe, searchRecipes, showRecipe } from "./assistant";
+import { ingredientsNamed } from "./data";
+import { addDays } from "./dates";
+import type { Shared } from "./edits";
+import { addItem, addMeal, fixtureData, recipeFile } from "./fixtures";
+import { EMPTY_PLAN, type Plan, setChanges } from "./plan";
+
+const TODAY = "2026-10-25"; // a Sunday
+const d = (n: number) => addDays(TODAY, n);
+const data = fixtureData([
+	recipeFile(
+		"dal",
+		4,
+		[
+			{ ingredient: "onion", amount: 1, note: "sliced" },
+			{ ingredient: "salt", optional: true },
+		],
+		{ title: "Daal à la crème", tags: ["quick"], prepTime: 5, cookTime: 15, cuisine: "Indian" },
+	),
+	recipeFile(
+		"fish_pie",
+		4,
+		[
+			{ ingredient: "salmon", amount: 500, unit: "g" },
+			{ ingredient: "scallion", amount: 2 },
+		],
+		{ title: "Fish pie", description: "Creamy.", cookTime: 60 },
+	),
+]);
+const shared = (plan: Plan, ticks: Shared["ticks"] = {}): Shared => ({
+	plan,
+	ticks,
+	purchases: [],
+});
+
+describe("the week, for an AI app", () => {
+	it("has each meal from today on with what is left to buy, and the free days", () => {
+		const plan = addMeal(addMeal(addMeal(EMPTY_PLAN, d(-1), "dal"), d(0), "dal", 2), d(9), "dal");
+		const [head, ...days] = describeWeek(
+			shared(plan, { onion: { total: 75 } }),
+			TODAY,
+			data,
+		).text.split("\n\n");
+		expect(head).toBe("Today is Sun 25 Oct 2026 (2026-10-25).");
+		expect(days).toHaveLength(8); // seven days, and the later one with a meal
+		expect(days[0]).toMatch(
+			/^Sun 25 Oct 2026 \(2026-10-25\)\n- Daal à la crème, serves 2 · 1 of 2 to buy: Salt to taste \(optional\) · id \S+$/,
+		);
+		expect(days[1]).toBe("Mon 26 Oct 2026 (2026-10-26)\n- nothing planned");
+		expect(days[7]).toMatch(/^Tue 3 Nov 2026 .*\n- Daal/);
+	});
+
+	it("says what was changed for a meal, and shows extras and unknown recipes", () => {
+		let plan = addMeal(EMPTY_PLAN, d(0), "dal");
+		const id = plan.dates[TODAY]?.[0]?.id ?? "";
+		plan = setChanges(plan, id, [
+			{ kind: "skip", key: "salt" },
+			{ kind: "swap", key: "onion", for: "scallion", amount: 4 },
+			{ kind: "add", key: "egg", amount: 2 },
+		]);
+		plan = addMeal(plan, d(0), "gone");
+		plan = addItem(plan, d(0), { kind: "custom", name: "Leftover pizza", quantity: null }, false);
+		const { text } = describeWeek(shared(plan), TODAY, data);
+		expect(text).toContain("changed (without Salt, Scallion 4 instead of Onion, with Egg 2)");
+		expect(text).toContain("- Unknown recipe (gone) · id ");
+		expect(text).toContain("- Leftover pizza, extra, plan only · id ");
+	});
+});
+
+describe("finding recipes, for an AI app", () => {
+	const dates = {
+		cooked: new Map([["dal", "2026-09-30"]]),
+		planned: addMeal(addMeal(EMPTY_PLAN, d(-3), "fish_pie"), d(2), "dal"),
+		today: TODAY,
+	};
+	const ids = (search: Parameters<typeof searchRecipes>[0]) =>
+		[...searchRecipes(search, dates, data).text.matchAll(/ id (\S+)/g)].map(([, id]) => id);
+
+	it("lists each with what helps to choose", () => {
+		expect(searchRecipes({ ingredients: ["onions"], tags: ["quick"] }, dates, data).text).toBe(
+			"1 of 2 recipes:\n- Daal à la crème · 20 min · Indian · serves 4 · vegetarian · quick · has Onion · last cooked Wed 30 Sep 2026 · planned Tue 27 · id dal",
+		);
+		expect(searchRecipes({ words: "pie" }, dates, data).text).toContain(
+			"last cooked: no record · not planned",
+		);
+	});
+
+	it("needs everything to fit, and nothing gives them all", () => {
+		expect(ids({})).toEqual(["dal", "fish_pie"]);
+		expect(ids({ words: "creme DAAL" })).toEqual(["dal"]);
+		expect(ids({ words: "creamy" })).toEqual(["fish_pie"]);
+		expect(ids({ max_minutes: 20 })).toEqual(["dal"]);
+		expect(ids({ vegetarian: false })).toEqual(["fish_pie"]);
+		expect(ids({ cuisine: "Indian", vegetarian: false })).toEqual([]);
+		expect(ids({ ingredients: ["salmon", "spring onion"] })).toEqual(["fish_pie"]);
+	});
+
+	it("says when no ingredient has that name", () => {
+		const { text } = searchRecipes({ ingredients: ["durian"] }, dates, data);
+		expect(text).toBe('No ingredient is called "durian".\n0 of 2 recipes.');
+	});
+
+	it("knows ingredients by any whole word of their names", () => {
+		const named = (text: string) => [...ingredientsNamed(data.dictionary, text)];
+		expect(named("tomato")).toEqual(["chopped_tomatoes"]);
+		expect(named("Onions")).toEqual(["onion", "scallion"]);
+		expect(named("bread")).toEqual(["bread"]); // not breadcrumbs
+	});
+
+	it("keeps the last of several times a recipe was cooked", () => {
+		const meal = (date: string) => ({ id: date, date, recipe: "dal", title: "Dal", servings: 4 });
+		expect(lastCooked([meal("2026-02-01"), meal("2026-03-01"), meal("2026-01-01")])).toEqual(
+			new Map([["dal", "2026-03-01"]]),
+		);
+	});
+});
+
+describe("one recipe, for an AI app", () => {
+	const dates = { cooked: new Map(), planned: EMPTY_PLAN, today: TODAY };
+
+	it("has its amounts for the servings asked for", () => {
+		const { text } = showRecipe("dal", 8, dates, data);
+		expect(text).toContain("serves 8 · 5 min prep + 15 min cook · Indian");
+		expect(text).toContain(
+			"Ingredients for 8 (written for 4):\n- Onion 2 (sliced)\n- Salt to taste (optional)",
+		);
+		expect(text).toContain("1. Cook.");
+		expect(showRecipe("fish PIE", undefined, dates, data).text).toContain("Ingredients for 4:");
+	});
+
+	it("suggests the ids that are close to one it doesn't know", () => {
+		expect(showRecipe("salmon_pie", undefined, dates, data)).toMatchObject({ failed: true });
+		expect(noSuchRecipe("fish_soup", data)).toContain("Close to it: fish_pie.");
+		expect(noSuchRecipe("soup", data)).toContain("search_recipes");
+	});
+});

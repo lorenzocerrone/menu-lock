@@ -88,6 +88,18 @@ export function localIsoDate(now: Date): IsoDate {
 	return fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
+/** The calendar date in a time zone ("Europe/Zurich"), for the server, whose own clock is in UTC. */
+export function isoDateIn(now: Date, timeZone: string): IsoDate {
+	const parts = new Intl.DateTimeFormat("en", {
+		timeZone,
+		year: "numeric",
+		month: "numeric",
+		day: "numeric",
+	}).formatToParts(now);
+	const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+	return fromYmd(part("year"), part("month"), part("day"));
+}
+
 /**
  * The days the planner shows: 14 from today, or through the last planned day
  * if that is later.

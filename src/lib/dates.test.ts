@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysUntil, isIsoDate, localIsoDate, planDays, weekday, ymd } from "./dates";
+import {
+	addDays,
+	daysUntil,
+	isIsoDate,
+	isoDateIn,
+	localIsoDate,
+	planDays,
+	weekday,
+	ymd,
+} from "./dates";
 
 describe("dates", () => {
 	it("round-trips through day arithmetic", () => {
@@ -11,6 +20,13 @@ describe("dates", () => {
 			expect(daysUntil("1970-01-01", date)).toBe(n);
 		}
 		expect(ymd("2026-03-07")).toEqual([2026, 3, 7]);
+	});
+
+	it("knows the date somewhere else, in summer and winter", () => {
+		const zurich = (time: string) => isoDateIn(new Date(time), "Europe/Zurich");
+		expect(zurich("2026-12-31T22:59:59Z")).toBe("2026-12-31");
+		expect(zurich("2026-12-31T23:00:00Z")).toBe("2027-01-01");
+		expect(zurich("2026-07-01T22:00:00Z")).toBe("2026-07-02");
 	});
 
 	it("rejects impossible and badly written dates", () => {

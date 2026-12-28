@@ -171,6 +171,16 @@ export function formatDate(date: IsoDate): string {
 	return `${WEEKDAY_SHORT[weekday(date)]} ${day} ${MONTH_SHORT[month - 1]}`;
 }
 
+/** A date with its year, and as a computer writes it: "Mon 27 Oct 2025 (2025-10-27)". */
+export function formatFullDate(date: IsoDate): string {
+	return `${formatDate(date)} ${ymd(date)[0]} (${date})`;
+}
+
+/** When a recipe was last cooked: "last cooked Mon 27 Oct 2025", or that nobody recorded it. */
+export function formatLastCooked(date: IsoDate | undefined): string {
+	return date ? `last cooked ${formatDate(date)} ${ymd(date)[0]}` : "last cooked: no record";
+}
+
 /** A plan day as a label: "Today", "Tomorrow", otherwise "Mon 27 Oct". */
 export function formatDay(date: IsoDate, today: IsoDate): string {
 	const ahead = daysUntil(today, date);
@@ -360,6 +370,24 @@ export function formatLineChange(line: PlannedLine): string | null {
 	if (line.change === "add") return "added";
 	if (line.change === "set") return "changed";
 	return null;
+}
+
+/**
+ * Everything that was changed about a planned meal, in words: "without Onion",
+ * "Tofu 200 g instead of Egg", "with Lemon 1", "Salt to taste".
+ */
+export function formatChanges(
+	{ lines, skipped }: { lines: readonly PlannedLine[]; skipped: readonly RecipeLine[] },
+	servings: number,
+	recipeServings: number,
+): string {
+	const changed = lines.flatMap((line) => {
+		if (!line.change) return [];
+		const what = `${line.name} ${formatPlannedAmount(line, servings, recipeServings)}`.trim();
+		if (line.change === "swap") return [`${what} ${formatLineChange(line)}`];
+		return [line.change === "add" ? `with ${what}` : what];
+	});
+	return [...skipped.map((line) => `without ${line.name}`), ...changed].join(", ");
 }
 
 /** A recipe opened from a planned meal: "As planned for tomorrow". */
