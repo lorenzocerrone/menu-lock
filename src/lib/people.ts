@@ -99,6 +99,11 @@ export function whoIs(email: string, people: People): Person | { refused: string
 	return { refused: formatNotListed(email, why, entries) };
 }
 
+/** What to show for someone's id: their name, or the id when they have left. */
+export function nameOf(id: string, people: People): string {
+	return [...people.byEmail.values()].find((person) => person?.id === id)?.name ?? id;
+}
+
 /** Whether anyone on the list has this id. */
 export function isListed(id: unknown, people: People): boolean {
 	return [...people.byEmail.values()].some((person) => person !== null && person.id === id);

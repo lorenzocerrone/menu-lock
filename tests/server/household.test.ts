@@ -389,6 +389,63 @@ it("sends its own recipes to a phone that doesn't have them, but not with every 
 	expect(found).toContain("id carbonara"); // the shared one, as its own can't be read
 });
 
+it("changes a recipe for good with what goes with it on the plan, tells every phone, and goes back", async () => {
+	const phones = await Promise.all([phone(), phone()]);
+	await Promise.all(phones.map((p) => p.next()));
+	const told = async () => {
+		const [a, b] = await Promise.all(phones.map((p) => p.next()));
+		expect(b).toEqual(a);
+		if (!a) throw new Error("nothing arrived");
+		return a;
+	};
+	const date = addDays(today, 2);
+	phones[0]?.send(
+		"stew-for-guests",
+		{ do: "addMeal", id: "guests", date, recipe: "beef_stew_wine_olives", servings: 4 },
+		{
+			do: "changeMeal",
+			id: "guests",
+			change: { kind: "set", key: "onion", amount: 200, unit: "g" },
+		},
+	);
+	const before = await told();
+	expect(before).not.toHaveProperty("recipes");
+	const read = async () => {
+		const text = await use("get_recipe", { recipe: "beef_stew_wine_olives", to_change: true });
+		return JSON.parse(text.slice(text.lastIndexOf("\n") + 1));
+	};
+	const original = await read();
+	const recipe = { ...original, servings: original.servings * 2, title: "Our Stew" };
+
+	// The same call twice at once saves one version.
+	const said = await Promise.all([1, 2].map(() => use("change_recipe", { version: 0, recipe })));
+	expect(said.filter((text) => text.startsWith("Saved"))).toHaveLength(1);
+	expect(said.filter((text) => text.startsWith("Already so"))).toHaveLength(1);
+	const after = await told();
+	expect(after.rev).toBe(before.rev + 1);
+	expect(after.recipes?.recipes).toContainEqual(
+		expect.objectContaining({ id: "beef_stew_wine_olives", version: 1, recipe }),
+	);
+	expect(after.plan.dates[date]).toMatchObject([{ id: "guests", changes: [{ amount: 400 }] }]);
+
+	// From a version that is no longer the newest: refused, and nothing is sent.
+	const late = await use("change_recipe", { version: 0, recipe: { ...recipe, title: "Late" } });
+	expect(late).toContain("Nothing was changed");
+	expect(late).toMatch(/version 1 · .* · Ada · title .* → Our Stew/);
+
+	expect(await use("restore_recipe", { recipe: "beef_stew_wine_olives", version: 0 })).toContain(
+		"Back to the original",
+	);
+	const back = await told();
+	expect(back.plan.dates[date]).toMatchObject([{ id: "guests", changes: [{ amount: 200 }] }]);
+	expect(back.recipes?.rev).not.toBe(after.recipes?.rev);
+	expect(await read()).toEqual(original);
+	await stop();
+	await start();
+	const history = await use("recipe_history", { recipe: "beef_stew_wine_olives" });
+	expect(history).toMatch(/is at version 2:\n- version 2 .*\n- version 1 .*\n- version 0/);
+});
+
 it("gives nothing to someone who isn't on the list, or when the list is missing or wrong", async () => {
 	const stored = await (await fetch(`${HTTP}/api/household`)).json();
 	const ada = { id: "ada", name: "Ada", emails: ["ada@example.com"], household: "home" };

@@ -34,6 +34,8 @@ on, then discuss the plan and the open questions with the user **before** writin
 - `npm run deploy` / `npm run deploy:preview`: what Cloudflare runs after a push (see the
   README). Not needed by hand.
 - `npm run schema`: regenerate `schema/*.json` after changing `src/lib/schema.ts`.
+- `npm run published`: after adding a recipe or an ingredient: adds it to `data/published.json`, the
+  list of what can never go or change, because a household's own recipes may use it.
 - `npm run people`: check a list of people (`people.json`, never committed) before it goes
   into Cloudflare.
 - `npm run icons`: regenerate the icon PNGs after changing `public/icons/icon.svg`.
@@ -47,14 +49,15 @@ In cloud sessions Chromium is pre-installed: never run `playwright install`.
 ## Layout
 
 ```
-data/            ingredients.json (the dictionary), recipes/<id>.json
+data/            ingredients.json (the dictionary), recipes/<id>.json, published.json (generated)
 public/          images/<id>.svg (+ placeholder.svg), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
                  needs, ticks, purchases, history, filters, extras, assistant (what an AI app is told),
                  planning (what it may change), people (who belongs to the household),
-                 own (the household's own recipes, laid over the shared ones),
+                 own (the household's own recipes, laid over the shared ones), recipeChanges (changing
+                 one for good, its history, going back),
                  format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA). Only what starts the app or the
                  server reads it (src/state/app.ts, worker/handle.ts, worker/household.ts)
@@ -67,7 +70,7 @@ src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, R
 src/routes/      pages: planner (`/`), recipes, recipe, grocery; the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
 worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
-                 mcp.ts (the tools an AI app has: read the plan and recipes, change the plan),
+                 mcp.ts (the tools an AI app has: read the plan and recipes, change both),
                  household.ts (the Durable Object: stores and sends; what a change means is
                  src/lib/household.ts)
 tests/server/    the server's tests
@@ -89,8 +92,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   send edits made by the previous version). Ask if unsure.
 - **Emails never go in this public repo**, its tests, pull requests or logs. Who belongs to the
   household is the secret `PEOPLE` in Cloudflare (README); what is stored uses the person's id.
-- Recipe ids and ingredient keys are in the household's plan; rename one only with
-  a reason, and update every recipe and test that uses it.
+- **Never remove or rename a shared recipe or ingredient**, or change an ingredient's unit or piece
+  size: plans and households' own recipes use them, and the repo can't see those. A test guards it.
 - **Closed-world ingredients in recipe files**: every recipe line references a
   dictionary key, or validation fails. Its amount may be in any unit: what converts
   into the ingredient's shopping unit is added up on the grocery list, what doesn't is
@@ -98,7 +101,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   grocery extras may name something that is not in the dictionary, kept as typed.
 - **Never import `DATA` in a screen or a tool**: a household is getting recipes of its own (roadmap,
   step E). Screens read `useApp((s) => s.data)`, everything else takes the data as a parameter.
-- **Household recipes** (roadmap, step E; nothing makes one yet) are stored by the server, sent in the
+- **Household recipes** (roadmap, step E) are versions of shared ones,
+  changed only through an AI app (`src/lib/recipeChanges.ts`). They are stored by the server, sent in the
   `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
   read is left out, never deleted. Their table is only ever added to.
 - Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.

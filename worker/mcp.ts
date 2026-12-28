@@ -13,7 +13,9 @@ import { z } from "zod";
 import {
 	type Answer,
 	describeWeek,
+	findRecipe,
 	lastCooked,
+	noSuchRecipe,
 	searchRecipes,
 	showRecipe,
 } from "../src/lib/assistant";
@@ -22,9 +24,18 @@ import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { facets } from "../src/lib/filters";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
-import { type Own, withOwn } from "../src/lib/own";
+import { NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { MAX_SERVINGS } from "../src/lib/planCodec";
 import type { Wanted } from "../src/lib/planning";
+import {
+	asWritten,
+	describeHistory,
+	findIngredients,
+	type RecipeWish,
+	readVersion,
+	type Version,
+	writtenSchema,
+} from "../src/lib/recipeChanges";
 
 /**
  * The versions spoken, newest first. A newer client that finds neither gets a
@@ -36,7 +47,7 @@ const VERSIONS = ["2025-11-25", "2025-06-18"];
 const ORIGINS = ["https://claude.ai", "https://claude.com"];
 
 /** An AI app doesn't say which day it is where it is asked, so it is the household's. */
-const TIME_ZONE = "Europe/Zurich";
+export const TIME_ZONE = "Europe/Zurich";
 
 /** The household as a tool sees it: what it shares, and the meals that are no longer in the plan. */
 export type Look = { shared: Shared; recorded: CookedMeal[] };
@@ -46,6 +57,10 @@ export type HouseholdTools = {
 	recipes(): Promise<Own>;
 	look(): Promise<Look>;
 	change(wanted: Wanted, today: IsoDate): Promise<Answer>;
+	/** The stored versions of a recipe, oldest first. */
+	versions(id: string): Promise<Version[]>;
+	/** Changes a recipe for good; `person` is who asked. */
+	changeRecipe(wish: RecipeWish, person: string, today: IsoDate): Promise<Answer>;
 };
 
 /** Who is asking (their id), by their login; or why they get nothing, which every tool then answers. */
@@ -63,13 +78,18 @@ type Tool = {
 		idempotentHint?: true;
 		openWorldHint: false;
 	};
-	run(input: unknown, household: HouseholdTools, today: IsoDate): Promise<Answer>;
+	run(input: unknown, household: HouseholdTools, today: IsoDate, person: string): Promise<Answer>;
 };
 /** So that `run` gets what `input` describes. */
 const tool = <Input extends z.ZodType>(
 	about: Omit<Tool, "input" | "run"> & {
 		input: Input;
-		run(input: z.infer<Input>, household: HouseholdTools, today: IsoDate): Promise<Answer>;
+		run(
+			input: z.infer<Input>,
+			household: HouseholdTools,
+			today: IsoDate,
+			person: string,
+		): Promise<Answer>;
 	},
 ): Tool => about as Tool;
 
@@ -95,8 +115,32 @@ function datesIn({ shared, recorded }: Look, today: IsoDate, data: Data) {
 	return { cooked, planned: plan, today };
 }
 
+/** The recipes a caller can use. */
+type Recipes = {
+	/** Those of every household. */
+	shared: Data;
+	own: Own;
+	/** The two together. */
+	data: Data;
+};
+
+/** Which version of a recipe there is, and whether it could be read. */
+function versionOf(id: string, { shared, own, data }: Recipes) {
+	const entry = (own.recipes as OwnRecipe[]).find((recipe) => recipe.id === id);
+	const version = entry?.version ?? 0;
+	const original = !entry || entry.recipe === null;
+	const unreadable = !original && data.recipeById.get(id) === shared.recipeById.get(id);
+	const about = original
+		? ""
+		: unreadable
+			? `this is the original: the household's own version ${version} can't be read, tell the person`
+			: `the household's own version ${version}`;
+	return { version, about };
+}
+
 /** The tools for these recipes: which tags and cuisines can be asked for depends on them. */
-function toolsFor(data: Data): Tool[] {
+function toolsFor(recipes: Recipes): Tool[] {
+	const { shared, data } = recipes;
 	const { tags, cuisines } = facets(data.recipes);
 	return [
 		tool({
@@ -142,14 +186,95 @@ function toolsFor(data: Data): Tool[] {
 			name: "get_recipe",
 			title: "Read a recipe",
 			description:
-				"Shows one recipe from menu.lock with all its ingredients, amounts and steps. The amounts are for the servings asked for.",
+				"Shows one recipe from menu.lock with all its ingredients, amounts and steps. The amounts are for the servings asked for. With to_change it also gives the whole recipe as data with its version: what change_recipe takes, and what a recipe file in the menu.lock repository looks like.",
 			input: z.strictObject({
 				recipe: z.string().describe("The recipe's id, from search_recipes"),
 				servings: servings.describe("For how many; the recipe's own number if absent"),
+				to_change: z.boolean().optional().describe("true: to change it for good"),
 			}),
 			annotations: READS,
-			run: async ({ recipe, servings }, household, today) =>
-				showRecipe(recipe, servings, datesIn(await household.look(), today, data), data),
+			run: async ({ recipe: name, servings, to_change }, household, today) => {
+				const recipe = findRecipe(name, data);
+				const { version, about } = versionOf(recipe?.id ?? "", recipes);
+				const dates = datesIn(await household.look(), today, data);
+				const answer = showRecipe(name, servings, dates, data, about);
+				if (!recipe || !to_change) return answer;
+				return { text: `${answer.text}\n\n${asWritten(recipe, version)}` };
+			},
+		}),
+		tool({
+			name: "find_ingredients",
+			title: "Look up ingredients",
+			description:
+				"Looks up ingredients in menu.lock by name, for writing a recipe: the key a recipe uses, the unit it is bought in and what one piece is. Without an exact match it gives the nearest ones.",
+			input: z.strictObject({
+				names: z
+					.array(z.string().trim().min(1).max(100))
+					.min(1)
+					.max(50)
+					.describe('In English, such as "guanciale" or "red onion"'),
+			}),
+			annotations: READS,
+			run: async ({ names }) => findIngredients(names, data),
+		}),
+		tool({
+			name: "change_recipe",
+			title: "Change a recipe for good",
+			description:
+				"Changes a recipe in menu.lock for good, for this household: everyone sees it at once, and planned meals and the grocery list follow. The recipe as it was is kept and can be brought back. First read it with get_recipe and to_change, then send the whole recipe back with the change in it and everything else as it was, steps included; where a step or the description names an amount that changes, change it there too. An exact change the person asked for: save it straight away and say what changed. Anything you had to choose or guess: show it first and save it when the person agrees. When asked to make a recipe for another number of people, ask whether that is once or for good: once is update_meal, or get_recipe with servings; for good means changing servings and every amount with it. For another amount or ingredient in one planned meal only, don't use this: that is changed in the app, by opening the meal. Only ingredients that find_ingredients knows can be used.",
+			input: z.strictObject({
+				version: z
+					.number()
+					.int()
+					.min(0)
+					.describe("The version you read and changed, from get_recipe"),
+				recipe: writtenSchema.describe("The whole recipe, with the change in it"),
+			}),
+			annotations: ADDS,
+			run: (wish, household, today, person) =>
+				household.changeRecipe({ do: "change", ...wish }, person, today),
+		}),
+		tool({
+			name: "recipe_history",
+			title: "See how a recipe changed",
+			description:
+				"Lists the versions of a recipe in menu.lock: when each was made, by whom and what changed. With a version it shows that one whole.",
+			input: z.strictObject({
+				recipe: z.string().describe("The recipe's id, from search_recipes"),
+				version: z.number().int().min(0).optional().describe("0 is the original"),
+			}),
+			annotations: READS,
+			run: async ({ recipe: name, version }, household) => {
+				const recipe = findRecipe(name, data);
+				if (!recipe) return { text: noSuchRecipe(name, data), failed: true };
+				const versions = await household.versions(recipe.id);
+				if (version === undefined) return describeHistory(recipe, versions, shared);
+				const stored = versions.find((one) => one.version === version);
+				const original = version === 0 || stored?.recipe === null;
+				const old = original
+					? shared.recipeById.get(recipe.id)
+					: readVersion(stored?.recipe, recipe.id, data);
+				return old
+					? { text: asWritten(old, version) }
+					: { text: `There is no version ${version} that can be read.`, failed: true };
+			},
+		}),
+		tool({
+			name: "restore_recipe",
+			title: "Go back to an earlier version of a recipe",
+			description:
+				"Makes a recipe in menu.lock what it was in an earlier version, or the original with version 0. This is how a change is undone. It is saved as a new version, so nothing is lost and it can be undone too. When the person asks for it, do it straight away and say what changed.",
+			input: z.strictObject({
+				recipe: z.string().describe("The recipe's id, from search_recipes"),
+				version: z
+					.number()
+					.int()
+					.min(0)
+					.describe("The version to go back to, from recipe_history; 0 is the original"),
+			}),
+			annotations: ADDS,
+			run: (wish, household, today, person) =>
+				household.changeRecipe({ do: "restore", ...wish }, person, today),
 		}),
 		tool({
 			name: "add_meals",
@@ -232,41 +357,51 @@ async function reply(
 		case "ping":
 			return { result: {} };
 		case "tools/list":
-			return { result: { tools: listed(toolsFor(await dataOf(caller, shared))) } };
+			return { result: { tools: listed(toolsFor(await recipesOf(caller, shared))) } };
 		case "tools/call":
-			return call(params, caller, await dataOf(caller, shared), today);
+			return call(params, caller, await recipesOf(caller, shared), today);
 		default:
 			return failed(-32601, "Method not found");
 	}
 }
 
-/** The recipes a caller can use: the shared ones, with their household's own over them. */
-async function dataOf(caller: Caller, shared: Data): Promise<Data> {
-	if ("refused" in caller) return shared;
+async function recipesOf(caller: Caller, shared: Data): Promise<Recipes> {
+	const none = { shared, own: NO_OWN, data: shared };
+	if ("refused" in caller) return none;
 	try {
-		return withOwn(shared, await caller.household.recipes()).data;
+		const own = await caller.household.recipes();
+		return { shared, own, data: withOwn(shared, own).data };
 	} catch (error) {
 		// For some minutes after a deploy the household may still run the code before this one.
 		console.error("No own recipes", error);
-		return shared;
+		return none;
 	}
+}
+
+/** Most likely the household still runs the code from before a tool, for some minutes after a deploy. */
+function unsure(error: unknown): Answer {
+	console.error("A tool failed", error);
+	return {
+		text: "Something went wrong in menu.lock, and it may not have been done. Wait a minute, look whether it was, and try again if not.",
+		failed: true,
+	};
 }
 
 /** Runs a tool. A mistake in what it was given is an answer too: one the AI app can act on. */
 async function call(
 	params: Record<string, unknown>,
 	caller: Caller,
-	data: Data,
+	recipes: Recipes,
 	today: IsoDate,
 ): Promise<Reply> {
-	const wanted = toolsFor(data).find(({ name }) => name === params.name);
+	const wanted = toolsFor(recipes).find(({ name }) => name === params.name);
 	if (!wanted) return failed(-32602, "Unknown tool");
 	const input = wanted.input.safeParse(params.arguments ?? {});
 	const answer: Answer =
 		"refused" in caller
 			? { text: caller.refused, failed: true }
 			: input.success
-				? await wanted.run(input.data, caller.household, today)
+				? await wanted.run(input.data, caller.household, today, caller.person).catch(unsure)
 				: { text: z.prettifyError(input.error), failed: true };
 	return {
 		result: { content: [{ type: "text", text: answer.text }], isError: answer.failed === true },
