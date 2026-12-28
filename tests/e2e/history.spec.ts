@@ -4,7 +4,7 @@ import { iso, open, row } from "./helpers";
 // The store is the plan: going back or forward never brings back an older one.
 
 test("Back after adding a meal keeps it", async ({ page }) => {
-	await open(page, "/planner", { dates: { [iso(1)]: ["carbonara"] } });
+	await open(page, "/", { dates: { [iso(1)]: ["carbonara"] } });
 	await page.getByRole("link", { name: "Recipes" }).click();
 	await page.getByRole("link", { name: /Saffron Risotto/ }).click();
 	await page.getByRole("button", { name: "Add to week" }).click();
@@ -24,7 +24,7 @@ test("Back after adding a meal keeps it", async ({ page }) => {
 test("Back after changing a meal's ingredient keeps the change on the grocery list", async ({
 	page,
 }) => {
-	await open(page, "/planner", { dates: { [iso(0)]: ["beef_stew_wine_olives"] } });
+	await open(page, "/", { dates: { [iso(0)]: ["beef_stew_wine_olives"] } });
 	await page.getByRole("link", { name: /^Grocery/ }).click();
 	await expect(row(page, "Salt")).toBeVisible();
 	await page.getByRole("link", { name: "Plan" }).click();
@@ -47,13 +47,13 @@ test("Back after changing a meal's ingredient keeps the change on the grocery li
 });
 
 test("a date far in the future can't hang the planner", async ({ page }) => {
-	await open(page, "/planner", { dates: { "9999-12-31": ["carbonara"], [iso(1)]: ["lasagna"] } });
+	await open(page, "/", { dates: { "9999-12-31": ["carbonara"], [iso(1)]: ["lasagna"] } });
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	await expect(page.getByRole("button", { name: "Lasagna", exact: true })).toBeVisible();
 });
 
 test("Back after a reload keeps a meal added before it", async ({ page }) => {
-	await open(page, "/planner", { dates: { [iso(0)]: ["carbonara"] } });
+	await open(page, "/", { dates: { [iso(0)]: ["carbonara"] } });
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	await page.getByRole("link", { name: "Recipes" }).click();
 	await page.getByRole("link", { name: /Tiramis/ }).click();
@@ -88,7 +88,7 @@ test("ticks on a list of extras alone survive a reload", async ({ page }) => {
 test("a planned meal's recipe page survives a reload, and the meal being moved", async ({
 	page,
 }) => {
-	await open(page, "/planner", {
+	await open(page, "/", {
 		dates: { [iso(0)]: ["carbonara", { recipe: "carbonara", servings: 7 }] },
 	});
 	await page.getByRole("button", { name: "Spaghetti Carbonara serves 7" }).click();

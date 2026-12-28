@@ -390,17 +390,6 @@ export function PlannerPage() {
 	return (
 		<>
 			<PageTitle caption={formatPlanCaption(mealCount(entries(plan)), days.length)}>Plan</PageTitle>
-			<div className="mb-4 flex gap-2">
-				<button
-					type="button"
-					disabled={isEmpty(plan)}
-					onClick={() => setClearing(true)}
-					className={`${buttonPaper} flex-1`}
-				>
-					Clear plan
-				</button>
-			</div>
-
 			<DndContext
 				sensors={sensors}
 				collisionDetection={closestCenter}
@@ -436,6 +425,15 @@ export function PlannerPage() {
 					) : null}
 				</DragOverlay>
 			</DndContext>
+
+			<button
+				type="button"
+				disabled={isEmpty(plan)}
+				onClick={() => setClearing(true)}
+				className="mx-auto mt-6 flex min-h-11 items-center px-4 font-mono text-muted text-xs underline disabled:opacity-40"
+			>
+				Clear plan
+			</button>
 
 			<Sheet
 				open={adding !== null}

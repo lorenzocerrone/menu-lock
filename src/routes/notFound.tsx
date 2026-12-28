@@ -10,7 +10,7 @@ export function NotFoundPage() {
 				this address is not a page of menu.lock
 			</p>
 			<Link to="/" className={buttonPaper}>
-				‹ All recipes
+				‹ The plan
 			</Link>
 		</div>
 	);

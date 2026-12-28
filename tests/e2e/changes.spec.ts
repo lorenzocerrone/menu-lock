@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { iso, open, row } from "./helpers";
 
 test("an extra goes on a day: an ingredient from the list, or anything typed", async ({ page }) => {
-	await open(page, "/planner");
+	await open(page, "/");
 	const today = page.getByRole("region").first();
 	const dialog = page.getByRole("dialog");
 	const field = dialog.getByLabel("Add an extra");
@@ -92,7 +92,7 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 
 test("a planned meal changes its ingredients, and the grocery list follows", async ({ page }) => {
 	// Beef Stew with Wine and Olives (serves 4): 1 onion, 2 cloves garlic, …, salt to taste. Planned twice: only today's changes.
-	await open(page, "/planner", {
+	await open(page, "/", {
 		dates: { [iso(0)]: ["beef_stew_wine_olives"], [iso(3)]: ["beef_stew_wine_olives"] },
 	});
 	const today = page.getByRole("region").first();
@@ -191,7 +191,7 @@ test("a planned meal changes its ingredients, and the grocery list follows", asy
 
 test("a meal's amounts are edited for its servings", async ({ page }) => {
 	// Beef Stew with Wine and Olives for 8 (the recipe serves 4): the editor shows 4 cloves, not the recipe's 2.
-	await open(page, "/planner", {
+	await open(page, "/", {
 		dates: { [iso(0)]: [{ recipe: "beef_stew_wine_olives", servings: 8 }] },
 	});
 	const dialog = page.getByRole("dialog");
@@ -215,7 +215,7 @@ test("a meal's amounts are edited for its servings", async ({ page }) => {
 });
 
 test("an ingredient that is not in the list is used as typed", async ({ page }) => {
-	await open(page, "/planner", {
+	await open(page, "/", {
 		dates: { [iso(0)]: [{ recipe: "beef_stew_wine_olives", servings: 8 }] },
 	});
 	const dialog = page.getByRole("dialog");
@@ -305,7 +305,7 @@ test("the grocery extras suggest ingredients as you type, typos forgiven", async
 
 test("a swap carries the quantity over when the unit doesn't fit", async ({ page }) => {
 	// Chicken Thighs with Bacon and Mustard: 8 thighs (120 g each). Chicken breast is sold by weight.
-	await open(page, "/planner", { dates: { [iso(0)]: ["chicken_thighs_bacon_mustard"] } });
+	await open(page, "/", { dates: { [iso(0)]: ["chicken_thighs_bacon_mustard"] } });
 	const dialog = page.getByRole("dialog");
 	const lines = dialog.getByRole("list", { name: "Ingredients of this meal" });
 	await page
@@ -331,7 +331,7 @@ test("a swap carries the quantity over when the unit doesn't fit", async ({ page
 
 test("an amount that doesn't add up is listed beside the total", async ({ page }) => {
 	// Two meals with mozzarella (sold by weight): one as the recipe has it, 250 g; one changed to 1 piece.
-	await open(page, "/planner", {
+	await open(page, "/", {
 		dates: {
 			[iso(0)]: ["pasta_cherry_tomatoes_mozzarella"],
 			[iso(1)]: ["pasta_cherry_tomatoes_mozzarella"],

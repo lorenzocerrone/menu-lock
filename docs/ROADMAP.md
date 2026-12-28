@@ -180,17 +180,33 @@ what the week still needs. The screens share their data today but don't mention 
 - Mock-ups first; the user chooses from pictures.
 
 **Where.** The tabs are in `src/ui/Shell.tsx`, the routes in `src/router.tsx` (`/` is
-Recipes, `/planner` the plan), the "next week" heading in `src/routes/planner.tsx`. Lines
+the plan, `/recipes` the recipes), the "next week" heading in `src/routes/planner.tsx`. Lines
 on the grocery list are added up across meals (`src/lib/grocery.ts`), so what one meal
 still needs has to be worked out: a new function in `src/lib`.
 
-**Open questions**
+**Decided by the user** (2026-12-28, from mock-ups; the local branch `mockups/one-app`)
 
-- An ingredient two meals share is one line on the list. Does it count as "to buy" for both?
-- Does "3 to buy" count what is outside the phone's day range?
-- What does a tap show: the grocery list at those lines, or a small sheet?
-- What opens when nothing is planned?
-- Does `/` become the plan? Recipe searches are links under `/` today.
+- **The plan**: each meal is a ticket with a dashed stub that says "3 to buy", or is stamped
+  "all bought". Names wrap instead of being cut. One "+" under each date, which opens the
+  recipe picker ("Not a recipe? Add an extra" is in it). "Clear plan" is at the bottom.
+- **A tap on the stub** opens a small sheet: the meal's ingredients, what is missing first,
+  each to tick as bought or "have it", with ways on to the meal and the grocery list.
+- **What a meal still needs**: an ingredient is bought when the ticks cover everything planned
+  up to and including that meal's day. "Is its line struck through?" isn't enough: a later
+  meal that needs more opens the whole line again, and tomorrow's stew said 10 instead of 3.
+- It doesn't depend on the phone's day range. Things "to taste" count, as on the list.
+- **Ticking in the sheet covers what is needed up to that meal.** If later meals need more,
+  the line stays on the grocery list with its full amount, as it does today.
+- **Recipe cards** have the day on their tape ("Fri 1").
+- **The grocery list**: "resolved from 9 meals" opens into the meals, and each opens its
+  meal. Names inside the lines are not links: the line is the "bought" button, and a wrong
+  tap in the shop is worse than a missing link.
+- **Nothing planned**: still the plan, with its empty days. Suggestions are step F.
+- **`/` is the plan**, recipes are at `/recipes`. Old links to either stop working.
+- Past days stay hidden.
+
+**Pull requests**: 1. the plan first (tabs, addresses); 2. what a meal still needs, in
+`src/lib`; 3. the plan's new look and the sheet; 4. recipe cards; 5. the grocery list.
 
 Cooking mode, if it comes, is what tonight's meal opens into, not a fourth tab.
 

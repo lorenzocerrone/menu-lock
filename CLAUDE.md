@@ -1,7 +1,7 @@
 # menu.lock: agent guide
 
-A phone-first web app for a household that cooks at home: **recipes**, a **plan** for the
-coming days, and the **grocery list** resolved from it. The household shares one live plan:
+A phone-first web app for a household that cooks at home: a **plan** for the coming days
+(what it opens on), the **recipes** it is made from, and the **grocery list** resolved from it. The household shares one live plan:
 a small server (`worker/`, a Cloudflare Durable Object behind an email login) holds it, and
 every phone shows it, changes it, and keeps working without a connection.
 
@@ -58,7 +58,7 @@ src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, R
                  RecipePicker, DayPicker, MealChanges, ExtraInput, ItemEditor, PageTitle, Stamp,
                  Roll, Underline, Toasts;
                  styles.ts, motion.ts
-src/routes/      pages: recipes, recipe, planner, grocery; the route table is src/router.tsx
+src/routes/      pages: planner (`/`), recipes, recipe, grocery; the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
 worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
                  mcp.ts (what an AI app can do: one tool, for the trial),

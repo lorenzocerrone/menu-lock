@@ -185,7 +185,7 @@ export function GroceryPage() {
 					<p className="font-mono text-muted text-sm">
 						{shopped ? "0 to buy. All done." : "0 to buy. Suspicious."}
 					</p>
-					<Link to="/planner" className={`${buttonPaper} mt-3`}>
+					<Link to="/" className={`${buttonPaper} mt-3`}>
 						Pin some meals
 					</Link>
 				</div>

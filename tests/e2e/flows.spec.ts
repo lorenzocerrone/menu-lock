@@ -6,7 +6,7 @@ import { iso, open, row } from "./helpers";
 test("1. recipe filters live in the address and survive a reload and a visit to a recipe", async ({
 	page,
 }) => {
-	await open(page, "/");
+	await open(page, "/recipes");
 	await expect(page.getByText("39 of 39")).toBeVisible();
 
 	await page.getByRole("button", { name: "Filters" }).click();
@@ -66,7 +66,7 @@ test("2. a recipe rescales with its servings and is added to the week at them", 
 	await page.getByRole("button", { name: "Add to week" }).click();
 	await expect(page.getByRole("button", { name: "Tomorrow 1 meal" })).toBeVisible();
 	await page.getByRole("button", { name: "Close" }).click();
-	await page.goto(page.url().replace("#/recipe/beef_stew_wine_olives", "#/planner"));
+	await page.goto(page.url().replace("#/recipe/beef_stew_wine_olives", "#/"));
 	await expect(page.getByRole("button", { name: /^Beef Stew.*serves 5/ })).toBeVisible();
 });
 
@@ -80,7 +80,7 @@ test("an unknown recipe has a friendly way back", async ({ page }) => {
 test("3. the planner adds a meal, changes servings, moves, reorders and removes", async ({
 	page,
 }) => {
-	await open(page, "/planner");
+	await open(page, "/");
 	const today = page.getByRole("region", { name: /./ }).first();
 	await expect(today).toContainText("Nothing pinned yet");
 	await expect(page.getByRole("button", { name: "Clear plan" })).toBeDisabled();
@@ -163,7 +163,7 @@ test("the planner clears meals only or everything", async ({ page }) => {
 		dates: { [iso(0)]: ["carbonara"] },
 		extras: [{ name: "Matches", quantity: null }],
 	};
-	await open(page, "/planner", plan);
+	await open(page, "/", plan);
 	await page.getByRole("button", { name: "Clear plan" }).click();
 	await page.getByRole("button", { name: /^Meals only/ }).click();
 	await expect(page.getByText("0 meals · 14 days")).toBeVisible();
@@ -175,7 +175,7 @@ test("the planner clears meals only or everything", async ({ page }) => {
 
 test("a meal is dragged to another day", async ({ page, isMobile }) => {
 	test.skip(isMobile, "dragging with a mouse");
-	await open(page, "/planner", { dates: { [iso(0)]: ["carbonara", "tzatziki"] } });
+	await open(page, "/", { dates: { [iso(0)]: ["carbonara", "tzatziki"] } });
 	const handle = page.getByRole("button", { name: "Move Spaghetti Carbonara" });
 	const target = page.getByRole("button", { name: /^Add a meal on/ }).nth(2); // the first empty day's row
 	const from = await handle.boundingBox();
@@ -195,7 +195,7 @@ test("a meal is dragged to another day", async ({ page, isMobile }) => {
 
 test("a meal is reordered with the keyboard", async ({ page, isMobile }) => {
 	test.skip(isMobile, "needs a keyboard");
-	await open(page, "/planner", { dates: { [iso(0)]: ["carbonara", "tzatziki"] } });
+	await open(page, "/", { dates: { [iso(0)]: ["carbonara", "tzatziki"] } });
 	await page.getByRole("button", { name: "Move Spaghetti Carbonara" }).focus();
 	// dnd-kit measures between key presses, so give it a frame each time.
 	await page.keyboard.press("Space");
@@ -367,20 +367,19 @@ test("household things have their own aisle and one name, and are not a meal's i
 });
 
 test("the last plan comes back when the app is opened again", async ({ page }) => {
-	await open(page, "/planner", { dates: { [iso(1)]: ["carbonara"] } });
+	await open(page, "/", { dates: { [iso(1)]: ["carbonara"] } });
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	await page.goto("about:blank");
 	await page.goto("/"); // as the home-screen icon does
-	await page.getByRole("link", { name: "Plan" }).click();
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 });
 
 test("an old plan link just opens the app, and leaves the plan alone", async ({ page }) => {
-	await open(page, "/planner", { dates: { [iso(1)]: ["carbonara"] } });
+	await open(page, "/", { dates: { [iso(1)]: ["carbonara"] } });
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	const old = Buffer.from(JSON.stringify({ dates: { [iso(1)]: ["lasagna", "tiramisu"] } }));
 	await page.goto("about:blank");
-	await page.goto(`/#/planner?plan=${old.toString("base64url")}`);
+	await page.goto(`/#/?plan=${old.toString("base64url")}`);
 	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	await expect(
 		page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }),
@@ -401,7 +400,7 @@ test("the grocery list is copied as text", async ({ page, context }) => {
 });
 
 test("a recipe's illustration travels between its card and its page", async ({ page }) => {
-	await open(page, "/");
+	await open(page, "/recipes");
 	// Count the view transitions the router starts.
 	await page.evaluate(() => {
 		const w = window as unknown as { transitions: number };

@@ -10,7 +10,7 @@ test("works offline after the first visit, fonts and illustrations included", as
 	page,
 	context,
 }) => {
-	await page.goto("/");
+	await page.goto("/#/recipes");
 	await expect(page.getByText("39 of 39")).toBeVisible();
 	// The service worker is active once everything is precached.
 	await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
@@ -101,7 +101,7 @@ test("a new version takes over when the app is looked at again, and keeps the pl
 			})
 			.toBe("version 2");
 		await page.goto("about:blank");
-		await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/#/planner`);
+		await page.goto(`http://localhost:${(server.address() as AddressInfo).port}/`);
 		await expect(page.getByText("1 meal · 14 days")).toBeVisible();
 	} finally {
 		server.closeAllConnections();
