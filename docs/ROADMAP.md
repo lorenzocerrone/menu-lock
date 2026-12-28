@@ -12,7 +12,8 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
 the rest waits until a later step needs it. A, B, C, P and the names of D are done.
-**Next: E.** Several households wait until someone wants to join
+**Now: E**, in five pull requests; the first (nothing reads the fixed `DATA` any more) is
+made. Several households wait until someone wants to join
 (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
@@ -349,7 +350,7 @@ Today the recipes are built into the app and the server. They become two layers:
 
 **Editing, through Claude or another AI app**
 
-- Tools, beside those of step P: add to the list, add or change a recipe, see its history, go back to a version.
+- Tools, beside those of step P: add or change a recipe, see its history, go back to a version, hide it.
 - **Every edit keeps the whole recipe as it was**, with the date, the person and a line on
   what changed. The person comes from the login, never from what the AI says.
 - **Going back makes a new version** that equals the old one, so nothing is ever lost and
@@ -398,18 +399,60 @@ ingredient. The checks and the steps of the `add-recipe` skill are the model for
   user has them committed to this repo, with the `add-recipe` skill. The app needs no button
   for it, but a tool must give the whole recipe, with any ingredients of the household's own.
 
-Proposed, for whoever builds it: ids of a household's own recipes and ingredients have a
-hyphen ("our-tacos"), which shared ids can't.
+**Agreed with the user before building** (2026-12-28; these win over the points above)
 
-**Pull requests**, after P and the names of D: 1. the screens and the server stop reading the
-fixed `DATA`; 2. storing the recipes with their versions, and sending them to phones; 3. the
-tools; 4. what the app shows.
+- **Ids** of a household's own recipes and ingredients end in something random (`tacos-k3f9`). The
+  hyphen keeps them apart from shared ones, the ending from each other.
+- **A household recipe that becomes a shared one keeps its id** (`tacos-k3f9.json`; the check
+  on ids must then allow it), and so do its ingredients. Planned meals and the meal history follow by
+  themselves. **Its old versions don't come along**: a shared recipe needs no history of versions.
+- **What is stored about a person is their id**, never the email or the name; someone who has left
+  shows as their id. It comes from the login.
+- **The server says what changed**, by comparing the versions. Claude doesn't write that line.
+- **Own ingredients** are saved only together with a recipe that uses them, and never change. A
+  mistake in one: Claude adds a corrected one and changes the recipe to use it.
+- **When a recipe's servings change for good**, the amounts set by hand on planned meals are
+  converted in the same step (issue #44; the same through a commit stays open there).
+- **A shared recipe the household never changed can be hidden too.**
+- **An ingredient for one meal only** is changed in the app, as now. Claude says so, so that it
+  doesn't change the recipe for good instead.
+- **Adding to the grocery list through Claude is not part of E** (see Later).
+- **Shared recipes are never deleted or renamed** either, like shared ingredients. A test guards the
+  ingredients' keys, units and piece sizes.
 
-**Open question**
+**How** (the plan the user agreed to; check it against the code when building)
 
-- When a household's recipe becomes a shared one, its id changes. Do its planned meals and
-  its history follow, or stay with the old, hidden one? A version of a shared recipe has no
-  such problem: it goes back to the original, which by then is the same.
+- **Stored**: a table with a row per version, only ever added to: recipe, version, time, person,
+  what changed, hidden or not, and the whole recipe. "The original" is a row without a recipe.
+  A second table has the household's own ingredients. Nothing stored today changes.
+- **Sent** in an optional field of the `state` message, so recipes and plan arrive together:
+  all current recipes, without their history, when one changed or when a phone connects with an
+  older copy (it says which it has in the address), never with a tick. **Never as a new type of message**: the app
+  takes any type but "refused" for a plan, and fails (tried).
+- **Kept** on the phone under a storage key of its own, read before the plan.
+- **Read** one by one and leniently: a recipe that can't be read is left out and reported, and a
+  version of a shared one falls back to the original. Nothing is deleted. **Saved** strictly.
+- **Tools**: `get_recipe` (also the whole recipe as it is sent back, with its version),
+  `find_ingredients`, `change_recipe`, `recipe_history`, `restore_recipe` (0 is the original),
+  `add_recipe`, `hide_recipe`. An old version is refused with who changed what; the same call twice
+  counts once.
+- **After a deploy the household can run the old code for up to five minutes**
+  ([Cloudflare](https://developers.cloudflare.com/changelog/post/2026-10-30-durable-objects-deferred-code-updates/)):
+  a tool that finds it so says "try again in a minute".
+- Claude's documentation doesn't say when new tools appear in it: the connector may have to be
+  connected again. Try it.
+
+**Pull requests**, each safe to put live by itself:
+
+1. The screens and the server stop reading the fixed `DATA`. Made; `decisions.md` says how.
+2. Storing the recipes with their versions, sending, keeping and reading them. Nothing can make one yet.
+3. Through Claude: change a recipe, see its history, go back.
+4. Through Claude: new recipes, own ingredients, hiding.
+5. What the app shows, after mock-ups.
+
+**Once there are household recipes, don't go back further than 2.** Tried: the server before it
+deletes no meal, but forgets that their own ingredients were bought, and records their meals in the
+history with the id for a title.
 
 ## F. Likes and sorting
 
@@ -501,6 +544,8 @@ reasons.
 
 ## Later
 
+- **Adding to the grocery list through Claude** ("put milk on the list"): a small tool in a pull
+  request of its own (the user, 2026-12-28: not part of step E).
 - **Buying suggestions.** Compare the days since the last purchase with the usual gap. Based
   on extras, since recipe ingredients follow the plan, not a habit. A few at most, only
   after several purchases, and either person can dismiss one.
