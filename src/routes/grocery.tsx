@@ -22,7 +22,7 @@ import {
 	rangeEnd,
 	sameRange,
 } from "../lib/grocery";
-import { day, entriesIn, isItem, plannedDates } from "../lib/plan";
+import { day, entriesIn, isItem, mealCount, plannedDates } from "../lib/plan";
 import { isTicked } from "../lib/ticks";
 import { store, useApp, useGrocery } from "../state/app";
 import { groceryList } from "../state/store";
@@ -161,7 +161,7 @@ export function GroceryPage() {
 
 	const end = rangeEnd(grocery.range, plan, today);
 	const range = formatRange(today, end, today);
-	const meals = entriesIn(plan, today, end).length;
+	const meals = mealCount(entriesIn(plan, today, end));
 
 	return (
 		<>

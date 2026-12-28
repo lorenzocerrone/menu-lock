@@ -112,8 +112,9 @@ export function entriesIn(plan: Plan, from: IsoDate, to: IsoDate): MealEntry[] {
 		.flatMap((date) => day(plan, date));
 }
 
-export function mealCount(plan: Plan): number {
-	return Object.values(plan.dates).reduce((n, meals) => n + meals.length, 0);
+/** How many of a day's or a plan's entries are meals: the recipes, not the extras. */
+export function mealCount(of: readonly MealEntry[]): number {
+	return of.filter((entry) => !isItem(entry)).length;
 }
 
 /** The last date holding a meal. */

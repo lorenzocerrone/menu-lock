@@ -1,7 +1,7 @@
 import type { IsoDate } from "../lib/dates";
 import { planDays } from "../lib/dates";
 import { formatCount, formatDay } from "../lib/format";
-import { day, lastDate, type Plan } from "../lib/plan";
+import { day, lastDate, mealCount, type Plan } from "../lib/plan";
 import { rowButton } from "./styles";
 
 type Props = {
@@ -19,7 +19,7 @@ export function DayPicker({ plan, today, onPick, exclude }: Props) {
 			{planDays(today, lastDate(plan))
 				.filter((date) => date !== exclude)
 				.map((date) => {
-					const meals = day(plan, date).length;
+					const meals = mealCount(day(plan, date));
 					return (
 						<li key={date}>
 							<button type="button" onClick={() => onPick(date)} className={rowButton}>

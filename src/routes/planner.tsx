@@ -37,6 +37,7 @@ import {
 import {
 	day,
 	type EntryId,
+	entries,
 	findMeal,
 	isEmpty,
 	isItem,
@@ -388,7 +389,7 @@ export function PlannerPage() {
 
 	return (
 		<>
-			<PageTitle caption={formatPlanCaption(mealCount(plan), days.length)}>Plan</PageTitle>
+			<PageTitle caption={formatPlanCaption(mealCount(entries(plan)), days.length)}>Plan</PageTitle>
 			<div className="mb-4 flex gap-2">
 				<button
 					type="button"

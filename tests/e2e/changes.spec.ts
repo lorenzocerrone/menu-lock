@@ -37,7 +37,7 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 		/Leftover pizza.*plan only/,
 	]);
 	await expect(today.getByRole("listitem").first()).not.toContainText("plan only");
-	await expect(page.getByText("3 meals · 14 days")).toBeVisible();
+	await expect(page.getByText("0 meals · 14 days")).toBeVisible(); // extras are not meals
 
 	// The meal picker points here for what is not a recipe.
 	await today.getByRole("button", { name: /^Add a meal on/ }).click();
@@ -87,7 +87,7 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 		.click();
 	await expect(row(page, "Salmon fillet")).toHaveCount(0);
 	await page.getByRole("link", { name: "Plan" }).click();
-	await expect(page.getByText("2 meals · 14 days")).toBeVisible();
+	await expect(today.getByRole("listitem")).toHaveText([/Frozen pizza/, /Leftover pizza/]);
 });
 
 test("a planned meal changes its ingredients, and the grocery list follows", async ({ page }) => {

@@ -55,7 +55,7 @@ describe("plan", () => {
 		plan = addMeal(plan, d(9), "c", "tacos");
 		expect(isEmpty(plan)).toBe(false);
 		expect(names(entries(plan))).toEqual(["soup", "dal", "tacos"]); // date order
-		expect(mealCount(plan)).toBe(3);
+		expect(mealCount(entries(plan))).toBe(3);
 		expect(lastDate(plan)).toBe(d(9));
 
 		expect(names(entriesIn(plan, d(0), d(2)))).toEqual(["soup", "dal"]);
@@ -66,7 +66,7 @@ describe("plan", () => {
 		expect(d(2) in plan.dates).toBe(false); // empty day dropped
 
 		plan = dropBefore(plan, d(1));
-		expect(mealCount(plan)).toBe(1);
+		expect(mealCount(entries(plan))).toBe(1);
 		expect(lastDate(plan)).toBe(d(9));
 		expect(dropBefore(plan, d(1))).toBe(plan);
 
@@ -160,10 +160,16 @@ describe("plan", () => {
 		expect(moveMeal(plan, "tacos1", d(2))).toBe(plan);
 	});
 
+	it("counts recipes as meals, not the extras on a day", () => {
+		const plan = addItem(addMeal(EMPTY_PLAN, d(0), "a", "dal"), d(1), "b", pizza, false);
+		expect(mealCount(entries(plan))).toBe(1);
+		expect(mealCount(day(plan, d(1)))).toBe(0);
+	});
+
 	it("clears meals but keeps extras, and removes one of two that look the same", () => {
 		let plan = addExtra(addExtra(sample(), "milk1", milk), "milk2", milk);
 		plan = clearMeals(plan);
-		expect(mealCount(plan)).toBe(0);
+		expect(mealCount(entries(plan))).toBe(0);
 		expect(isEmpty(plan)).toBe(false);
 		plan = removeExtra(plan, "milk1");
 		expect(plan.extras).toEqual([{ id: "milk2", item: milk }]);
@@ -195,7 +201,7 @@ describe("plan", () => {
 			{ id: "p", item: pizza },
 			{ id: "s", item: salmon, buy: true },
 		]);
-		expect(mealCount(plan)).toBe(2);
+		expect(mealCount(entries(plan))).toBe(0); // extras are not meals
 
 		// Whether it is on the grocery list, and how much of it.
 		plan = setItem(plan, "p", { buy: true });
