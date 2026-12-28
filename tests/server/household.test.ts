@@ -219,6 +219,20 @@ it("refuses what it can't read, says which, and carries on", async () => {
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toMatchObject({ rev });
 });
 
+it("answers an AI app", async () => {
+	const response = await fetch(`${HTTP}/api/mcp`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+		body: JSON.stringify({
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/call",
+			params: { name: "who_am_i", arguments: {} },
+		}),
+	});
+	expect(JSON.stringify(await response.json())).toContain("nobody@localhost");
+});
+
 it("doesn't let another site connect", async () => {
 	await expect(phone("https://evil.example")).rejects.toThrow("refused");
 });

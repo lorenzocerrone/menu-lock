@@ -60,7 +60,8 @@ src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, R
                  styles.ts, motion.ts
 src/routes/      pages: recipes, recipe, planner, grocery; the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
-worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login),
+worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
+                 mcp.ts (what an AI app can do: one tool, for the trial),
                  household.ts (the Durable Object: stores and sends; what a change means is
                  src/lib/household.ts)
 tests/server/    the server's tests

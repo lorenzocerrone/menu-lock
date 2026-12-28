@@ -2,7 +2,8 @@
  * The server's front door. Only /api/* gets here; everything else is a static
  * file that Cloudflare serves without running this.
  */
-import { type FetchKeys, isSignedIn } from "./access";
+import { type FetchKeys, signedInAs } from "./access";
+import { handleMcp } from "./mcp";
 
 export type Env = {
 	HOUSEHOLD: { getByName(name: string): { fetch(request: Request): Promise<Response> } };
@@ -16,6 +17,8 @@ export type Env = {
 const LIST = "/api/household";
 export const PURCHASES = "/api/purchases";
 export const HISTORY = "/api/history";
+/** For AI apps (mcp.ts). */
+const MCP = "/api/mcp";
 
 /** One household for now, but its data is stored under a name of its own. */
 const HOUSEHOLD = "home";
@@ -27,13 +30,15 @@ export async function handle(
 	now: number,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	if (![LIST, PURCHASES, HISTORY].includes(url.pathname))
+	if (![LIST, PURCHASES, HISTORY, MCP].includes(url.pathname))
 		return new Response("Not found", { status: 404 });
 
 	const token = request.headers.get("Cf-Access-Jwt-Assertion");
 	const access = { team: env.ACCESS_TEAM, aud: env.ACCESS_AUD };
-	if (env.NO_LOGIN !== "1" && !(await isSignedIn(token, access, fetchKeys, now)))
-		return new Response("Sign in first", { status: 403 });
+	const email =
+		env.NO_LOGIN === "1" ? "nobody@localhost" : await signedInAs(token, access, fetchKeys, now);
+	if (email === null) return new Response("Sign in first", { status: 403 });
+	if (url.pathname === MCP) return handleMcp(request, email);
 
 	if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
 	// Browsers let any site open a WebSocket here with the visitor's login; only ours may.

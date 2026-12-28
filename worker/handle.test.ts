@@ -22,7 +22,13 @@ beforeAll(async () => {
 	keys = [{ ...(await crypto.subtle.exportKey("jwk", ours.publicKey)), kid: "k1" }];
 });
 
-const CLAIMS = { iss: TEAM, aud: ["app"], exp: NOW / 1000 + 60, nbf: NOW / 1000 - 60 };
+const CLAIMS = {
+	email: "ada@example.com",
+	iss: TEAM,
+	aud: ["app"],
+	exp: NOW / 1000 + 60,
+	nbf: NOW / 1000 - 60,
+};
 async function token(claims: object = {}, head: object = {}, by = ours): Promise<string> {
 	const signed = [
 		{ alg: "RS256", kid: "k1", ...head },
@@ -82,6 +88,7 @@ describe("the server", () => {
 			`${good}.more`,
 			`${head}.${forged}.${signature}`,
 			await token({ aud: ["another app"] }),
+			await token({ email: undefined }),
 			await token({ iss: "https://evil.cloudflareaccess.com" }),
 			await token({ exp: NOW / 1000 - 1 }),
 			await token({ exp: undefined }),
@@ -106,7 +113,7 @@ describe("the server", () => {
 		expect(await open({})).toEqual([403, 0]);
 	});
 
-	it("has three addresses, to read from", async () => {
+	it("has three addresses to read from, and one for AI apps", async () => {
 		const jwt = await token();
 		const bought = URL_.replace("household", "purchases");
 		const cooked = URL_.replace("household", "history");
@@ -115,6 +122,9 @@ describe("the server", () => {
 			expect(await ask(null, {}, {}, url)).toEqual([403, 0]);
 		}
 		expect(await ask(jwt, {}, {}, URL_, "POST")).toEqual([405, 0]);
+		const mcp = URL_.replace("household", "mcp");
+		expect(await ask(null, {}, {}, mcp, "POST")).toEqual([403, 0]);
+		expect(await ask(jwt, {}, {}, mcp, "POST")).toEqual([415, 0]); // let in; it sent nothing
 		expect(await ask(jwt, {}, {}, `${URL_}/other`)).toEqual([404, 0]);
 	});
 });
