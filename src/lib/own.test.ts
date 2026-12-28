@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DICTIONARY, fixtureData, recipeFile } from "./fixtures";
-import { NO_OWN, type Own, type OwnRecipe, readOwn, withOwn } from "./own";
+import { NO_OWN, type Own, type OwnRecipe, readChanges, readOwn, withOwn } from "./own";
 
 const shared = fixtureData([
 	recipeFile("dal", 4, [{ ingredient: "onion", amount: 1 }], { image: "dal.svg" }),
@@ -21,7 +21,7 @@ const ids = (of: Own) => withOwn(shared, of).data.recipes.map(({ id }) => id);
 
 describe("withOwn", () => {
 	it("changes nothing when there are none", () => {
-		expect(withOwn(shared, NO_OWN)).toEqual({ data: shared, problems: [] });
+		expect(withOwn(shared, NO_OWN)).toEqual({ data: shared, marks: new Map(), problems: [] });
 		expect(withOwn(shared, NO_OWN).data).toBe(shared);
 	});
 
@@ -43,6 +43,32 @@ describe("withOwn", () => {
 		expect(data.recipeById.get("bowl-k3f9")).toMatchObject({ image: "placeholder.svg" });
 		expect(data.dictionary.entries.get("seitan-x1y2")?.name).toBe("Seitan");
 		expect(data.dictionary.index.get("seitan")).toBe("seitan-x1y2");
+	});
+
+	it("says of each where it comes from, and who changed it last", () => {
+		const said = { date: "2026-12-28", by: "Ada" };
+		const { marks } = withOwn(
+			shared,
+			own(
+				[
+					entry("bowl-k3f9", raw("bowl-k3f9", "seitan-x1y2"), said),
+					entry("dal", raw("dal", "guanciale"), { version: 3, date: "soon" }),
+				],
+				seitan,
+			),
+		);
+		expect(marks.get("bowl-k3f9")).toEqual({ kind: "new", version: 1, shared: false, ...said });
+		// A date that can't be read is left out, not the recipe.
+		expect(marks.get("dal")).toMatchObject({ kind: "version", version: 3, shared: true });
+		expect(marks.get("dal")?.date).toBeUndefined();
+		expect(marks.has("carbonara")).toBe(false);
+
+		const kind = (...of: Parameters<typeof entry>) =>
+			withOwn(shared, own([entry(...of)])).marks.get("dal")?.kind;
+		expect(kind("dal", null, { version: 2 })).toBe("original");
+		expect(kind("dal", { title: 7 })).toBe("unreadable");
+		expect(kind("dal", raw("dal", "nothing"))).toBe("unreadable");
+		expect(kind("dal", null, { hidden: true })).toBe("hidden");
 	});
 
 	it("never replaces a shared ingredient", () => {
@@ -104,4 +130,12 @@ it("readOwn takes only what has the right shape", () => {
 	expect(readOwn(JSON.parse(JSON.stringify(good)))).toEqual(good);
 	for (const bad of [null, "x", [], { rev: 1 }, { rev: "1", recipes: {} }])
 		expect(readOwn(bad)).toBeNull();
+});
+
+it("readChanges takes the list of changes, and nothing else", () => {
+	const changes = [{ version: 1, date: "2026-12-28", by: "Ada", what: "New recipe" }];
+	expect(readChanges({ changes })).toEqual(changes);
+	// What a server that doesn't know the question answers.
+	for (const other of [null, { type: "state", rev: 1 }, { changes: [{ version: 1 }] }])
+		expect(readChanges(other)).toBeNull();
 });

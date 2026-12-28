@@ -424,7 +424,7 @@ it("changes a recipe for good with what goes with it on the plan, tells every ph
 	const after = await told();
 	expect(after.rev).toBe(before.rev + 1);
 	expect(after.recipes?.recipes).toContainEqual(
-		expect.objectContaining({ id: "beef_stew_wine_olives", version: 1, recipe }),
+		expect.objectContaining({ id: "beef_stew_wine_olives", version: 1, recipe, by: "Ada" }),
 	);
 	expect(after.plan.dates[date]).toMatchObject([{ id: "guests", changes: [{ amount: 400 }] }]);
 
@@ -442,6 +442,16 @@ it("changes a recipe for good with what goes with it on the plan, tells every ph
 	expect(await read()).toEqual(original);
 	await stop();
 	await start();
+	// The app gets who and what, not the old recipes.
+	const { changes } = await (
+		await fetch(`${HTTP}/api/recipe-changes?id=beef_stew_wine_olives`)
+	).json();
+	expect(changes).toMatchObject([
+		{ version: 1, by: "Ada", what: expect.stringContaining("Our Stew") },
+		{ version: 2, by: "Ada", what: expect.stringContaining("Back to the original") },
+	]);
+	expect(Object.keys(changes[0]).sort()).toEqual(["by", "date", "version", "what"]);
+	expect(await (await fetch(`${HTTP}/api/recipe-changes`)).json()).toEqual({ changes: [] });
 	const history = await use("recipe_history", { recipe: "beef_stew_wine_olives" });
 	expect(history).toMatch(/is at version 2:\n- version 2 .*\n- version 1 .*\n- version 0/);
 });

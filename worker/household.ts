@@ -22,7 +22,7 @@ import {
 	type WaitingBatch,
 	withoutTickedExtras,
 } from "../src/lib/household";
-import { NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
+import { type Change, NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { isListed, nameOf, type People, readPeople } from "../src/lib/people";
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, planChange, type Wanted } from "../src/lib/planning";
@@ -30,7 +30,7 @@ import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { planVersion, type RecipeWish, type Version } from "../src/lib/recipeChanges";
 import { NO_TICKS } from "../src/lib/ticks";
 import { newId } from "../src/state/newId";
-import { type Env, HISTORY, PERSON, PURCHASES } from "./handle";
+import { CHANGES, type Env, HISTORY, PERSON, PURCHASES } from "./handle";
 import { type Look, TIME_ZONE } from "./mcp";
 
 /** Far more than any plan; a stored row may be 2 MB. */
@@ -42,7 +42,7 @@ const REMEMBER_MS = 90 * 24 * 60 * 60_000;
 const SHAPE = 2;
 
 /** Goes up when what is sent of a recipe changes, so that every phone gets them again. */
-const RECIPES_SHAPE = 1;
+const RECIPES_SHAPE = 2;
 
 /** What is kept with a connection: whose phone it is. */
 type Attached = { person: string };
@@ -80,6 +80,7 @@ export class Household extends DurableObject<Env> {
 			);
 			CREATE TABLE IF NOT EXISTS ingredients (key TEXT PRIMARY KEY, at INTEGER NOT NULL, person TEXT NOT NULL, json TEXT NOT NULL);
 		`);
+		this.people = readPeople(env.PEOPLE);
 		this.readRecipes();
 		// Answered without waking this object, so an open phone costs nothing.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -88,20 +89,21 @@ export class Household extends DurableObject<Env> {
 		// changes meanwhile. So each time it wakes, before it sends or takes anything, it
 		// closes the phones of any person who is gone, and any from before connections had one. A
 		// phone connects again by itself, is checked at the door, and sends again.
-		this.people = readPeople(env.PEOPLE);
 		for (const phone of ctx.getWebSockets())
 			if (!this.knows(phone)) phone.close(4003, "Connect again");
 	}
 
 	override async fetch(request: Request): Promise<Response> {
 		if (request.headers.get("Upgrade") !== "websocket") {
-			const { pathname } = new URL(request.url);
+			const { pathname, searchParams } = new URL(request.url);
 			const body =
 				pathname === PURCHASES
 					? this.purchases()
 					: pathname === HISTORY
 						? this.history()
-						: { ...this.message(), ...this.unless("") };
+						: pathname === CHANGES
+							? { changes: this.changes(searchParams.get("id") ?? "") }
+							: { ...this.message(), ...this.unless("") };
 			return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 		}
 		const { 0: phone, 1: server } = new WebSocketPair();
@@ -222,6 +224,11 @@ export class Household extends DurableObject<Env> {
 			}));
 	}
 
+	/** What was changed in a recipe, for its page in the app: not the recipes themselves. */
+	private changes(id: string): Change[] {
+		return this.versions(id).map(({ version, date, by, what }) => ({ version, date, by, what }));
+	}
+
 	/** Stores a new batch and tells every phone; `false` when that would be too much to store. */
 	private apply(batch: WaitingBatch, today: IsoDate): boolean {
 		if (!this.store(batch, today)) return false;
@@ -322,24 +329,35 @@ export class Household extends DurableObject<Env> {
 		}
 		// SQLite takes the other columns from the row that has the MAX.
 		const rows = sql
-			.exec<{ id: string; version: number; hidden: number; json: string | null }>(
-				"SELECT id, MAX(version) AS version, hidden, json FROM recipe_versions GROUP BY id",
+			.exec<{
+				id: string;
+				version: number;
+				at: number;
+				person: string;
+				hidden: number;
+				json: string | null;
+			}>(
+				"SELECT id, MAX(version) AS version, at, person, hidden, json FROM recipe_versions GROUP BY id",
 			)
 			.toArray();
 		const entries = sql
 			.exec<{ key: string; json: string }>("SELECT key, json FROM ingredients")
 			.toArray();
+		const recipes = rows.map(
+			({ id, version, at, person, hidden, json }): OwnRecipe => ({
+				id,
+				version,
+				hidden: hidden !== 0,
+				recipe: readJson(json),
+				date: isoDateIn(new Date(at), TIME_ZONE),
+				by: nameOf(person, this.people),
+			}),
+		);
 		this.own = {
 			// With the time too: a database put back to an earlier day counts the same numbers again.
-			rev: `${RECIPES_SHAPE}.${newest.n}.${newest.at}`,
-			recipes: rows.map(
-				({ id, version, hidden, json }): OwnRecipe => ({
-					id,
-					version,
-					hidden: hidden !== 0,
-					recipe: readJson(json),
-				}),
-			),
+			// And with the names, which are in the list of people and can change by themselves.
+			rev: `${RECIPES_SHAPE}.${newest.n}.${newest.at}.${sumOf(recipes.map(({ by }) => by).join())}`,
+			recipes,
 			ingredients: Object.fromEntries(entries.map(({ key, json }) => [key, readJson(json)])),
 		};
 		const { data, problems } = withOwn(DATA, this.own);
@@ -393,6 +411,10 @@ export class Household extends DurableObject<Env> {
 /** For the id of something new: four of 36 letters and digits. */
 const ending = () =>
 	Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => (n % 36).toString(36)).join("");
+
+/** A short number that is another one when the text is. */
+const sumOf = (text: string) =>
+	[...text].reduce((sum, c) => (sum * 31 + (c.codePointAt(0) ?? 0)) >>> 0, 0).toString(36);
 
 const utcDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 

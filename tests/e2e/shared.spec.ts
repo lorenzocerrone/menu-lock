@@ -178,6 +178,14 @@ test("a recipe changed for good through an AI app changes on both phones, and ba
 	const title = ({ page }: Phone) => page.getByRole("heading", { name: "Our Hummus" });
 	for (const phone of [a, b]) await expect(title(phone)).toBeVisible();
 
+	// Its page says so, and what was changed.
+	const mark = a.page.getByRole("button", { name: /^Your version changed by/ });
+	await mark.click();
+	const sheet = a.page.getByRole("dialog");
+	await expect(sheet.getByText("title Hummus → Our Hummus")).toBeVisible();
+	await expect(sheet.getByText("The original")).toBeVisible();
+	await a.page.keyboard.press("Escape");
+
 	// It is on the phone: there after a restart, before the server has said anything.
 	await b.page.route("**/api/**", (route) => route.abort());
 	let cut = true;
@@ -194,6 +202,7 @@ test("a recipe changed for good through an AI app changes on both phones, and ba
 
 	expect(await use("restore_recipe", { recipe: "hummus", version: 0 })).toContain("Back to the");
 	await expect(a.page.getByRole("heading", { name: "Hummus", exact: true })).toBeVisible();
+	await expect(a.page.getByRole("button", { name: /^The original again/ })).toBeVisible();
 });
 
 test("a recipe added through an AI app can be planned and shopped for, and goes when it is hidden", async () => {

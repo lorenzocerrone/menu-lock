@@ -80,6 +80,19 @@ Claude app: it works, and adding a recipe from a photo was what they missed.
   refuses a hidden one, and `search_recipes` with `hidden` lists them.
 - **`search_recipes` says which of the household's recipes can't be read**, so that the person hears of it.
 
+**What the app shows** (the fifth pull request; the user chose from mock-ups, 2026-12-28):
+
+- **A line on the recipe's card**, under the tags: "Your version", "changed by Ada · Mon 11 Jan". The user
+  liked it as much as a list under the steps; on the card it is seen at once. A shared recipe nobody
+  changed looks as it did, and so do the cards in the list.
+- **A tap opens the changes**, newest first, down to the original. Only who, when and what: the old
+  recipes themselves are not shown, Claude can do that. Going back is asked of Claude too.
+- **Who changed it last comes with the recipe**, so it is there offline. **The list of changes is asked
+  for when someone looks** (`/api/recipe-changes`), so that phones don't keep every old change.
+- **`rev` has the names in it**: a new name in the list of people reaches the phones by itself.
+- **A hidden recipe has no "Add to week"**: its page can still be opened from a planned meal.
+- **"The original again"** after going back, and a note when the household's version can't be read.
+
 ## Roadmap step D, first part: who someone is (2026-12-28)
 
 - **The list is one secret, `PEOPLE`**, read by `src/lib/people.ts`. JSON with a schema (the

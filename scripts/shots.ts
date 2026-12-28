@@ -49,7 +49,49 @@ const PLAN = JSON.stringify({
 	},
 });
 
-/** Add a line here for every new screen. `plan`: with the fixture plan. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. */
+/** The household's own recipes on the phone (src/lib/own.ts), and what the server says was changed. */
+const OWN = JSON.stringify({
+	rev: "1",
+	recipes: [
+		{
+			id: "carbonara",
+			version: 2,
+			hidden: false,
+			by: "Ada",
+			date: "2026-01-12",
+			recipe: {
+				id: "carbonara",
+				title: "Spaghetti Carbonara",
+				author: "Lorenzo",
+				servings: 4,
+				description: "Egg yolks, two cheeses, crisp guanciale and plenty of black pepper.",
+				cuisine: "Italian",
+				tags: ["pasta", "quick", "classic"],
+				prepTime: 10,
+				cookTime: 15,
+				ingredients: [
+					{ ingredient: "spaghetti", amount: 320, unit: "g" },
+					{ ingredient: "guanciale", amount: 200, unit: "g", note: "cut into strips" },
+					{ ingredient: "egg", amount: 5, note: "4 yolks and 1 whole" },
+					{ ingredient: "pecorino", amount: 40, unit: "g", note: "grated" },
+				],
+				steps: ["Boil the spaghetti in lightly salted water.", "Toss everything together."],
+			},
+		},
+	],
+	ingredients: {},
+});
+const CHANGES = [
+	{ version: 1, date: "2026-01-04", by: "Zoe", what: "Guanciale 150 g → 200 g" },
+	{
+		version: 2,
+		date: "2026-01-12",
+		by: "Ada",
+		what: "description changed; Pecorino Romano 80 g → 40 g; step 1 changed",
+	},
+];
+
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
@@ -59,6 +101,8 @@ const SCREENS = [
 	{ name: "planner-picker", hash: "#/", plan: true, open: /^Add a meal on/ },
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
 	{ name: "recipe", hash: "#/recipe/carbonara" },
+	{ name: "recipe-own", hash: "#/recipe/carbonara", own: true },
+	{ name: "recipe-changes", hash: "#/recipe/carbonara", own: true, open: /^Your version/ },
 	{ name: "grocery", hash: "#/grocery", plan: true },
 	{ name: "grocery-meals", hash: "#/grocery", plan: true, open: /^resolved from/ },
 	{ name: "grocery-empty", hash: "#/grocery" },
@@ -96,6 +140,12 @@ try {
 				const page = await context.newPage();
 				if ("plan" in screen)
 					await page.addInitScript((plan) => localStorage.setItem("menu-lock.state", plan), PLAN);
+				if ("own" in screen) {
+					await page.addInitScript((own) => localStorage.setItem("menu-lock.recipes", own), OWN);
+					await page.route("**/api/recipe-changes*", (route) =>
+						route.fulfill({ json: { changes: CHANGES } }),
+					);
+				}
 				if ("refused" in screen)
 					await page.route("**/api/me", (route) =>
 						route.fulfill({

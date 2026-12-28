@@ -27,7 +27,7 @@ import {
 	settle,
 	type WaitingBatch,
 } from "../lib/household";
-import { NO_OWN, type Own, readOwn, withOwn } from "../lib/own";
+import { type Mark, NO_OWN, type Own, readOwn, withOwn } from "../lib/own";
 import {
 	dropBefore,
 	type EntryId,
@@ -47,6 +47,8 @@ export type AppState = {
 	data: Data;
 	/** The household's own recipes and ingredients, as the server last sent them. */
 	own: Own;
+	/** What a recipe's page says about where it comes from, by recipe (own.ts). */
+	marks: ReadonlyMap<string, Mark>;
 	today: IsoDate;
 	plan: Plan;
 	grocery: GroceryState;
@@ -161,10 +163,12 @@ export function createAppStore(
 
 		const { plan, grocery, waiting, purchases } = initial;
 		const base = { plan, ticks: grocery.ticks, purchases };
+		const { data, marks } = withOwn(shared, own);
 		return {
 			own,
+			marks,
 			...show({
-				data: withOwn(shared, own).data,
+				data,
 				today,
 				base,
 				waiting,
@@ -183,13 +187,17 @@ export function createAppStore(
 					const sent = message.recipes && readOwn(message.recipes);
 					const own = sent && sent.rev !== state.own.rev ? sent : state.own;
 					// Before the plan is read, which may name what is new.
-					const data = own === state.own ? state.data : withOwn(shared, own).data;
+					const { data, marks } = own === state.own ? state : withOwn(shared, own);
 					let waiting = state.waiting.filter((batch) => batch.id !== done);
 					// Nobody has shared anything yet: this phone's plan is the household's.
 					const mine = rev === 0 ? rebuild(upcoming(state.base, state.today, data)) : [];
 					if (mine.length > 0) waiting = [{ id: newId(), edits: mine, first: true }, ...waiting];
 					if (waiting.length === state.waiting.length) waiting = state.waiting;
-					return { ...show({ ...state, data, base: { plan, ticks, purchases }, waiting }), own };
+					return {
+						...show({ ...state, data, base: { plan, ticks, purchases }, waiting }),
+						own,
+						marks,
+					};
 				}),
 			setToday: (today) => set((state) => show({ ...state, today })),
 			addMeal: (date, recipe, servings) => {

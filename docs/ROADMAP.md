@@ -12,8 +12,8 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
 the rest waits until a later step needs it. A, B, C, P and the names of D are done.
-**Now: E**, in five pull requests; the first three are live, the fourth (new recipes
-through Claude, own ingredients, hiding) is made. Several households wait until someone wants to join
+**Now: E**, in five pull requests; the first four are live, the last (what the app shows)
+is made. Several households wait until someone wants to join
 (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
@@ -449,7 +449,7 @@ ingredient. The checks and the steps of the `add-recipe` skill are the model for
    yet. Made; `decisions.md` says how.
 3. Through Claude: change a recipe, see its history, go back. Made; `decisions.md` says how.
 4. Through Claude: new recipes, own ingredients, hiding. Made; `decisions.md` says how.
-5. What the app shows, after mock-ups.
+5. What the app shows, after mock-ups. Made; `decisions.md` says how.
 
 **Once there are household recipes, don't go back further than 2.** Tried: the server before it
 deletes no meal, but forgets that their own ingredients were bought, and records their meals in the

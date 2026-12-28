@@ -7,6 +7,7 @@ import type { PlannedLine } from "./changes";
 import type { Dictionary, Recipe, RecipeLine } from "./data";
 import { daysUntil, type IsoDate, MONTH_SHORT, WEEKDAY_SHORT, weekday, ymd } from "./dates";
 import type { GroceryAisle, GroceryLine } from "./grocery";
+import type { Mark } from "./own";
 import { type Extra, isItem, type MealEntry } from "./plan";
 import type { CountSpec } from "./schema";
 import { labelFor } from "./units";
@@ -179,6 +180,29 @@ export function formatFullDate(date: IsoDate): string {
 /** When a recipe was last cooked: "last cooked Mon 27 Oct 2025", or that nobody recorded it. */
 export function formatLastCooked(date: IsoDate | undefined): string {
 	return date ? `last cooked ${formatDate(date)} ${ymd(date)[0]}` : "last cooked: no record";
+}
+
+/** When a recipe was changed: "Mon 27 Oct", with the year once that is another one. */
+export function formatChangedOn(date: IsoDate, today: IsoDate): string {
+	const year = ymd(date)[0];
+	return year === ymd(today)[0] ? formatDate(date) : `${formatDate(date)} ${year}`;
+}
+
+/** What a recipe's page says when it isn't simply the shared one: "Your version", "changed by Ada · Mon 27 Oct". */
+export function formatMark(mark: Mark, today: IsoDate): { title: string; detail: string } {
+	const title = {
+		new: "Your recipe",
+		version: "Your version",
+		original: "The original again",
+		unreadable: "The original: your version can’t be read",
+		hidden: "Hidden from your recipes",
+	}[mark.kind];
+	const did = mark.kind === "new" && mark.version === 1 ? "added" : "changed";
+	const detail = [
+		mark.by && `${did} by ${mark.by}`,
+		mark.date && formatChangedOn(mark.date, today),
+	];
+	return { title, detail: detail.filter(Boolean).join(" · ") };
 }
 
 /** A plan day as a label: "Today", "Tomorrow", otherwise "Mon 27 Oct". */

@@ -15,7 +15,7 @@ test("the household's own recipes work without a connection, and one that can't 
 	const own = {
 		rev: "1.4.40",
 		recipes: [
-			{ id: "tacos-k3f9", version: 1, hidden: false, recipe },
+			{ id: "tacos-k3f9", version: 1, hidden: false, recipe, date: "2020-01-06", by: "Zoe" },
 			{ id: "carbonara", version: 1, hidden: false, recipe: { title: 7 } },
 			{ id: "affogato", version: 1, hidden: true, recipe: null },
 		],
@@ -36,6 +36,20 @@ test("the household's own recipes work without a connection, and one that can't 
 	await expect(row(page, "Seitan")).toContainText("300 g");
 	await page.goto("/#/recipe/tacos-k3f9");
 	await expect(page.getByRole("heading", { name: "Seitan Tacos" })).toBeVisible();
+	await page.getByRole("button", { name: /^Your recipe added by Zoe · Mon 6 Jan 2020/ }).click();
+	await expect(page.getByRole("dialog")).toContainText("isn’t kept on this phone");
+	await page.keyboard.press("Escape");
+	const add = page.getByRole("button", { name: "Add to week" });
+	await expect(add).toBeVisible();
+	// A hidden recipe can still be read, from the meal it is planned for, but not planned again.
+	await page.goto("/#/recipe/affogato");
+	await expect(page.getByRole("button", { name: /^Hidden from your recipes/ })).toBeVisible();
+	await expect(add).toHaveCount(0);
+	await page.goto("/#/recipe/carbonara");
+	await expect(page.getByText("your version can’t be read")).toBeVisible();
+	await page.goto("/#/recipe/hummus");
+	await expect(add).toBeVisible();
+	await expect(page.getByText("See the changes")).toHaveCount(0);
 	await page.goto("/#/recipes");
 	await expect(page.getByText("39 of 39")).toBeVisible(); // one more, one hidden
 	await expect(page.getByRole("heading", { name: "Affogato" })).toHaveCount(0);
