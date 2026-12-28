@@ -7,6 +7,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DATA } from "../src/dataset";
 import type { Answer } from "../src/lib/assistant";
+import type { Data } from "../src/lib/data";
 import type { IsoDate } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
@@ -43,6 +44,8 @@ type Stored = { rev: number; shared: Shared };
 
 export class Household extends DurableObject<Env> {
 	private readonly people: People;
+	/** The recipes and ingredients its plan is about. */
+	private readonly data: Data = DATA;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -116,7 +119,7 @@ export class Household extends DurableObject<Env> {
 	change(wanted: Wanted, today: IsoDate): Answer {
 		const { rev, shared } = this.read();
 		if (rev === 0) return NOTHING_SHARED;
-		const { edits, ...answer } = planChange(wanted, shared, today, DATA, newId);
+		const { edits, ...answer } = planChange(wanted, shared, today, this.data, newId);
 		if (edits.length > 0 && !this.apply({ id: newId(), edits }, today))
 			return { text: "Nothing was changed: the plan is full.", failed: true };
 		return answer;
@@ -129,8 +132,8 @@ export class Household extends DurableObject<Env> {
 		const { sql } = this.ctx.storage;
 		const { rev, shared } = this.read();
 		const edits = notLater(batch.edits, today);
-		const json = JSON.stringify(applyBatch(shared, { id, edits }, today, DATA));
-		const cooked = passed(shared, { id, edits }, today, DATA);
+		const json = JSON.stringify(applyBatch(shared, { id, edits }, today, this.data));
+		const cooked = passed(shared, { id, edits }, today, this.data);
 		if (json.length > MAX_STATE) return false;
 
 		this.ctx.storage.transactionSync(() => {
@@ -194,7 +197,7 @@ export class Household extends DurableObject<Env> {
 		if (row.shape >= SHAPE) return { rev, shared };
 		// The day before, so no phone's own day is dropped early.
 		const day = utcDate(Date.now() - 24 * 60 * 60_000);
-		return { rev, shared: withoutTickedExtras(shared, day, DATA) };
+		return { rev, shared: withoutTickedExtras(shared, day, this.data) };
 	}
 
 	/** What the tools for AI apps go by (mcp.ts). */
@@ -213,7 +216,7 @@ export class Household extends DurableObject<Env> {
 	/** Every meal cooked, oldest first: the records, then the past days the plan still has. */
 	private history(): CookedMeal[] {
 		const { plan } = this.read().shared;
-		return [...this.recorded(), ...cookedBefore(plan, utcDate(Date.now()), DATA)];
+		return [...this.recorded(), ...cookedBefore(plan, utcDate(Date.now()), this.data)];
 	}
 
 	/** The meals that are no longer in the plan, oldest first. */

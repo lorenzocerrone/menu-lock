@@ -4,11 +4,11 @@
  * the grocery list.
  */
 import { useState } from "react";
-import { DATA } from "../dataset";
 import { parseNumber } from "../lib/extras";
 import { formatAmountInput } from "../lib/format";
 import type { Extra, ItemMeal } from "../lib/plan";
 import { convertibleUnits, matchesLabel, parseUnit } from "../lib/units";
+import { useApp } from "../state/app";
 import { Stamp } from "./Stamp";
 import { buttonPaper, input, rowButton } from "./styles";
 
@@ -16,7 +16,8 @@ type Props = { meal: ItemMeal; onChange: (change: { item?: Extra; buy?: boolean 
 
 export function ItemEditor({ meal, onChange }: Props) {
 	const { item } = meal;
-	const entry = item.kind === "catalog" ? DATA.dictionary.entries.get(item.key) : undefined;
+	const dictionary = useApp((s) => s.data.dictionary);
+	const entry = item.kind === "catalog" ? dictionary.entries.get(item.key) : undefined;
 	const units = entry ? convertibleUnits(entry.unit, entry.count) : [];
 	// The unit as the field lists it: a piece word in any spelling ("fillets") is the
 	// ingredient's piece label; no unit means pieces.

@@ -1,6 +1,5 @@
 import { getRouteApi, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
-import { DATA } from "../dataset";
 import { applyChanges } from "../lib/changes";
 import type { Recipe } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
@@ -86,8 +85,9 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
 	const addMeal = useApp((s) => s.addMeal);
+	const dictionary = useApp((s) => s.data.dictionary);
 	const [servings, setServings] = useState(planned?.meal.servings ?? recipe.servings);
-	const { lines, skipped } = applyChanges(recipe, planned?.meal.changes, DATA.dictionary);
+	const { lines, skipped } = applyChanges(recipe, planned?.meal.changes, dictionary);
 	const changed = (planned?.meal.changes?.length ?? 0) > 0;
 	const [picking, setPicking] = useState(false);
 	const facts = [recipe.cuisine, formatTiming(recipe)].filter(Boolean);
@@ -201,7 +201,7 @@ export function RecipePage() {
 	const { id } = route.useParams();
 	const { meal: ref } = route.useSearch();
 	const plan = useApp((s) => s.plan);
-	const recipe = DATA.recipeById.get(id);
+	const recipe = useApp((s) => s.data.recipeById.get(id));
 	const planned = (of: Recipe): Planned | null => {
 		const found = ref ? findMeal(plan, ref) : null;
 		// A stale reference (the meal was removed, or is on another device) just shows the recipe itself.

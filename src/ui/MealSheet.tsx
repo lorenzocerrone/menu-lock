@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { DATA } from "../dataset";
 import { formatDay, formatMovedTo, formatTotalTime } from "../lib/format";
 import { day, type EntryId, findMeal, isItem } from "../lib/plan";
 import { useApp } from "../state/app";
@@ -17,12 +16,13 @@ import { toast } from "./toast";
 export function MealSheet({ id, onClose }: { id: EntryId; onClose: () => void }) {
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
+	const data = useApp((s) => s.data);
 	const { setServings, moveMeal, removeMeal, setItem, changeMeal, resetChange } = useApp((s) => s);
 	const [moving, setMoving] = useState(false);
 	const found = findMeal(plan, id);
 	if (!found) return null;
 	const { date, index, meal: entry } = found;
-	const recipe = isItem(entry) ? undefined : DATA.recipeById.get(entry.recipe);
+	const recipe = isItem(entry) ? undefined : data.recipeById.get(entry.recipe);
 
 	if (moving) {
 		return (
@@ -121,7 +121,7 @@ export function MealSheet({ id, onClose }: { id: EntryId; onClose: () => void })
 
 	// An extra, or a recipe this build doesn't know.
 	return (
-		<Sheet open onClose={onClose} title={mealTitle(entry)}>
+		<Sheet open onClose={onClose} title={mealTitle(entry, data)}>
 			<p className="font-mono text-muted text-xs">{when}</p>
 			{isItem(entry) ? (
 				<ItemEditor

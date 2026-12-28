@@ -19,7 +19,6 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { DATA } from "../dataset";
 import { type IsoDate, planDays, WEEKDAY_SHORT, weekday, ymd } from "../lib/dates";
 import {
 	formatAddedTo,
@@ -67,10 +66,11 @@ const nearest: CollisionDetection = (args) => {
 const dayId = (date: IsoDate) => `${DAY}${date}`;
 
 function MealName({ entry }: { entry: MealEntry }) {
-	const details = formatMealDetails(entry, DATA.dictionary);
+	const data = useApp((s) => s.data);
+	const details = formatMealDetails(entry, data.dictionary);
 	return (
 		<span className="min-w-0">
-			<span className="block font-medium leading-tight">{mealTitle(entry)}</span>
+			<span className="block font-medium leading-tight">{mealTitle(entry, data)}</span>
 			{details.length > 0 ? (
 				<span className="mt-0.5 block font-mono text-muted text-xs">{details.join(" · ")}</span>
 			) : null}
@@ -99,6 +99,8 @@ function Meal({ entry, needs, onOpen, onShop }: MealProps) {
 		transition,
 		isDragging,
 	} = useSortable({ id: entry.id });
+	const data = useApp((s) => s.data);
+	const title = mealTitle(entry, data);
 	const left = toBuy(needs);
 	return (
 		<div
@@ -111,7 +113,7 @@ function Meal({ entry, needs, onOpen, onShop }: MealProps) {
 				ref={setActivatorNodeRef}
 				{...attributes}
 				{...listeners}
-				aria-label={`Move ${mealTitle(entry)}`}
+				aria-label={`Move ${title}`}
 				className="flex w-11 shrink-0 cursor-grab touch-none items-center justify-center font-mono text-muted"
 			>
 				⋮⋮
@@ -127,7 +129,7 @@ function Meal({ entry, needs, onOpen, onShop }: MealProps) {
 				<button
 					type="button"
 					onClick={onShop}
-					aria-label={formatToBuyFor(left, mealTitle(entry))}
+					aria-label={formatToBuyFor(left, title)}
 					className="flex w-17 shrink-0 flex-col items-center justify-center border-rule border-l border-dashed font-mono"
 				>
 					{left > 0 ? (
@@ -247,6 +249,7 @@ function Day({ date, today, meals, needs, onAdd, onOpen, onShop }: DayProps) {
 export function PlannerPage() {
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
+	const data = useApp((s) => s.data);
 	const { addMeal, addItem, moveMeal, clearPlan } = useApp((s) => s);
 	const [adding, setAdding] = useState<IsoDate | null>(null);
 	// The day an extra is being added to, and whether it will go on the grocery list.
@@ -342,7 +345,7 @@ export function PlannerPage() {
 				title={adding ? `Add to ${formatDay(adding, today)}` : "Add a meal"}
 			>
 				<RecipePicker
-					recipes={DATA.recipes}
+					recipes={data.recipes}
 					onExtra={() => {
 						// The same day, the other sheet.
 						if (adding) openExtra(adding);
@@ -393,7 +396,7 @@ export function PlannerPage() {
 			{shoppingFor ? (
 				<MealShopping
 					id={shoppingFor.id}
-					title={mealTitle(shoppingFor)}
+					title={mealTitle(shoppingFor, data)}
 					onClose={() => setShopping(null)}
 					onOpenMeal={() => {
 						// The same meal, the other sheet.

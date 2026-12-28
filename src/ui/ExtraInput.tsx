@@ -5,9 +5,9 @@
  * for it, and Enter adds what was typed as it is.
  */
 import { type FormEvent, useState } from "react";
-import { DATA } from "../dataset";
 import { parseExtra, suggest, toExtra } from "../lib/extras";
 import type { Extra } from "../lib/plan";
+import { useApp } from "../state/app";
 import { buttonPrimary, input } from "./styles";
 
 export function ExtraInput({
@@ -17,13 +17,14 @@ export function ExtraInput({
 	onAdd: (extra: Extra) => void;
 	autoFocus?: boolean;
 }) {
+	const dictionary = useApp((s) => s.data.dictionary);
 	const [text, setText] = useState("");
 	const parsed = parseExtra(text);
-	const suggestions = suggest(DATA.dictionary, parsed.name, 5);
+	const suggestions = suggest(dictionary, parsed.name, 5);
 
 	const add = (key: string | null) => {
 		if (parsed.name === "") return;
-		onAdd(toExtra(parsed, key, DATA.dictionary));
+		onAdd(toExtra(parsed, key, dictionary));
 		setText("");
 	};
 	const submit = (event: FormEvent) => {

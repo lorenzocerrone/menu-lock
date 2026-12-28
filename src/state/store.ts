@@ -42,6 +42,8 @@ import { bringBack, clearLine, NO_PURCHASES, type Purchase } from "../lib/purcha
 import type { StoredState } from "../lib/stored";
 
 export type AppState = {
+	/** The recipes and ingredients everything here is about. */
+	data: Data;
 	today: IsoDate;
 	plan: Plan;
 	grocery: GroceryState;
@@ -108,12 +110,14 @@ export function createAppStore(
 	initial: StoredState,
 	newId: () => EntryId,
 ) {
-	const servingsOf = (recipe: string) => data.recipeById.get(recipe)?.servings;
-	type Core = Pick<AppState, "today" | "base" | "waiting" | "plan" | "grocery" | "purchases">;
+	type Core = Pick<
+		AppState,
+		"data" | "today" | "base" | "waiting" | "plan" | "grocery" | "purchases"
+	>;
 
 	/** Work out what is shown. What didn't change stays the same object, so nothing redraws for it. */
 	const show = (core: Core): Core => {
-		const { base, waiting, today, plan, grocery, purchases } = core;
+		const { data, base, waiting, today, plan, grocery, purchases } = core;
 		const next = waiting.reduce(
 			(shared, batch) => applyBatch(shared, batch, today, data),
 			settle(base, today, data),
@@ -130,7 +134,7 @@ export function createAppStore(
 	return createStore<AppState>()((set, get) => {
 		/** Everything the household shares changes through here. */
 		const edit = (...edits: Edit[]) =>
-			set(({ plan, grocery, purchases, waiting, today }) => {
+			set(({ data, plan, grocery, purchases, waiting, today }) => {
 				const before = { plan, ticks: grocery.ticks, purchases };
 				const batch = { id: newId(), edits };
 				const after = applyBatch(before, batch, today, data);
@@ -145,13 +149,13 @@ export function createAppStore(
 		/** Servings as an edit says them: `null` when they are the recipe's own. */
 		const wanted = (recipe: string, servings: number) => {
 			const n = clampServings(servings);
-			return n === servingsOf(recipe) ? null : n;
+			return n === get().data.recipeById.get(recipe)?.servings ? null : n;
 		};
 
 		const { plan, grocery, waiting, purchases } = initial;
 		const base = { plan, ticks: grocery.ticks, purchases };
 		return {
-			...show({ today, base, waiting, plan, grocery, purchases }),
+			...show({ data, today, base, waiting, plan, grocery, purchases }),
 
 			receive: (message) =>
 				set((state) => {
@@ -162,7 +166,7 @@ export function createAppStore(
 					const { rev, plan, ticks, purchases = NO_PURCHASES, done } = message;
 					let waiting = state.waiting.filter((batch) => batch.id !== done);
 					// Nobody has shared anything yet: this phone's plan is the household's.
-					const mine = rev === 0 ? rebuild(upcoming(state.base, state.today, data)) : [];
+					const mine = rev === 0 ? rebuild(upcoming(state.base, state.today, state.data)) : [];
 					if (mine.length > 0) waiting = [{ id: newId(), edits: mine, first: true }, ...waiting];
 					if (waiting.length === state.waiting.length) waiting = state.waiting;
 					return show({ ...state, base: { plan, ticks, purchases }, waiting });
@@ -199,7 +203,7 @@ export function createAppStore(
 			addExtra: (item) => edit({ do: "addExtra", id: newId(), item }),
 			removeExtra: (id) => edit({ do: "remove", ids: [id] }),
 			clearLine: (line, how, upTo) => {
-				const { plan, grocery, today } = get();
+				const { data, plan, grocery, today } = get();
 				const { edits, undo, removed } = clearLine(
 					{ plan: upTo ? { ...plan, extras: [] } : plan, ticks: grocery.ticks },
 					line,

@@ -2,6 +2,7 @@
  * The server's front door. Only /api/* gets here; everything else is a static
  * file that Cloudflare serves without running this.
  */
+import { DATA } from "../src/dataset";
 import { readPeople, whoIs } from "../src/lib/people";
 import { type FetchKeys, signedInAs } from "./access";
 import { type HouseholdTools, handleMcp } from "./mcp";
@@ -50,7 +51,7 @@ export async function handle(
 		const caller = refused
 			? who
 			: { person: who.id, household: env.HOUSEHOLD.getByName(who.household) };
-		return handleMcp(request, caller, now);
+		return handleMcp(request, caller, DATA, now);
 	}
 
 	if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
