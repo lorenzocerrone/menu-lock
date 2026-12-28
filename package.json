@@ -26,6 +26,7 @@
 		"deploy:preview": "npx --yes wrangler@4.177.0 preview",
 		"people": "tsx scripts/check-people.ts",
 		"schema": "tsx scripts/gen-schema.ts && biome format --write schema",
+		"published": "tsx scripts/gen-published.ts && biome format --write data/published.json",
 		"icons": "tsx scripts/gen-icons.ts"
 	},
 	"dependencies": {

@@ -49,6 +49,22 @@ it("every recipe's grocery list is one amount in one unit per line", () => {
 	}
 });
 
+it("nothing that households' own recipes count on is gone or different", () => {
+	const { data } = loadFiles();
+	const published = readJson("data/published.json") as {
+		recipes: string[];
+		ingredients: Record<string, { unit: string; label?: string; perPiece?: number }>;
+	};
+	const now = [...(data?.dictionary.entries ?? [])].map(([key, { unit, count }]) => [
+		key,
+		{ unit, label: count?.label, perPiece: count?.perPiece },
+	]);
+	// One that is new here: `npm run published` adds it. One that is gone or different: put it
+	// back. The repo can't see which households use it.
+	expect(Object.fromEntries(now)).toEqual(published.ingredients);
+	expect([...(data?.recipeById.keys() ?? [])].sort()).toEqual(published.recipes);
+});
+
 it("the JSON Schemas in schema/ are up to date (npm run schema)", () => {
 	for (const [file, schema] of Object.entries(jsonSchemas())) {
 		expect(readJson(`schema/${file}`), `schema/${file}`).toEqual(

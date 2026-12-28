@@ -11,7 +11,8 @@ Turn a recipe in whatever shape the user has it into `data/recipes/<id>.json` th
 truth; this skill does the fuzzy part: reading the input, and mapping ingredients and
 units to the dictionary. Read `reference.md` (next to this file) before drafting.
 
-Work from the repo root. Touch only `data/recipes/` and `data/ingredients.json`. If a
+Work from the repo root. Touch only `data/recipes/`, `data/ingredients.json` and
+(with `npm run published`) `data/published.json`. If a
 recipe needs a code change (a new unit, a mass↔volume density, a new aisle), stop and
 say so instead of working around it.
 
@@ -60,11 +61,12 @@ say so instead of working around it.
    The user replies "ok" or corrects in plain words; apply it and show only what changed.
    Don't write anything before an explicit ok.
 5. **Write.** Add the new dictionary entries (if any), then write
-   `data/recipes/<id>.json` in the house style (see reference). Run `npm run check`.
+   `data/recipes/<id>.json` in the house style (see reference). Run `npm run published`, then
+   `npm run check`.
    Its messages name the file and the ingredient line; fix the data and run again (at
    most ~3 rounds; then stop, undo nothing silently, and show the user what's stuck).
 6. **Commit** only the files this recipe touched:
-   `git add data/recipes/<id>.json data/ingredients.json` and
+   `git add data/recipes/<id>.json data/ingredients.json data/published.json` and
    `git commit -m "feat(recipes): add <Title>"`. For a link, put `Adapted from <url>` in
    the commit body.
 7. **Ask:** "Push to main? It goes live on the site." Push only on a yes.
@@ -94,8 +96,9 @@ For "make the carbonara serve 4", "swap the cream for yogurt", "fix step 3":
      spaghetti   200 g → 400 g
      egg         4 → 8
    ```
-4. `npm run check`, then `git add data/recipes/<id>.json` (and `data/ingredients.json` if
-   it changed) and commit, e.g. `fix(recipes): carbonara serves 4`. Ask to push.
+4. `npm run published` if an ingredient is new, `npm run check`, then
+   `git add data/recipes/<id>.json` (and `data/ingredients.json` and `data/published.json` if
+   they changed) and commit, e.g. `fix(recipes): carbonara serves 4`. Ask to push.
 
 ## Rules
 
