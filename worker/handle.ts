@@ -23,6 +23,8 @@ export type Env = {
 const LIST = "/api/household";
 export const PURCHASES = "/api/purchases";
 export const HISTORY = "/api/history";
+/** What was changed in the recipe `id`, by whom and when. */
+export const CHANGES = "/api/recipe-changes";
 /** Who is signed in, or why they get nothing. */
 const ME = "/api/me";
 /** For AI apps (mcp.ts). */
@@ -38,7 +40,7 @@ export async function handle(
 	now: number,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	if (![LIST, PURCHASES, HISTORY, ME, MCP].includes(url.pathname))
+	if (![LIST, PURCHASES, HISTORY, CHANGES, ME, MCP].includes(url.pathname))
 		return new Response("Not found", { status: 404 });
 
 	const token = request.headers.get("Cf-Access-Jwt-Assertion");

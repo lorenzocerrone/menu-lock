@@ -15,6 +15,7 @@ import {
 	formatLineAmount,
 	formatLineChange,
 	formatLineQuantity,
+	formatMark,
 	formatMealDetails,
 	formatMovedTo,
 	formatNeeds,
@@ -380,4 +381,25 @@ describe("format", () => {
 it("says how many changes wait for a connection", () => {
 	expect(formatOffline(0)).toBe("offline");
 	expect(formatOffline(2)).toBe("offline · 2 to send");
+});
+
+it("formatMark says whose a recipe is and who changed it last", () => {
+	const mark = {
+		kind: "version",
+		version: 2,
+		shared: true,
+		by: "Ada",
+		date: "2027-01-11",
+	} as const;
+	const said = (more: object, today = "2027-01-12") => formatMark({ ...mark, ...more }, today);
+	expect(said({})).toEqual({ title: "Your version", detail: "changed by Ada · Mon 11 Jan" });
+	expect(said({}, "2028-01-01").detail).toBe("changed by Ada · Mon 11 Jan 2027");
+	expect(said({ kind: "new", version: 1 })).toEqual({
+		title: "Your recipe",
+		detail: "added by Ada · Mon 11 Jan",
+	});
+	expect(said({ kind: "new" }).detail).toMatch(/^changed by/);
+	expect(said({ kind: "hidden" }).title).toBe("Hidden from your recipes");
+	// Kept by a phone from a server that didn't say.
+	expect(said({ by: undefined, date: undefined }).detail).toBe("");
 });

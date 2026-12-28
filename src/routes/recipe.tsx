@@ -14,6 +14,7 @@ import {
 import { findMeal, isItem, type RecipeMeal } from "../lib/plan";
 import { useApp } from "../state/app";
 import { DayPicker } from "../ui/DayPicker";
+import { RecipeMark } from "../ui/RecipeMark";
 import { Roll } from "../ui/Roll";
 import { imageCrop, imageTransition, imageUrl } from "../ui/recipeImage";
 import { Sheet } from "../ui/Sheet";
@@ -86,6 +87,7 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 	const today = useApp((s) => s.today);
 	const addMeal = useApp((s) => s.addMeal);
 	const dictionary = useApp((s) => s.data.dictionary);
+	const mark = useApp((s) => s.marks.get(recipe.id));
 	const [servings, setServings] = useState(planned?.meal.servings ?? recipe.servings);
 	const { lines, skipped } = applyChanges(recipe, planned?.meal.changes, dictionary);
 	const changed = (planned?.meal.changes?.length ?? 0) > 0;
@@ -95,7 +97,9 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 	return (
 		<article className="pt-3 pb-24">
 			<BackButton />
-			<div className="mt-4 border border-rule-soft bg-inset p-2 pb-4 shadow-lift">
+			<div
+				className={`mt-4 border border-rule-soft bg-inset p-2 shadow-lift ${mark ? "pb-1" : "pb-4"}`}
+			>
 				<img src={imageUrl(recipe)} alt="" className={imageCrop} style={imageTransition(recipe)} />
 				<div className="px-2">
 					<h2 className="mt-3 font-bold text-2xl leading-tight">{recipe.title}</h2>
@@ -106,6 +110,7 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 					{recipe.tags.length > 0 ? (
 						<p className="mt-1 font-mono text-muted text-xs">{recipe.tags.join(" · ")}</p>
 					) : null}
+					{mark ? <RecipeMark id={recipe.id} mark={mark} /> : null}
 				</div>
 			</div>
 
@@ -167,19 +172,21 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 				<Steps steps={recipe.steps} />
 			</section>
 
-			<div
-				data-fixed
-				className="fixed inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-			>
-				<button
-					type="button"
-					onClick={() => setPicking(true)}
-					// Centred by its row: the button's inline-flex would ignore mx-auto.
-					className={`${buttonPrimary} w-full max-w-md shadow-lift`}
+			{mark?.kind === "hidden" ? null : (
+				<div
+					data-fixed
+					className="fixed inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
 				>
-					Add to week
-				</button>
-			</div>
+					<button
+						type="button"
+						onClick={() => setPicking(true)}
+						// Centred by its row: the button's inline-flex would ignore mx-auto.
+						className={`${buttonPrimary} w-full max-w-md shadow-lift`}
+					>
+						Add to week
+					</button>
+				</div>
+			)}
 
 			<Sheet open={picking} onClose={() => setPicking(false)} title="Add to week">
 				<DayPicker

@@ -123,6 +123,11 @@ describe("the server", () => {
 		expect(await ask(await token({ aud: undefined }), {}, { ACCESS_AUD: "" })).toEqual([403, 0]);
 	});
 
+	it("tells what was changed in a recipe only to who is signed in", async () => {
+		const url = `${new URL(URL_).origin}/api/recipe-changes?id=dal`;
+		expect(await ask(await token(), {}, {}, url)).toEqual([200, 1]);
+		expect(await ask(null, {}, {}, url)).toEqual([403, 0]);
+	});
 	it("lets only the app itself open a live connection", async () => {
 		const jwt = await token();
 		const open = (origin: Record<string, string>) => ask(jwt, { Upgrade: "websocket", ...origin });

@@ -65,7 +65,7 @@ src/state/       the store (store.ts), its one instance and hooks (app.ts), the 
                  connection (sync.ts), the login (session.ts), storage
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
                  RecipePicker, DayPicker, MealSheet, MealShopping, MealChanges, ShoppingLine,
-                 ExtraInput, ItemEditor, PageTitle, Stamp, Roll, Underline, Toasts;
+                 ExtraInput, ItemEditor, RecipeMark, PageTitle, Stamp, Roll, Underline, Toasts;
                  styles.ts, motion.ts
 src/routes/      pages: planner (`/`), recipes, recipe, grocery; the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
@@ -105,7 +105,7 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). They are added, changed and hidden only through an AI app (`src/lib/recipeChanges.ts`). They are stored by the server, sent in the
   `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
   read is left out, never deleted. Their tables are only ever added to. A hidden one is in
-  `data.recipeById` but not in `data.recipes`.
+  `data.recipeById` but not in `data.recipes`. What its page says about it is its `Mark` (`own.ts`).
 - Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.
 - Colours and fonts come from `src/styles/tokens.css` (Tailwind utilities `bg-paper`,
   `text-ink`, `font-mono`, `shadow-card`, `h-line`, breakpoint `wide:` = 720px). No

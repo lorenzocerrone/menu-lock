@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { buildDictionary, byTitle, type Data, resolveRecipe } from "./data";
+import type { IsoDate } from "./dates";
 import {
 	type Ingredient,
 	ingredientSchema,
@@ -36,14 +37,46 @@ export type OwnRecipe = {
 	hidden: boolean;
 	/** As in a recipe file. `null`: the shared one, as it is now. */
 	recipe: unknown;
+	/** When this version was made, and the name of who did. Older servers don't say. */
+	date?: IsoDate;
+	by?: string;
 };
+
+/** What a recipe's page says about where it comes from. A shared one nobody changed has none. */
+export type Mark = {
+	/**
+	 * `new`: the household's own; `version`: its version of a shared one; `original`: the shared one
+	 * again; `unreadable`: the shared one, because the household's version can't be read.
+	 */
+	kind: "new" | "version" | "original" | "unreadable" | "hidden";
+	version: number;
+	/** There is a shared one it can go back to. */
+	shared: boolean;
+	date?: IsoDate | undefined;
+	by?: string | undefined;
+};
+
+/** One change of a recipe, for the list of them. */
+export type Change = { version: number; date: IsoDate; by: string; what: string };
 
 const ownSchema = z.object({
 	rev: z.string(),
 	recipes: z.array(z.unknown()),
 	ingredients: z.record(z.string(), z.unknown()),
 });
-const entrySchema = z.object({ id: z.string().min(1), hidden: z.boolean().catch(false) });
+const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const entrySchema = z.object({
+	id: z.string().min(1),
+	hidden: z.boolean().catch(false),
+	version: z.number().catch(1),
+	date: isoDate.optional().catch(undefined),
+	by: z.string().optional().catch(undefined),
+});
+const changesSchema = z.object({
+	changes: z.array(
+		z.object({ version: z.number(), date: isoDate, by: z.string(), what: z.string() }),
+	),
+});
 /** Without what this app doesn't know, and with any id: whether an ingredient exists is checked below. */
 const lenientRecipe = z.object({
 	...recipeSchema.shape,
@@ -58,10 +91,24 @@ export function readOwn(value: unknown): Own | null {
 	return read.success ? read.data : null;
 }
 
-/** The shared recipes and ingredients with the household's own over them, and what couldn't be read. */
-export function withOwn(shared: Data, own: Own): { data: Data; problems: string[] } {
+/** The changes of a recipe as the server sent them, oldest first, or `null` when it sent something else. */
+export function readChanges(value: unknown): Change[] | null {
+	const read = changesSchema.safeParse(value);
+	return read.success ? read.data.changes : null;
+}
+
+type WithOwn = {
+	data: Data;
+	/** By recipe. */
+	marks: ReadonlyMap<string, Mark>;
+	/** What couldn't be read. */
+	problems: string[];
+};
+
+/** The shared recipes and ingredients with the household's own over them. */
+export function withOwn(shared: Data, own: Own): WithOwn {
 	if (own.recipes.length === 0 && Object.keys(own.ingredients).length === 0)
-		return { data: shared, problems: [] };
+		return { data: shared, marks: new Map(), problems: [] };
 	const problems: string[] = [];
 
 	// A shared entry is never replaced: what is planned and bought counts on it.
@@ -79,17 +126,28 @@ export function withOwn(shared: Data, own: Own): { data: Data; problems: string[
 
 	const recipeById = new Map(shared.recipeById);
 	const hidden = new Set<string>();
+	const marks = new Map<string, Mark>();
 	own.recipes.forEach((value, i) => {
 		const entry = entrySchema.safeParse(value);
 		if (!entry.success) {
 			problems.push(`recipe ${i + 1}: ${where(entry.error)}`);
 			return;
 		}
-		const { id } = entry.data;
+		const { id, version, date, by } = entry.data;
 		if (entry.data.hidden) hidden.add(id);
+		const mark = (kind: Mark["kind"]) =>
+			marks.set(id, {
+				kind: entry.data.hidden ? "hidden" : kind,
+				version,
+				shared: shared.recipeById.has(id),
+				date,
+				by,
+			});
+		mark("unreadable"); // until it is read
 		const { recipe } = value as OwnRecipe;
 		if (recipe === null) {
 			if (!shared.recipeById.has(id)) problems.push(`recipe ${id}: there is no shared one`);
+			mark("original");
 			return;
 		}
 		const read = lenientRecipe.safeParse(recipe);
@@ -106,9 +164,10 @@ export function withOwn(shared: Data, own: Own): { data: Data; problems: string[
 		// Its picture is the shared one's: a household can't add any.
 		const image = shared.recipeById.get(id)?.image ?? PLACEHOLDER_IMAGE;
 		recipeById.set(id, { ...resolved, image });
+		mark(shared.recipeById.has(id) ? "version" : "new");
 	});
 	const recipes = [...recipeById.values()].filter(({ id }) => !hidden.has(id)).sort(byTitle);
-	return { data: { dictionary, recipes, recipeById }, problems };
+	return { data: { dictionary, recipes, recipeById }, marks, problems };
 }
 
 /** The first field that is wrong: enough to find it, without what was written there. */
