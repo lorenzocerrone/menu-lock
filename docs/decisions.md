@@ -17,7 +17,18 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
-## Roadmap step S: safety (started 2026-12-27)
+## Roadmap step A: meal history (2026-12-27)
+
+- **Every planned recipe counts as cooked once its day has passed**, with its date, title,
+  servings and changes. Extras on a day don't.
+- **For two weeks it is only in the plan**, where a late change can still reach it. When the
+  server drops the day, it writes the meals to a table of their own (`meals`), under the
+  meal's id. A meal a phone sends more than two weeks late goes straight there.
+- **`/api/history` shows both together**, behind the same login. Nothing in the app does
+  yet, and nothing can be taken out (the user is fine with both).
+- Days are dropped only when a phone sends a change, so nothing runs on a schedule.
+
+## Roadmap step S: safety (started 2026-12-27, parked the same day)
 
 **Late changes** (the first part):
 

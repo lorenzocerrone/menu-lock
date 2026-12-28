@@ -11,7 +11,7 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. **Next: A.** Keep this line true.
+the rest waits until a later step needs it. A is done. **Next: B.** Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
 | --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -103,6 +103,8 @@ Give it an index before there are more households: the free plan's daily limit i
 
 ## A. Meal history
 
+Done, 2026-12-27; `decisions.md` says how it works. Nothing of it shows in the app yet.
+
 - When a day is two weeks past, and nothing late can change it any more, its meals go from
   the plan (step S keeps them there until then) into a table of their own on the server, as
   purchases do: date, recipe, servings, changes. The history is the two together.
@@ -121,10 +123,9 @@ in `applyBatch`, and on each phone for itself. Only the server should record.
 - "Today" is the phone's, up to a day off the server's (`phoneDay`), so a day can be
   recorded while another phone still shows it.
 
-**Open questions**
-
-- Taking a meal out of the history needs a screen, and there is none. Leave it out at
-  first, or show past days on the plan?
+**Decided by the user** (2026-12-27): a meal can't be taken out of the history for now, and
+nothing shows in the app until step F. Showing past days on the plan, to correct them,
+could come with step C.
 
 ## B. Can Claude connect
 

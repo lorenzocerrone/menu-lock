@@ -1,15 +1,18 @@
 /**
  * The household: one Durable Object that holds the plan, the extras and the
  * ticks, applies the changes phones send, one batch at a time, and tells every
- * connected phone. It also keeps every purchase. What a change means is in src/lib; this only stores and sends.
+ * connected phone. It also keeps every purchase and every meal cooked. What a
+ * change means is in src/lib; this only stores and sends.
  */
 import { DurableObject } from "cloudflare:workers";
 import { DATA } from "../src/dataset";
 import type { Shared } from "../src/lib/edits";
+import { type CookedMeal, cookedBefore } from "../src/lib/history";
 import {
 	applyBatch,
 	batchSchema,
 	notLater,
+	passed,
 	phoneDay,
 	type ServerMessage,
 	withoutTickedExtras,
@@ -17,7 +20,7 @@ import {
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { NO_TICKS } from "../src/lib/ticks";
-import { type Env, PURCHASES } from "./handle";
+import { type Env, HISTORY, PURCHASES } from "./handle";
 
 /** Far more than any plan; a stored row may be 2 MB. */
 const MAX_STATE = 1_000_000;
@@ -42,6 +45,7 @@ export class Household extends DurableObject<Env> {
 			);
 			CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
 			CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
+			CREATE TABLE IF NOT EXISTS meals (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 		`);
 		// Answered without waking this object, so an open phone costs nothing.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -49,8 +53,13 @@ export class Household extends DurableObject<Env> {
 
 	override async fetch(request: Request): Promise<Response> {
 		if (request.headers.get("Upgrade") !== "websocket") {
-			const bought = new URL(request.url).pathname === PURCHASES;
-			const body = bought ? this.purchases() : this.message();
+			const { pathname } = new URL(request.url);
+			const body =
+				pathname === PURCHASES
+					? this.purchases()
+					: pathname === HISTORY
+						? this.history()
+						: this.message();
 			return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 		}
 		const { 0: phone, 1: server } = new WebSocketPair();
@@ -81,6 +90,7 @@ export class Household extends DurableObject<Env> {
 		const today = phoneDay(batch.data.today, utcDate(now));
 		const edits = notLater(batch.data.edits, today);
 		const json = JSON.stringify(applyBatch(shared, { id, edits }, today, DATA));
+		const cooked = passed(shared, { id, edits }, today, DATA);
 		if (json.length > MAX_STATE) return this.refuse(phone, id);
 
 		this.ctx.storage.transactionSync(() => {
@@ -90,6 +100,13 @@ export class Household extends DurableObject<Env> {
 				rev + 1,
 				json,
 			);
+			for (const meal of cooked)
+				sql.exec(
+					"INSERT OR IGNORE INTO meals (id, date, json) VALUES (?, ?, ?)",
+					meal.id,
+					meal.date,
+					JSON.stringify(meal),
+				);
 			for (const edit of edits) {
 				if (edit.do === "buy")
 					sql.exec(
@@ -140,6 +157,15 @@ export class Household extends DurableObject<Env> {
 			.exec<{ json: string }>("SELECT json FROM purchases ORDER BY date, rowid")
 			.toArray()
 			.map(({ json }) => JSON.parse(json));
+	}
+
+	/** Every meal cooked, oldest first: the records, then the past days the plan still has. */
+	private history(): CookedMeal[] {
+		const records = this.ctx.storage.sql
+			.exec<{ json: string }>("SELECT json FROM meals ORDER BY date, rowid")
+			.toArray()
+			.map(({ json }): CookedMeal => JSON.parse(json));
+		return [...records, ...cookedBefore(this.read().shared.plan, utcDate(Date.now()), DATA)];
 	}
 
 	private message(done?: string): ServerMessage {

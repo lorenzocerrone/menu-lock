@@ -9,7 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
+import { addDays } from "../../src/lib/dates";
 import type { Edit } from "../../src/lib/edits";
+import type { CookedMeal } from "../../src/lib/history";
 import type { ServerMessage } from "../../src/lib/household";
 import type { Purchase } from "../../src/lib/purchases";
 
@@ -181,6 +183,30 @@ it("keeps every purchase with its date, and an undone one is gone", async () => 
 	]);
 });
 
+const cooked = async (): Promise<CookedMeal[]> => (await fetch(`${HTTP}/api/history`)).json();
+
+it("keeps every meal once its day has passed, also when the plan has dropped it", async () => {
+	const a = await phone();
+	await a.next();
+	const meal = (id: string, days: number): Edit => ({
+		do: "addMeal",
+		id,
+		date: addDays(today, days),
+		recipe: "beef_stew_wine_olives",
+		servings: 3,
+	});
+	a.send("meals", meal("long-ago", -20), meal("yesterday", -1), meal("tomorrow", 1));
+	const { plan } = await a.next();
+	expect(Object.keys(plan.dates)).not.toContain(addDays(today, -20));
+	const all = await cooked();
+	expect(all.map(({ id, date }) => [id, date])).toEqual([
+		["long-ago", addDays(today, -20)],
+		["yesterday", addDays(today, -1)],
+	]);
+	expect(all[0]).toMatchObject({ recipe: "beef_stew_wine_olives", servings: 3 });
+	expect(all[0]?.title).toMatch(/stew/i);
+});
+
 it("refuses what it can't read, says which, and carries on", async () => {
 	const a = await phone();
 	const { rev } = await a.next();
@@ -205,6 +231,7 @@ it("still serves the app, and has everything after a restart", async () => {
 	await start();
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(before);
 	expect(await history()).toHaveLength(3);
+	expect(await cooked()).toHaveLength(2);
 });
 
 it("opens what was stored before phase 2b, when ticked extras stayed on the list", async () => {
