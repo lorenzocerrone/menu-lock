@@ -17,6 +17,21 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step P: planning by Claude (started 2026-12-28)
+
+[`ROADMAP.md`](ROADMAP.md) has what was decided with the user.
+
+**The tools that read** (the first step):
+
+- **`get_week`, `search_recipes` and `get_recipe`** (`worker/mcp.ts`); `who_am_i` is gone. They
+  answer in plain text with ids (`src/lib/assistant.ts`), not JSON: Claude reads it as well, and
+  it is shorter.
+- **What a tool takes is written once**, in Zod: it checks the call and is shown to Claude as JSON
+  Schema, with the tags and cuisines there are. A wrong value is answered with the right ones.
+- **An ingredient is found by any whole word of its names**: "chicken" is breast and thighs.
+  Accents don't matter. The answer says which ingredient matched.
+- **"Today" is the day in Zurich**, also for what counts as cooked.
+
 ## The order after step C (2026-12-28)
 
 - **Planning through Claude comes next** (step P in the roadmap, issue #26): the user tried it,

@@ -143,6 +143,27 @@ export function lookup(
 	return null;
 }
 
+/** Lowercase and without accents: how text is searched ("tiramisu" finds "Tiramisù"). */
+export function plainText(text: string): string {
+	return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+/**
+ * Every ingredient with these words in one of its names, singular or plural:
+ * "chicken" is chicken breast and chicken thighs. Whole words only: "egg" is not
+ * "eggplant".
+ */
+export function ingredientsNamed(dictionary: Dictionary, text: string): Set<string> {
+	const wordsOf = (name: string) => normalizeName(plainText(name)).split(" ");
+	const wanted = wordsOf(text).map(pluralForms);
+	const named = (name: string) => {
+		const words = wordsOf(name);
+		return wanted.every((forms) => forms.some((form) => words.includes(form)));
+	};
+	const found = [...dictionary.entries].filter(([key, entry]) => namesOf(key, entry).some(named));
+	return new Set(found.map(([key]) => key));
+}
+
 /**
  * The quantity of a line for a recipe of `servings`: in the shopping unit when it
  * converts, otherwise aside in its own unit. No amount (or none above 0) is "to taste".

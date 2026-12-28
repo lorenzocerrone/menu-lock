@@ -50,7 +50,8 @@ public/          images/<id>.svg (+ placeholder.svg), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
-                 needs, ticks, purchases, history, filters, extras, format, stored; fixtures.ts is for tests only
+                 needs, ticks, purchases, history, filters, extras, assistant (what an AI app is told),
+                 format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA)
 src/state/       the store (store.ts), its one instance and hooks (app.ts), the live
                  connection (sync.ts), the login (session.ts), storage
@@ -61,7 +62,7 @@ src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, R
 src/routes/      pages: planner (`/`), recipes, recipe, grocery; the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
 worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
-                 mcp.ts (what an AI app can do: one tool, for the trial),
+                 mcp.ts (the tools an AI app has: for now to read the plan and the recipes),
                  household.ts (the Durable Object: stores and sends; what a change means is
                  src/lib/household.ts)
 tests/server/    the server's tests

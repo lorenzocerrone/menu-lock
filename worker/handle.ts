@@ -3,10 +3,12 @@
  * file that Cloudflare serves without running this.
  */
 import { type FetchKeys, signedInAs } from "./access";
-import { handleMcp } from "./mcp";
+import { type HouseholdTools, handleMcp } from "./mcp";
 
 export type Env = {
-	HOUSEHOLD: { getByName(name: string): { fetch(request: Request): Promise<Response> } };
+	HOUSEHOLD: {
+		getByName(name: string): { fetch(request: Request): Promise<Response> } & HouseholdTools;
+	};
 	ACCESS_TEAM: string;
 	ACCESS_AUD: string;
 	/** "1" on a developer's own machine only (tests/server); never in wrangler.jsonc. */
@@ -38,7 +40,8 @@ export async function handle(
 	const email =
 		env.NO_LOGIN === "1" ? "nobody@localhost" : await signedInAs(token, access, fetchKeys, now);
 	if (email === null) return new Response("Sign in first", { status: 403 });
-	if (url.pathname === MCP) return handleMcp(request, email);
+	const household = env.HOUSEHOLD.getByName(HOUSEHOLD);
+	if (url.pathname === MCP) return handleMcp(request, household, now);
 
 	if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
 	// Browsers let any site open a WebSocket here with the visitor's login; only ours may.
@@ -48,5 +51,5 @@ export async function handle(
 	)
 		return new Response("Wrong origin", { status: 403 });
 
-	return env.HOUSEHOLD.getByName(HOUSEHOLD).fetch(request);
+	return household.fetch(request);
 }

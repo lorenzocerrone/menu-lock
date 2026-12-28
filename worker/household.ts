@@ -21,6 +21,7 @@ import { EMPTY_PLAN } from "../src/lib/plan";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { NO_TICKS } from "../src/lib/ticks";
 import { type Env, HISTORY, PURCHASES } from "./handle";
+import type { Look } from "./mcp";
 
 /** Far more than any plan; a stored row may be 2 MB. */
 const MAX_STATE = 1_000_000;
@@ -151,6 +152,11 @@ export class Household extends DurableObject<Env> {
 		return { rev, shared: withoutTickedExtras(shared, day, DATA) };
 	}
 
+	/** What the tools for AI apps go by (mcp.ts). */
+	look(): Look {
+		return { shared: this.read().shared, recorded: this.recorded() };
+	}
+
 	/** Every purchase, oldest first. */
 	private purchases(): Purchase[] {
 		return this.ctx.storage.sql
@@ -161,11 +167,16 @@ export class Household extends DurableObject<Env> {
 
 	/** Every meal cooked, oldest first: the records, then the past days the plan still has. */
 	private history(): CookedMeal[] {
-		const records = this.ctx.storage.sql
+		const { plan } = this.read().shared;
+		return [...this.recorded(), ...cookedBefore(plan, utcDate(Date.now()), DATA)];
+	}
+
+	/** The meals that are no longer in the plan, oldest first. */
+	private recorded(): CookedMeal[] {
+		return this.ctx.storage.sql
 			.exec<{ json: string }>("SELECT json FROM meals ORDER BY date, rowid")
 			.toArray()
-			.map(({ json }): CookedMeal => JSON.parse(json));
-		return [...records, ...cookedBefore(this.read().shared.plan, utcDate(Date.now()), DATA)];
+			.map(({ json }) => JSON.parse(json));
 	}
 
 	private message(done?: string): ServerMessage {

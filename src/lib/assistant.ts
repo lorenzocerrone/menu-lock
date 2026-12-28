@@ -1,0 +1,212 @@
+/**
+ * What an AI app is told about the plan and the recipes (docs/ROADMAP.md, step P):
+ * plain text, as short as it can be, with the ids it needs to ask for more.
+ * The tools themselves are in worker/mcp.ts.
+ */
+import { applyChanges } from "./changes";
+import { type Data, ingredientsNamed, plainText, type Recipe } from "./data";
+import { addDays, type IsoDate } from "./dates";
+import type { Shared } from "./edits";
+import { EMPTY_QUERY, filterRecipes } from "./filters";
+import {
+	formatChanges,
+	formatExtra,
+	formatFullDate,
+	formatLastCooked,
+	formatLineAmount,
+	formatLineQuantity,
+	formatMealDetails,
+	formatNeeds,
+	formatPlannedOn,
+	formatRecipeMeta,
+	formatServes,
+	formatShown,
+	formatStepNumber,
+	formatTiming,
+	formatUnknownRecipe,
+} from "./format";
+import type { CookedMeal } from "./history";
+import { mealNeeds, type Need, toBuy } from "./needs";
+import { day, isItem, type MealEntry, type Plan, plannedDates, recipeDates } from "./plan";
+
+/** An answer; `failed` when what was asked can't be done, and the text says why. */
+export type Answer = { text: string; failed?: true };
+const failed = (text: string): Answer => ({ text, failed: true });
+
+/** The days always listed, planned or not. */
+const WEEK = 7;
+
+/** Everything planned from today on, with what is left to buy, and the free days of the next week. */
+export function describeWeek({ plan, ticks }: Shared, today: IsoDate, data: Data): Answer {
+	const week = Array.from({ length: WEEK }, (_, i) => addDays(today, i));
+	const later = plannedDates(plan).filter((date) => date >= addDays(today, WEEK));
+	const needs = mealNeeds(plan, ticks, today, data);
+	const days = [...week, ...later].map((date) => {
+		const meals = day(plan, date).map(
+			(meal) => `- ${describeMeal(meal, needs.get(meal.id) ?? [], data)}`,
+		);
+		return [formatFullDate(date), ...(meals.length > 0 ? meals : ["- nothing planned"])].join("\n");
+	});
+	return { text: [`Today is ${formatFullDate(today)}.`, ...days].join("\n\n") };
+}
+
+/** "Lasagna, serves 6 · 2 of 14 to buy: Egg 2, Salt to taste · id 3f9a". */
+function describeMeal(meal: MealEntry, needs: readonly Need[], data: Data): string {
+	const missing = needs
+		.filter((need) => !need.bought)
+		.map(({ own }) => `${own.name} ${formatLineQuantity(own)}`.trim())
+		.join(", ");
+	const left = needs.length === 0 ? "" : formatNeeds(toBuy(needs), needs.length);
+	const parts = [nameMeal(meal, data), missing ? `${left}: ${missing}` : left, `id ${meal.id}`];
+	return parts.filter(Boolean).join(" · ");
+}
+
+/** What a planned meal is: "Lasagna, serves 6, changed (without Onion)", "Leftover pizza, plan only". */
+function nameMeal(meal: MealEntry, data: Data): string {
+	if (isItem(meal)) {
+		const { name } = formatExtra(meal.item, data.dictionary);
+		return [name, "extra", ...formatMealDetails(meal, data.dictionary)].join(", ");
+	}
+	const recipe = data.recipeById.get(meal.recipe);
+	if (!recipe) return formatUnknownRecipe(meal.recipe);
+	const servings = meal.servings ?? recipe.servings;
+	const changes = formatChanges(
+		applyChanges(recipe, meal.changes, data.dictionary),
+		servings,
+		recipe.servings,
+	);
+	const name = `${recipe.title}, ${formatServes(servings)}`;
+	return changes ? `${name}, changed (${changes})` : name;
+}
+
+/** What to look for. All of it must fit; what is absent doesn't matter. */
+export type RecipeSearch = {
+	/** In the title or the description. */
+	words?: string | undefined;
+	ingredients?: string[] | undefined;
+	max_minutes?: number | undefined;
+	tags?: string[] | undefined;
+	cuisine?: string | undefined;
+	vegetarian?: boolean | undefined;
+};
+
+/** What is known about a recipe besides the recipe: when it was cooked, and when it will be. */
+type Dates = { cooked: ReadonlyMap<string, IsoDate>; planned: Plan; today: IsoDate };
+
+/** The recipes that fit, one a line. */
+export function searchRecipes(search: RecipeSearch, dates: Dates, data: Data): Answer {
+	const words = plainText(search.words ?? "")
+		.split(/\s+/)
+		.filter(Boolean);
+	const ingredients = (search.ingredients ?? []).map((name) => ({
+		name,
+		keys: ingredientsNamed(data.dictionary, name),
+	}));
+	const found = filterRecipes(data.recipes, {
+		...EMPTY_QUERY,
+		diet: search.vegetarian === undefined ? [] : [search.vegetarian ? "veg" : "meat"],
+		cuisines: search.cuisine === undefined ? [] : [search.cuisine],
+		tags: search.tags ?? [],
+		maxMinutes: search.max_minutes ?? null,
+	}).flatMap((recipe) => {
+		const text = plainText(`${recipe.title} ${recipe.description ?? ""}`);
+		if (!words.every((word) => text.includes(word))) return [];
+		const has = ingredients.map(({ keys }) => recipe.lines.filter((line) => keys.has(line.key)));
+		if (has.some((lines) => lines.length === 0)) return [];
+		return [{ recipe, has: [...new Set(has.flat().map((line) => line.name))] }];
+	});
+	const unknown = ingredients
+		.filter(({ keys }) => keys.size === 0)
+		.map(({ name }) => `No ingredient is called "${name}".`);
+	const lines = found.map(({ recipe, has }) => `- ${describeRecipe(recipe, has, dates)}`);
+	const shown = `${formatShown(found.length, data.recipes.length)} recipes${found.length > 0 ? ":" : "."}`;
+	return { text: [...unknown, shown, ...lines].join("\n") };
+}
+
+function describeRecipe(recipe: Recipe, has: readonly string[], dates: Dates): string {
+	return [
+		recipe.title,
+		...formatRecipeMeta(recipe),
+		...(recipe.vegetarian ? ["vegetarian"] : []),
+		recipe.tags.join(", "),
+		has.length > 0 ? `has ${has.join(", ")}` : "",
+		...datesOf(recipe, dates),
+		`id ${recipe.id}`,
+	]
+		.filter(Boolean)
+		.join(" · ");
+}
+
+function datesOf({ id }: Recipe, { cooked, planned, today }: Dates): string[] {
+	const coming = (recipeDates(planned).get(id) ?? []).filter((date) => date >= today);
+	return [
+		formatLastCooked(cooked.get(id)),
+		coming.length > 0 ? `planned ${formatPlannedOn(coming, today)}` : "not planned",
+	];
+}
+
+/** The day each recipe was last cooked. */
+export function lastCooked(meals: readonly CookedMeal[]): Map<string, IsoDate> {
+	const last = new Map<string, IsoDate>();
+	for (const { recipe, date } of meals) if (date > (last.get(recipe) ?? "")) last.set(recipe, date);
+	return last;
+}
+
+/** A recipe by its id, or by its exact title. */
+export function findRecipe(name: string, data: Data): Recipe | undefined {
+	return (
+		data.recipeById.get(name.trim()) ??
+		data.recipes.find((recipe) => plainText(recipe.title) === plainText(name.trim()))
+	);
+}
+
+/** Why a recipe isn't found, with those whose title shares a word with it. */
+export function noSuchRecipe(name: string, data: Data): string {
+	const wordsOf = (text: string) =>
+		plainText(text)
+			.split(/[^\p{L}]+/u)
+			.filter((word) => word.length > 3);
+	const wanted = wordsOf(name);
+	const near = data.recipes
+		.filter(({ id, title }) => wordsOf(`${id} ${title}`).some((word) => wanted.includes(word)))
+		.slice(0, 5)
+		.map(({ id }) => id);
+	const hint =
+		near.length > 0 ? `Close to it: ${near.join(", ")}.` : "search_recipes lists the ids.";
+	return `No recipe has the id "${name}". ${hint}`;
+}
+
+/** One recipe, whole, with its amounts for `servings` (its own when absent). */
+export function showRecipe(
+	name: string,
+	servings: number | undefined,
+	dates: Dates,
+	data: Data,
+): Answer {
+	const recipe = findRecipe(name, data);
+	if (!recipe) return failed(noSuchRecipe(name, data));
+	const wanted = servings ?? recipe.servings;
+	const lines = recipe.lines.map((line) => {
+		const amount = formatLineAmount(line, wanted, recipe.servings);
+		const about = [line.note, line.optional ? "optional" : ""].filter(Boolean).join(", ");
+		return `- ${line.name} ${amount}${about ? ` (${about})` : ""}`;
+	});
+	const facts = [
+		formatServes(wanted),
+		formatTiming(recipe),
+		recipe.cuisine,
+		recipe.vegetarian ? "vegetarian" : "",
+		recipe.tags.join(", "),
+		...datesOf(recipe, dates),
+		`id ${recipe.id}`,
+	];
+	const text = [
+		[recipe.title, facts.filter(Boolean).join(" · "), recipe.description].filter(Boolean),
+		[
+			`Ingredients for ${wanted}${wanted === recipe.servings ? "" : ` (written for ${recipe.servings})`}:`,
+			...lines,
+		],
+		recipe.steps.map((step, i) => `${formatStepNumber(i)}. ${step}`),
+	];
+	return { text: text.map((part) => part.join("\n")).join("\n\n") };
+}

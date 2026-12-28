@@ -219,7 +219,8 @@ it("refuses what it can't read, says which, and carries on", async () => {
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toMatchObject({ rev });
 });
 
-it("answers an AI app", async () => {
+/** What an AI app is told when it uses a tool. */
+async function use(name: string, args: object = {}): Promise<string> {
 	const response = await fetch(`${HTTP}/api/mcp`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
@@ -227,10 +228,26 @@ it("answers an AI app", async () => {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "tools/call",
-			params: { name: "who_am_i", arguments: {} },
+			params: { name, arguments: args },
 		}),
 	});
-	expect(JSON.stringify(await response.json())).toContain("nobody@localhost");
+	const { result } = (await response.json()) as { result: { content: [{ text: string }] } };
+	return result.content[0].text;
+}
+
+it("shows an AI app the same plan as the phones, and what was cooked before", async () => {
+	const a = await phone();
+	await a.next();
+	const date = addDays(today, 3); // whatever day it is in Zurich
+	a.send("for-claude", { do: "addMeal", id: "seen", date, recipe: "carbonara", servings: 2 });
+	await a.next();
+	const week = await use("get_week");
+	expect(week).toMatch(/Spaghetti Carbonara, serves 2 · 6 of 6 to buy: .* · id seen/);
+	expect(week).not.toContain("id yesterday");
+	expect(await use("search_recipes", { words: "stew" })).toMatch(/last cooked \w{3} \d/);
+	expect(await use("get_recipe", { recipe: "carbonara", servings: 2 })).toContain(
+		"Spaghetti 160 g",
+	);
 });
 
 it("doesn't let another site connect", async () => {

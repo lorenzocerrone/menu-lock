@@ -48,6 +48,9 @@ const env: Env = {
 				reached++;
 				return new Response("the plan");
 			},
+			look: async () => {
+				throw new Error("not in these tests");
+			},
 		}),
 	},
 	ACCESS_TEAM: TEAM,
