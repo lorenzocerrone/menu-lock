@@ -52,5 +52,5 @@ test("an address that is no page has the tabs and a way back, keeping the plan",
 	await open(page, "/shopping", { dates: { [iso(1)]: ["carbonara"] } });
 	await expect(page.getByRole("heading", { name: "No such page" })).toBeVisible();
 	await page.getByRole("link", { name: "‹ The plan" }).click();
-	await expect(page.getByText("1 meal · 14 days")).toBeVisible();
+	await expect(page.getByText(/^1 meal( ·|$)/)).toBeVisible();
 });

@@ -6,10 +6,14 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 	const today = page.getByRole("region").first();
 	const dialog = page.getByRole("dialog");
 	const field = dialog.getByLabel("Add an extra");
-	const addExtra = today.getByRole("button", { name: /^Add an extra on/ });
+	// The one "+" of a day opens the recipes, and what is not a recipe is a tap further.
+	const addExtra = async () => {
+		await today.getByRole("button", { name: /^Add a meal on/ }).click();
+		await dialog.getByRole("button", { name: /Not a recipe\? Add an extra/ }).click();
+	};
 
 	// From the list, with an amount, typo forgiven. Extras are on the grocery list unless switched off.
-	await addExtra.click();
+	await addExtra();
 	await expect(dialog.getByRole("button", { name: "On the grocery list" })).toHaveAttribute(
 		"aria-pressed",
 		"true",
@@ -22,12 +26,12 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 	await expect(page.getByTestId("toast")).toHaveText("Added to today");
 
 	// Typed, not in the list: Enter adds it as it is.
-	await addExtra.click();
+	await addExtra();
 	await field.fill("frozen pizza 2 boxes");
 	await field.press("Enter");
 
 	// Something you already have: on the plan only.
-	await addExtra.click();
+	await addExtra();
 	await field.fill("leftover pizza");
 	await dialog.getByRole("button", { name: "On the grocery list" }).click();
 	await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -37,7 +41,7 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 		/Leftover pizza.*plan only/,
 	]);
 	await expect(today.getByRole("listitem").first()).not.toContainText("plan only");
-	await expect(page.getByText("0 meals · 14 days")).toBeVisible(); // extras are not meals
+	await expect(page.getByText(/^0 meals( ·|$)/)).toBeVisible(); // extras are not meals
 
 	// The meal picker points here for what is not a recipe.
 	await today.getByRole("button", { name: /^Add a meal on/ }).click();

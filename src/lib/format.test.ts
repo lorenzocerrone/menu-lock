@@ -17,6 +17,7 @@ import {
 	formatLineQuantity,
 	formatMealDetails,
 	formatMovedTo,
+	formatNeeds,
 	formatOffline,
 	formatOption,
 	formatPlanCaption,
@@ -34,6 +35,7 @@ import {
 	formatSummary,
 	formatText,
 	formatTiming,
+	formatToBuyFor,
 	formatTotalTime,
 	formatUnknownRecipe,
 	formatWeekStart,
@@ -250,8 +252,13 @@ describe("format", () => {
 		expect(formatShowRecipes(12)).toBe("Show 12 recipes");
 		expect(formatShowRecipes(1)).toBe("Show 1 recipe");
 		expect(formatOption("Italian", 6)).toBe("Italian 6");
-		expect(formatPlanCaption(8, 14)).toBe("8 meals · 14 days");
-		expect(formatPlanCaption(1, 14)).toBe("1 meal · 14 days");
+		expect(formatPlanCaption(8, 42, 50)).toBe("8 meals · 42 to buy");
+		expect(formatPlanCaption(1, 0, 6)).toBe("1 meal · all bought");
+		expect(formatPlanCaption(0, 0, 0)).toBe("0 meals");
+		expect(formatToBuyFor(3, "Lasagna")).toBe("3 to buy for Lasagna");
+		expect(formatToBuyFor(0, "Lasagna")).toBe("all bought for Lasagna");
+		expect(formatNeeds(3, 14)).toBe("3 of 14 to buy");
+		expect(formatNeeds(0, 14)).toBe("all bought");
 		expect(formatResolvedFrom(1)).toBe("resolved from 1 meal");
 		expect(formatLeft(40, 43)).toBe("40 / 43");
 		expect(formatStepNumber(0)).toBe("1");

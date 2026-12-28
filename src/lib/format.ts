@@ -239,9 +239,31 @@ export function formatOption(label: string, count: number): string {
 	return `${label} ${count}`;
 }
 
-/** The plan's caption: "8 meals · 14 days". */
-export function formatPlanCaption(meals: number, days: number): string {
-	return `${formatCount(meals, "meal")} · ${formatCount(days, "day")}`;
+/** What is left to buy: "3 to buy", "all bought". */
+export function formatToBuy(left: number): string {
+	return left === 0 ? "all bought" : `${left} to buy`;
+}
+
+/** The same, for one meal by name: "3 to buy for Lasagna". */
+export function formatToBuyFor(left: number, title: string): string {
+	return `${formatToBuy(left)} for ${title}`;
+}
+
+/** What one meal still needs, of all it needs: "3 of 14 to buy", "all bought". */
+export function formatNeeds(left: number, total: number): string {
+	return left === 0 ? formatToBuy(0) : `${left} of ${formatToBuy(total)}`;
+}
+
+/** Beside what a meal needs: what the grocery list says, when it differs ("113 g on the list"). */
+export function formatOnList(own: GroceryLine, listed: GroceryLine): string {
+	const all = formatLineQuantity(listed);
+	return all === "" || all === formatLineQuantity(own) ? "" : `${all} on the list`;
+}
+
+/** The plan's caption: "8 meals · 42 to buy", "8 meals · all bought", "0 meals". */
+export function formatPlanCaption(meals: number, left: number, total: number): string {
+	const count = formatCount(meals, "meal");
+	return total === 0 ? count : `${count} · ${formatToBuy(left)}`;
 }
 
 /** The receipt's header line: "resolved from 8 meals". */

@@ -28,13 +28,26 @@ The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
 - **"Clear plan" is small and at the bottom**: the first thing on the first screen shouldn't
   be a button that deletes everything.
 
-**What a meal still needs** (`src/lib/needs.ts`; nothing visible yet):
+**What a meal still needs** (`src/lib/needs.ts`):
 
 - **An ingredient is bought for a meal when the ticks cover everything planned up to and
   including its day**, so what was bought goes to the earliest meals. Two meals on one day
   count together. Worked out each time from the plan and the ticks, nothing new is stored.
 - **`clearLine` can be told a day**: it then buys what the days up to that one need and
   leaves the extras on no day alone. The purchase records only what is new.
+
+**The plan as tickets**:
+
+- **A meal is a ticket**: the handle on the left, the name (it wraps, up to three lines), and
+  a dashed stub with what is left to buy, or an "all bought" stamp. The name opens the meal,
+  the stub its shopping. What has nothing to buy (leftovers) has no stub. The bullet and the
+  ruled lines are gone: the handle and the stub took their place.
+- **The date is the "+"**: tapping it opens the recipe picker for that day. "+ add an extra"
+  is gone from the days; the picker leads to it.
+- **The shopping sheet** (`MealShopping`) has the receipt's own lines (`ShoppingLine`, shared
+  by both). It says "113 g on the list" when the list asks for another amount.
+- **The caption** says "9 meals · 42 to buy", for the whole plan and all extras. The number on
+  the Grocery tab is still this phone's range.
 
 ## Roadmap step B: Claude can connect (2026-12-28)
 
@@ -265,8 +278,8 @@ keeps B's clarity and takes notebook touches from A. A and C are deleted.
   through and dimmed, and the row sinks to the bottom of its aisle.
 - **The plan is a notebook page per planned day.** The date sits left of a sienna
   margin line (`.plan-margin`): mono weekday over a big day number; today's block is
-  solid sienna. Meals are on ruled lines (`.plan-lines`, each row `h-line`) with a
-  sienna bullet; custom servings on the right in mono; "+ add a meal" is the last line.
+  solid sienna, and the date is the button to add ("+" under it). Each meal is a
+  ticket: a handle, its name, and a dashed stub with what is left to buy (step C).
   Days without meals are a single ruled row with the date and a "+".
 - **The hand-drawn `Underline` belongs to the plan only**: under "Today", "Tomorrow"
   and the week headings. Using it elsewhere dilutes it.

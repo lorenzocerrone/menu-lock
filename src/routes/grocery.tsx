@@ -28,10 +28,10 @@ import { store, useApp, useGrocery } from "../state/app";
 import { groceryList } from "../state/store";
 import { Chip } from "../ui/Chip";
 import { ExtraInput } from "../ui/ExtraInput";
-import { spring, stampSpring } from "../ui/motion";
+import { stampSpring } from "../ui/motion";
 import { PageTitle } from "../ui/PageTitle";
 import { Roll } from "../ui/Roll";
-import { Stamp } from "../ui/Stamp";
+import { ShoppingLine } from "../ui/ShoppingLine";
 import { buttonPaper } from "../ui/styles";
 import { copyText, toast } from "../ui/toast";
 
@@ -104,49 +104,21 @@ function clear(line: GroceryLine, how: "bought" | "have") {
 	if (undo) toast(formatCleared(line, how), { label: "Undo", run: undo });
 }
 
-/**
- * One line of the receipt: tap it when it is bought, or "have it" when it is at
- * home already. Struck through, a tap brings it back. Re-renders only when its
- * own tick changes.
- */
+/** One line of the receipt. Re-renders only when its own tick changes. */
 const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) {
 	return (
-		<motion.li layout transition={spring} className="relative">
-			<button
-				type="button"
-				aria-pressed={on}
-				onClick={() => {
-					if (!on) return clear(line, "bought");
-					store.getState().bringBack(line);
-					navigator.vibrate?.(8);
-				}}
-				className={`flex min-h-13 w-full items-center gap-2.5 py-1 text-left ${on ? "text-faint" : ""}`}
-			>
-				<Stamp on={on} />
-				<span className="min-w-0 flex-1">
-					<span className="flex items-baseline">
-						<span className="strike min-w-0 truncate font-sans text-base" data-on={on}>
-							{line.name}
-						</span>
-						<span className="mx-1.5 min-w-3 flex-1 -translate-y-1 border-rule border-b-2 border-dotted" />
-						<span className="shrink-0">{formatLineQuantity(line)}</span>
-					</span>
-					<span className={`block truncate text-[0.65rem] text-muted ${on ? "" : "pr-16"}`}>
-						{formatSources(line)}
-					</span>
-				</span>
-			</button>
-			{on ? null : (
-				<button
-					type="button"
-					aria-label={`Have it: ${line.name}`}
-					onClick={() => clear(line, "have")}
-					className="absolute right-0 bottom-0 flex h-11 w-16 items-end justify-end pb-1.5 text-[0.65rem] text-muted active:text-sienna"
-				>
-					<span className="border-rule border-b border-dotted">have it</span>
-				</button>
-			)}
-		</motion.li>
+		<ShoppingLine
+			name={line.name}
+			quantity={formatLineQuantity(line)}
+			note={formatSources(line)}
+			on={on}
+			onBought={() => clear(line, "bought")}
+			onHave={() => clear(line, "have")}
+			onBringBack={() => {
+				store.getState().bringBack(line);
+				navigator.vibrate?.(8);
+			}}
+		/>
 	);
 });
 
