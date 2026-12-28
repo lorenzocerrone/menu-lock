@@ -53,7 +53,8 @@ const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
 	{ name: "planner-empty", hash: "#/" },
-	{ name: "recipes", hash: "#/recipes" },
+	{ name: "recipes", hash: "#/recipes", plan: true },
+	{ name: "planner-picker", hash: "#/", plan: true, open: /^Add a meal on/ },
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
 	{ name: "recipe", hash: "#/recipe/carbonara" },
 	{ name: "grocery", hash: "#/grocery", plan: true },
@@ -104,7 +105,7 @@ try {
 					content: 'nav[aria-label="Sections"], [data-fixed] { position: static !important; }',
 				});
 				const sheet = "open" in screen && screen.open;
-				if (sheet) await page.getByRole("button", { name: sheet }).click();
+				if (sheet) await page.getByRole("button", { name: sheet }).first().click();
 				await page.waitForTimeout(sheet ? 800 : 400); // let entrance animations settle
 				const path = `${OUT}/${screen.name}.${viewport.name}.${colorScheme}.png`;
 				await page.screenshot({ path, fullPage: !sheet });

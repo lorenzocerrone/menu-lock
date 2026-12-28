@@ -55,6 +55,18 @@
 	height: 1.1rem;
 	background: var(--tape);
 	opacity: 0.8;
+	pointer-events: none;
+}
+/* A longer strip with something written on it (the day a recipe is planned). */
+.tape-label {
+	width: max-content;
+	min-width: 5rem;
+	height: 1.4rem;
+	padding-inline: 0.5rem;
+	opacity: 1;
+	color: var(--ink);
+	font: 700 0.68rem / 1.4rem var(--font-mono);
+	text-align: center;
 }
 
 /* A day of the plan: a sienna margin line after the date. */

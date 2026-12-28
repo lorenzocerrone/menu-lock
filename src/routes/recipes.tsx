@@ -13,7 +13,14 @@ import {
 	type RecipeQuery,
 	toggle,
 } from "../lib/filters";
-import { formatFiltersButton, formatShown, formatShowRecipes } from "../lib/format";
+import {
+	formatFiltersButton,
+	formatPlannedOn,
+	formatShown,
+	formatShowRecipes,
+} from "../lib/format";
+import { recipeDates } from "../lib/plan";
+import { useApp } from "../state/app";
 import { Chip } from "../ui/Chip";
 import { PageTitle } from "../ui/PageTitle";
 import { RecipeCard } from "../ui/RecipeCard";
@@ -38,6 +45,9 @@ export function RecipesPage() {
 		setText((current) => (current.trim() === query.search ? current : query.search));
 	}, [query.search]);
 
+	const plan = useApp((s) => s.plan);
+	const today = useApp((s) => s.today);
+	const planned = useMemo(() => recipeDates(plan), [plan]);
 	const recipes = filterRecipes(DATA.recipes, query);
 	const active = activeOptions(query);
 
@@ -92,7 +102,12 @@ export function RecipesPage() {
 				<ul className="mt-7 grid grid-cols-2 gap-x-4 gap-y-7 wide:grid-cols-3">
 					<AnimatePresence mode="popLayout" initial={false}>
 						{recipes.map((recipe, i) => (
-							<RecipeCard key={recipe.id} recipe={recipe} index={i} />
+							<RecipeCard
+								key={recipe.id}
+								recipe={recipe}
+								index={i}
+								planned={formatPlannedOn(planned.get(recipe.id) ?? [], today)}
+							/>
 						))}
 					</AnimatePresence>
 				</ul>

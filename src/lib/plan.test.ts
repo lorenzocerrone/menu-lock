@@ -18,6 +18,7 @@ import {
 	mealCount,
 	moveMeal,
 	type Plan,
+	recipeDates,
 	removeExtra,
 	removeMeal,
 	setChanges,
@@ -164,6 +165,15 @@ describe("plan", () => {
 		const plan = addItem(addMeal(EMPTY_PLAN, d(0), "a", "dal"), d(1), "b", pizza, false);
 		expect(mealCount(entries(plan))).toBe(1);
 		expect(mealCount(day(plan, d(1)))).toBe(0);
+	});
+
+	it("knows the days each recipe is on", () => {
+		const plan = addItem(addMeal(sample(), d(4), "dal3", "dal"), d(1), "p", pizza, false);
+		expect([...recipeDates(plan)]).toEqual([
+			["dal", [d(0), d(0), d(4)]],
+			["soup", [d(0)]],
+			["tacos", [d(2)]],
+		]);
 	});
 
 	it("clears meals but keeps extras, and removes one of two that look the same", () => {

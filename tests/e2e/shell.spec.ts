@@ -5,7 +5,10 @@ test("the three tabs navigate with hash routes", async ({ page }) => {
 	await page.goto("/");
 	await expect(page.getByRole("heading", { name: "menu.lock" })).toBeVisible();
 	await expect(page.getByRole("heading", { name: "Plan" })).toBeVisible(); // what the app opens on
-	await expect(page.getByRole("link", { name: "Plan" })).toHaveAttribute("aria-current", "page");
+	await expect(page.getByRole("link", { name: "Plan", exact: true })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
 
 	await page.getByRole("link", { name: "Recipes" }).click();
 	await expect(page).toHaveURL(/#\/recipes$/);
@@ -13,7 +16,7 @@ test("the three tabs navigate with hash routes", async ({ page }) => {
 	// The bundled data loaded and passed validation in the browser.
 	await expect(page.getByText("39 of 39")).toBeVisible();
 
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await expect(page).toHaveURL(/#\/$/);
 	await expect(page.getByRole("heading", { name: "Plan" })).toBeVisible();
 
