@@ -11,7 +11,7 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. A and B are done. **Next: C.** Keep this line true.
+the rest waits until a later step needs it. A, B and C are done. **Next: D.** Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
 | --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -169,6 +169,8 @@ When the sign-in expires, Claude drops the tools without saying so in the chat.
 
 ## C. One app: your week
 
+Done, 2026-12-28; `decisions.md` says how it works. What follows is the plan as it was.
+
 The app is one thing, the week: recipes are where meals come from, the grocery list is
 what the week still needs. The screens share their data today but don't mention each other.
 
@@ -204,9 +206,6 @@ still needs has to be worked out: a new function in `src/lib`.
 - **Nothing planned**: still the plan, with its empty days. Suggestions are step F.
 - **`/` is the plan**, recipes are at `/recipes`. Old links to either stop working.
 - Past days stay hidden.
-
-**Pull requests**: 1. the plan first (tabs, addresses); 2. what a meal still needs, in
-`src/lib`; 3. the plan's new look and the sheet; 4. recipe cards; 5. the grocery list.
 
 Cooking mode, if it comes, is what tonight's meal opens into, not a fourth tab.
 

@@ -55,8 +55,8 @@ src/dataset.ts   the bundled data, validated and resolved once (DATA)
 src/state/       the store (store.ts), its one instance and hooks (app.ts), the live
                  connection (sync.ts), the login (session.ts), storage
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
-                 RecipePicker, DayPicker, MealChanges, ExtraInput, ItemEditor, PageTitle, Stamp,
-                 Roll, Underline, Toasts;
+                 RecipePicker, DayPicker, MealSheet, MealShopping, MealChanges, ShoppingLine,
+                 ExtraInput, ItemEditor, PageTitle, Stamp, Roll, Underline, Toasts;
                  styles.ts, motion.ts
 src/routes/      pages: planner (`/`), recipes, recipe, grocery; the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css

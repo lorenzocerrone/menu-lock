@@ -58,6 +58,7 @@ const SCREENS = [
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
 	{ name: "recipe", hash: "#/recipe/carbonara" },
 	{ name: "grocery", hash: "#/grocery", plan: true },
+	{ name: "grocery-meals", hash: "#/grocery", plan: true, open: /^resolved from/ },
 	{ name: "grocery-empty", hash: "#/grocery" },
 	{ name: "not-found", hash: "#/shopping" },
 ];

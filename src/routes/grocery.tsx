@@ -1,10 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { DATA } from "../dataset";
+import type { IsoDate } from "../lib/dates";
 import {
 	formatCleared,
 	formatDay,
+	formatDayShort,
 	formatExtra,
 	formatLeft,
 	formatLineQuantity,
@@ -13,6 +15,7 @@ import {
 	formatSources,
 	formatSummary,
 	formatText,
+	formatToBuy,
 } from "../lib/format";
 import {
 	arrange,
@@ -22,12 +25,15 @@ import {
 	rangeEnd,
 	sameRange,
 } from "../lib/grocery";
-import { day, entriesIn, isItem, mealCount, plannedDates } from "../lib/plan";
+import { toBuy } from "../lib/needs";
+import { day, type EntryId, isItem, plannedDates, type RecipeMeal } from "../lib/plan";
 import { isTicked } from "../lib/ticks";
-import { store, useApp, useGrocery } from "../state/app";
+import { store, useApp, useGrocery, useNeeds } from "../state/app";
 import { groceryList } from "../state/store";
 import { Chip } from "../ui/Chip";
 import { ExtraInput } from "../ui/ExtraInput";
+import { MealSheet } from "../ui/MealSheet";
+import { mealTitle } from "../ui/mealTitle";
 import { stampSpring } from "../ui/motion";
 import { PageTitle } from "../ui/PageTitle";
 import { Roll } from "../ui/Roll";
@@ -104,6 +110,59 @@ function clear(line: GroceryLine, how: "bought" | "have") {
 	if (undo) toast(formatCleared(line, how), { label: "Undo", run: undo });
 }
 
+/** The meals the list is for: closed, one line of the receipt's head; open, each with what it still needs. */
+function Meals({ meals }: { meals: readonly { date: IsoDate; meal: RecipeMeal }[] }) {
+	const today = useApp((s) => s.today);
+	const needs = useNeeds();
+	const [shown, setShown] = useState(false);
+	const [open, setOpen] = useState<EntryId | null>(null);
+	const from = formatResolvedFrom(meals.length);
+	if (meals.length === 0) return <p className="mt-1 text-center text-muted text-xs">{from}</p>;
+	return (
+		<>
+			<button
+				type="button"
+				aria-expanded={shown}
+				onClick={() => setShown(!shown)}
+				className="mx-auto flex min-h-11 items-center gap-2 px-3 text-muted text-xs"
+			>
+				<span className="border-rule border-b border-dotted">{from}</span>
+				<span aria-hidden="true" className="text-sienna">
+					{shown ? "▴" : "▾"}
+				</span>
+			</button>
+			{shown ? (
+				<ul aria-label="Meals" className="mb-3 border-rule border-t border-dashed pt-1">
+					{meals.map(({ date, meal }) => {
+						const left = toBuy(needs.get(meal.id) ?? []);
+						return (
+							<li key={meal.id}>
+								<button
+									type="button"
+									onClick={() => setOpen(meal.id)}
+									className="flex min-h-11 w-full items-center gap-2 text-left text-xs"
+								>
+									<span className="min-w-12 shrink-0 text-muted">
+										{formatDayShort(date, today)}
+									</span>
+									<span className="min-w-0 flex-1 truncate font-sans text-base">
+										{mealTitle(meal)}
+									</span>
+									<span className={`shrink-0 ${left > 0 ? "text-sienna" : "text-muted"}`}>
+										<span aria-hidden="true">{left > 0 ? left : "✓"} ›</span>
+										<span className="sr-only">{formatToBuy(left)}</span>
+									</span>
+								</button>
+							</li>
+						);
+					})}
+				</ul>
+			) : null}
+			{open ? <MealSheet id={open} onClose={() => setOpen(null)} /> : null}
+		</>
+	);
+}
+
 /** One line of the receipt. Re-renders only when its own tick changes. */
 const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) {
 	return (
@@ -133,7 +192,9 @@ export function GroceryPage() {
 
 	const end = rangeEnd(grocery.range, plan, today);
 	const range = formatRange(today, end, today);
-	const meals = mealCount(entriesIn(plan, today, end));
+	const meals = plannedDates(plan)
+		.filter((date) => date <= end)
+		.flatMap((date) => day(plan, date).flatMap((meal) => (isItem(meal) ? [] : [{ date, meal }])));
 
 	return (
 		<>
@@ -149,7 +210,7 @@ export function GroceryPage() {
 				))}
 			</div>
 			<p className="mt-3 mb-4 font-mono text-muted text-xs">
-				{formatSummary(left, total, range, meals)}
+				{formatSummary(left, total, range, meals.length)}
 			</p>
 
 			{total === 0 ? (
@@ -164,8 +225,8 @@ export function GroceryPage() {
 			) : (
 				<div className="receipt px-4 font-mono text-sm">
 					<p className="text-center font-bold tracking-[0.3em]">MENU.LOCK</p>
-					<p className="mt-1 text-center text-muted text-xs">{formatResolvedFrom(meals)}</p>
-					<p className="mt-1 text-center text-[0.65rem] text-muted">tap a line when it's bought</p>
+					<Meals meals={meals} />
+					<p className="text-center text-[0.65rem] text-muted">tap a line when it's bought</p>
 					{arrange(aisles, grocery.ticks).map((aisle) => (
 						<section key={aisle.name} aria-label={aisle.name}>
 							<h3 className="mt-4 border-rule border-t border-dashed pt-3 text-muted text-xs uppercase tracking-[0.2em]">
