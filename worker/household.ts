@@ -154,7 +154,14 @@ export class Household extends DurableObject<Env> {
 		const { data } = this;
 		const { plan } = this.read().shared;
 		const versionsOf = (id: string) => this.versions(id);
-		const planned = planVersion(wish, { shared: DATA, data, versionsOf, plan, today });
+		const planned = planVersion(wish, {
+			shared: DATA,
+			data,
+			versionsOf,
+			plan,
+			today,
+			ending,
+		});
 		const { save, edits, ...answer } = planned;
 		if (!save) return answer;
 		const { sql } = this.ctx.storage;
@@ -168,8 +175,16 @@ export class Household extends DurableObject<Env> {
 					person,
 					save.what,
 					save.hidden ? 1 : 0,
-					save.recipe && JSON.stringify(save.recipe),
+					save.recipe === null ? null : JSON.stringify(save.recipe),
 				);
+				for (const [key, entry] of Object.entries(save.ingredients))
+					sql.exec(
+						"INSERT INTO ingredients (key, at, person, json) VALUES (?, ?, ?, ?)",
+						key,
+						Date.now(),
+						person,
+						JSON.stringify(entry),
+					);
 				this.readRecipes();
 				if (edits.length > 0 && !this.store({ id: newId(), edits }, today))
 					throw new Error("the plan is full");
@@ -374,6 +389,10 @@ export class Household extends DurableObject<Env> {
 		return { type: "state", rev, ...shared, ...(done === undefined ? {} : { done }) };
 	}
 }
+
+/** For the id of something new: four of 36 letters and digits. */
+const ending = () =>
+	Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => (n % 36).toString(36)).join("");
 
 const utcDate = (time: number) => new Date(time).toISOString().slice(0, 10);
 

@@ -31,6 +31,8 @@ import {
 	asWritten,
 	describeHistory,
 	findIngredients,
+	newIngredientSchema,
+	newRecipeSchema,
 	type RecipeWish,
 	readVersion,
 	type Version,
@@ -108,6 +110,14 @@ const servings = z.number().int().min(1).max(MAX_SERVINGS).optional();
 const dayInput = z.string().describe('A date such as 2026-12-29, or "today" or "tomorrow"');
 const mealInput = z.string().describe("The planned meal's id, from get_week");
 
+const newIngredients = z
+	.array(newIngredientSchema)
+	.max(50)
+	.optional()
+	.describe(
+		"Ingredients the recipe uses that find_ingredients doesn't know. They are saved with the recipe and can't be changed later, so get the unit and the size of a piece right.",
+	);
+
 /** When each recipe was last cooked, and what is planned. */
 function datesIn({ shared, recorded }: Look, today: IsoDate, data: Data) {
 	const { plan } = shared;
@@ -122,6 +132,8 @@ type Recipes = {
 	own: Own;
 	/** The two together. */
 	data: Data;
+	/** What of its own can't be read. */
+	problems: string[];
 };
 
 /** Which version of a recipe there is, and whether it could be read. */
@@ -130,12 +142,15 @@ function versionOf(id: string, { shared, own, data }: Recipes) {
 	const version = entry?.version ?? 0;
 	const original = !entry || entry.recipe === null;
 	const unreadable = !original && data.recipeById.get(id) === shared.recipeById.get(id);
-	const about = original
-		? ""
-		: unreadable
-			? `this is the original: the household's own version ${version} can't be read, tell the person`
-			: `the household's own version ${version}`;
-	return { version, about };
+	const about = [
+		original
+			? ""
+			: unreadable
+				? `this is the original: the household's own version ${version} can't be read, tell the person`
+				: `the household's own version ${version}`,
+		entry?.hidden ? "hidden from the recipes" : "",
+	];
+	return { version, about: about.filter(Boolean).join(" · ") };
 }
 
 /** The tools for these recipes: which tags and cuisines can be asked for depends on them. */
@@ -177,10 +192,17 @@ function toolsFor(recipes: Recipes): Tool[] {
 					.boolean()
 					.optional()
 					.describe("true: only without meat and fish; false: only with"),
+				hidden: z.boolean().optional().describe("true: only the ones that hide_recipe hid"),
 			}),
 			annotations: READS,
-			run: async (search, household, today) =>
-				searchRecipes(search, datesIn(await household.look(), today, data), data),
+			run: async (search, household, today) => {
+				const dates = datesIn(await household.look(), today, data);
+				const { text } = searchRecipes(search, dates, data);
+				if (recipes.problems.length === 0) return { text };
+				return {
+					text: `${text}\nTell the person that some of the household's own recipes can't be read: ${recipes.problems.join("; ")}.`,
+				};
+			},
 		}),
 		tool({
 			name: "get_recipe",
@@ -199,7 +221,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 				const dates = datesIn(await household.look(), today, data);
 				const answer = showRecipe(name, servings, dates, data, about);
 				if (!recipe || !to_change) return answer;
-				return { text: `${answer.text}\n\n${asWritten(recipe, version)}` };
+				return { text: `${answer.text}\n\n${asWritten(recipe, version, recipes)}` };
 			},
 		}),
 		tool({
@@ -221,7 +243,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "change_recipe",
 			title: "Change a recipe for good",
 			description:
-				"Changes a recipe in menu.lock for good, for this household: everyone sees it at once, and planned meals and the grocery list follow. The recipe as it was is kept and can be brought back. First read it with get_recipe and to_change, then send the whole recipe back with the change in it and everything else as it was, steps included; where a step or the description names an amount that changes, change it there too. An exact change the person asked for: save it straight away and say what changed. Anything you had to choose or guess: show it first and save it when the person agrees. When asked to make a recipe for another number of people, ask whether that is once or for good: once is update_meal, or get_recipe with servings; for good means changing servings and every amount with it. For another amount or ingredient in one planned meal only, don't use this: that is changed in the app, by opening the meal. Only ingredients that find_ingredients knows can be used.",
+				"Changes a recipe in menu.lock for good, for this household: everyone sees it at once, and planned meals and the grocery list follow. The recipe as it was is kept and can be brought back. First read it with get_recipe and to_change, then send the whole recipe back with the change in it and everything else as it was, steps included; where a step or the description names an amount that changes, change it there too. An exact change the person asked for: save it straight away and say what changed. Anything you had to choose or guess: show it first and save it when the person agrees. When asked to make a recipe for another number of people, ask whether that is once or for good: once is update_meal, or get_recipe with servings; for good means changing servings and every amount with it. For another amount or ingredient in one planned meal only, don't use this: that is changed in the app, by opening the meal. Look up an ingredient that wasn't in it with find_ingredients; one that isn't there goes in new_ingredients.",
 			input: z.strictObject({
 				version: z
 					.number()
@@ -229,10 +251,35 @@ function toolsFor(recipes: Recipes): Tool[] {
 					.min(0)
 					.describe("The version you read and changed, from get_recipe"),
 				recipe: writtenSchema.describe("The whole recipe, with the change in it"),
+				new_ingredients: newIngredients,
 			}),
 			annotations: ADDS,
-			run: (wish, household, today, person) =>
-				household.changeRecipe({ do: "change", ...wish }, person, today),
+			run: ({ version, recipe, new_ingredients: ingredients = [] }, household, today, person) =>
+				household.changeRecipe({ do: "change", version, recipe, ingredients }, person, today),
+		}),
+		tool({
+			name: "add_recipe",
+			title: "Add a new recipe",
+			description: `Adds a new recipe to menu.lock for this household, from a text, a photo of a recipe or what the person tells you; everyone sees it at once and it can be planned like any other. First see with search_recipes whether the dish is there already: then ask whether to change that one instead. Look up every ingredient with find_ingredients, all in one call, and use an existing one whenever it is the same thing to buy; the rest goes in new_ingredients. Always show the person the whole recipe first, with the new ingredients and everything you had to guess or convert, and what you couldn't read, and save it only when they agree. Never make up an amount: leave it out for "to taste". Write amounts in a unit that converts into the one the ingredient is bought in, so that the grocery list can add them up: 1 tsp is 5 ml and a cup 240 ml, but there are no densities, so give flour, sugar or butter in grams (1 cup of flour is about 125 g, of sugar 200 g). Write the steps short and in your own words, and a description of one sentence. Tags in use: ${tags.join(", ")}; cuisines: ${cuisines.join(", ")}. "vegetarian" is no tag: menu.lock works it out.`,
+			input: z.strictObject({
+				recipe: newRecipeSchema,
+				new_ingredients: newIngredients,
+			}),
+			annotations: ADDS,
+			run: ({ recipe, new_ingredients: ingredients = [] }, household, today, person) =>
+				household.changeRecipe({ do: "add", recipe, ingredients }, person, today),
+		}),
+		tool({
+			name: "hide_recipe",
+			title: "Remove a recipe from the list",
+			description:
+				"Takes a recipe out of this household's recipes in menu.lock: it can no longer be found or planned. Meals already planned keep it, with their shopping. Nothing is deleted: search_recipes with hidden finds it, and restore_recipe brings it back. Use it when the person asks to remove or delete a recipe. If get_recipe says it is the household's own version of a recipe that has an original (recipe_history shows a version 0), ask first whether to remove the dish or to go back to the original.",
+			input: z.strictObject({
+				recipe: z.string().describe("The recipe's id, from search_recipes"),
+			}),
+			annotations: CHANGES,
+			run: ({ recipe }, household, today, person) =>
+				household.changeRecipe({ do: "hide", recipe }, person, today),
 		}),
 		tool({
 			name: "recipe_history",
@@ -255,7 +302,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 					? shared.recipeById.get(recipe.id)
 					: readVersion(stored?.recipe, recipe.id, data);
 				return old
-					? { text: asWritten(old, version) }
+					? { text: asWritten(old, version, recipes) }
 					: { text: `There is no version ${version} that can be read.`, failed: true };
 			},
 		}),
@@ -366,11 +413,11 @@ async function reply(
 }
 
 async function recipesOf(caller: Caller, shared: Data): Promise<Recipes> {
-	const none = { shared, own: NO_OWN, data: shared };
+	const none = { shared, own: NO_OWN, data: shared, problems: [] };
 	if ("refused" in caller) return none;
 	try {
 		const own = await caller.household.recipes();
-		return { shared, own, data: withOwn(shared, own).data };
+		return { shared, own, ...withOwn(shared, own) };
 	} catch (error) {
 		// For some minutes after a deploy the household may still run the code before this one.
 		console.error("No own recipes", error);

@@ -76,6 +76,10 @@ function add(
 	for (const { recipe: name, day: text, servings } of meals) {
 		const recipe = findRecipe(name, data);
 		if (!recipe) problems.push(noSuchRecipe(name, data));
+		else if (!data.recipes.includes(recipe))
+			problems.push(
+				`${recipe.title} is hidden: this household took it off its recipes. Ask the person, and bring it back with restore_recipe (recipe_history has the versions).`,
+			);
 		const date = readDay(text, today);
 		if (!date.ok) problems.push(date.problem);
 		if (!recipe || !date.ok) continue;

@@ -61,8 +61,12 @@ export const ingredientSchema = z.strictObject({
 });
 export type Ingredient = z.infer<typeof ingredientSchema>;
 
-/** Dictionary keys and recipe ids: snake_case, stable forever (they are in share links). */
-export const KEY_PATTERN = /^[a-z0-9]+(_[a-z0-9]+)*$/;
+/**
+ * Dictionary keys and recipe ids: snake_case, stable forever (they are in plans). What a
+ * household made has an ending ("tacos-k3f9"), so that it can never be taken for a shared one,
+ * and keeps it when it becomes one.
+ */
+export const KEY_PATTERN = /^[a-z0-9]+(_[a-z0-9]+)*(-[a-z0-9]{4})?$/;
 const key = z.string().regex(KEY_PATTERN, "must be snake_case: a-z, 0-9 and single underscores");
 
 export const dictionarySchema = z

@@ -32,8 +32,10 @@ const shared = fixtureData([
 /** A household whose recipes change, as the server keeps them. */
 function household(plan: Plan = EMPTY_PLAN) {
 	let versions: (Version & { id: string })[] = [];
+	let ingredients: Record<string, unknown> = {};
+	let made = 0;
 	const newest = () => new Map(versions.map((version) => [version.id, version]));
-	const own = (): Own => ({ rev: "1", recipes: [...newest().values()], ingredients: {} });
+	const own = (): Own => ({ rev: "1", recipes: [...newest().values()], ingredients });
 	const data = () => withOwn(shared, own()).data;
 	const ask = (wish: RecipeWish, by = "Ada") => {
 		const planned = planVersion(wish, {
@@ -42,8 +44,12 @@ function household(plan: Plan = EMPTY_PLAN) {
 			versionsOf: (id) => versions.filter((version) => version.id === id),
 			plan,
 			today: TODAY,
+			ending: () => `new${made++}`,
 		});
-		if (planned.save) versions = [...versions, { ...planned.save, date: TODAY, by }];
+		if (planned.save) {
+			versions = [...versions, { ...planned.save, date: TODAY, by }];
+			ingredients = { ...ingredients, ...planned.save.ingredients };
+		}
 		plan = planned.edits.reduce(applyEdit, { plan, ticks: {}, purchases: [] }).plan;
 		return planned;
 	};
@@ -59,7 +65,7 @@ function household(plan: Plan = EMPTY_PLAN) {
 			by,
 		);
 	const restore = (version: number) => ask({ do: "restore", recipe: "pasta", version });
-	return { ask, change, restore, recipe, versions: () => versions, plan: () => plan };
+	return { ask, change, restore, recipe, data, versions: () => versions, plan: () => plan };
 }
 const lines = (guanciale: number, ...more: object[]) => [
 	{ ingredient: "guanciale", amount: guanciale, unit: "g", note: "in strips" },
@@ -113,7 +119,7 @@ describe("changing a recipe for good", () => {
 		expect(failed).toBe(true);
 		expect(text).toContain('"eggs" is not an ingredient\'s key: use "egg".');
 		expect(text).toContain('There is no ingredient "guancial". Close to it: guanciale.');
-		expect(text).toContain('There is no ingredient "xyzzy". find_ingredients looks for one.');
+		expect(text).toContain('There is no ingredient "xyzzy". Look with find_ingredients, or add it');
 		expect(h.change(0, { tags: ["vegetarian"] }).text).toContain("it is computed");
 		expect(h.change(0, { steps: ["x".repeat(30_000)] }).text).toContain("too long");
 		expect(h.change(0, { id: "pesto" }).text).toContain('No recipe has the id "pesto"');
@@ -185,6 +191,130 @@ describe("going back", () => {
 		const h = household();
 		expect(h.restore(5)).toMatchObject({ failed: true, edits: [] });
 		expect(h.ask({ do: "restore", recipe: "pesto", version: 0 }).failed).toBe(true);
+	});
+});
+
+const cookies = {
+	title: "Cowboy Cookies",
+	author: "Ada",
+	servings: 24,
+	ingredients: [
+		{ ingredient: "flour", amount: 250, unit: "g" },
+		{ ingredient: "brown_sugar", amount: 200, unit: "g" },
+		{ ingredient: "margarine", amount: 2, unit: "stick" },
+		{ ingredient: "egg", amount: 2 },
+	],
+	steps: ["Mix.", "Bake."],
+};
+const brownSugar = {
+	key: "brown_sugar",
+	name: "Brown sugar",
+	unit: "g",
+	aisle: "Pantry",
+} as const;
+const margarine = {
+	key: "margarine",
+	name: "Margarine",
+	unit: "g",
+	aisle: "Dairy & Eggs",
+	count: { label: "stick", perPiece: 113 },
+} as const;
+const both = [brownSugar, margarine];
+
+describe("a new recipe", () => {
+	it("is saved with its new ingredients, under ids that can't be shared ones", () => {
+		const h = household();
+		const { text, save, failed } = h.ask({ do: "add", recipe: cookies, ingredients: both });
+		expect(failed).toBeUndefined();
+		expect(text).toContain("Saved Cowboy Cookies, serves 24, version 1, id cowboy_cookies-new0.");
+		expect(text).toContain("New ingredients: Brown sugar (g), Margarine (g).");
+		expect(Object.keys(save?.ingredients ?? {})).toEqual(["brown_sugar-new1", "margarine-new2"]);
+		const recipe = h.recipe("cowboy_cookies-new0");
+		expect(recipe.lines.map(({ key }) => key)).toContain("margarine-new2");
+		expect((recipe.lines[2]?.perServing ?? 0) * 24).toBeCloseTo(226);
+		expect(findIngredients(["brown sugar"], h.data()).text).toContain("key brown_sugar-new1");
+		expect(h.data().recipes.map(({ title }) => title)).toContain("Cowboy Cookies");
+	});
+
+	it("is saved once when the same call comes again, and never beside one with that title", () => {
+		const h = household();
+		h.ask({ do: "add", recipe: cookies, ingredients: both });
+		expect(h.ask({ do: "add", recipe: cookies, ingredients: both })).toMatchObject({
+			text: "Already there: Cowboy Cookies (id cowboy_cookies-new0)",
+		});
+		const other = h.ask({
+			do: "add",
+			recipe: { ...cookies, title: "cowboy cookies", steps: ["?"] },
+			ingredients: both,
+		});
+		expect(other.failed).toBe(true);
+		expect(other.text).toContain("there is already a recipe called Cowboy Cookies");
+		expect(h.versions()).toHaveLength(1);
+	});
+
+	it("uses the ingredient another recipe brought, and says what is wrong with new ones", () => {
+		const h = household();
+		h.ask({ do: "add", recipe: cookies, ingredients: both });
+		const more = { ...cookies, title: "More Cookies" };
+		expect(h.ask({ do: "add", recipe: more, ingredients: both }).save?.ingredients).toEqual({});
+		const wrong = h.ask({
+			do: "add",
+			recipe: { ...more, title: "Third" },
+			ingredients: [
+				{ ...brownSugar, unit: "pcs" },
+				{ ...margarine, key: "flour", name: "Oat flour" },
+				{ ...margarine, key: "unused", name: "Unused" },
+			],
+		});
+		expect(wrong.failed).toBe(true);
+		expect(wrong.text.split("\n")).toEqual([
+			"Nothing was saved.",
+			expect.stringMatching(
+				/brown_sugar: "Brown sugar" is already there. Use its key: .* key brown_sugar-new1/,
+			),
+			'new ingredient flour: "flour" is already an ingredient. Use it, without adding it.',
+			"new ingredient unused: the recipe doesn't use it.",
+			expect.stringContaining('"margarine" is not an ingredient\'s key: use "margarine-new2"'),
+		]);
+		expect(h.versions()).toHaveLength(2);
+	});
+
+	it("can be changed, with another new ingredient, and has no original to go back to", () => {
+		const h = household();
+		h.ask({ do: "add", recipe: cookies, ingredients: [...both] });
+		const id = "cowboy_cookies-new0";
+		const recipe = toWritten(h.recipe(id)) as WrittenRecipe;
+		recipe.ingredients.push({ ingredient: "coconut", amount: 90, unit: "g" });
+		const coconut = { key: "coconut", name: "Coconut", unit: "g", aisle: "Pantry" } as const;
+		const wish: RecipeWish = { do: "change", version: 1, recipe, ingredients: [coconut] };
+		expect(h.ask(wish).text).toContain(
+			"version 2: added Coconut 90 g\nNew ingredients: Coconut (g).",
+		);
+		expect(h.ask(wish).text).toContain("Already so");
+		expect(h.ask({ do: "restore", recipe: id, version: 0 }).text).toContain("has no original");
+		expect(h.ask({ do: "restore", recipe: id, version: 1 }).text).toContain("without Coconut");
+	});
+});
+
+describe("hiding a recipe", () => {
+	it("takes it off the list, keeps it for planned meals, and can be undone", () => {
+		const h = household(addMeal(EMPTY_PLAN, "2026-10-26", "pasta"));
+		const { text } = h.ask({ do: "hide", recipe: "pasta" });
+		expect(text).toContain("It is planned Mon 26: it stays there, with its shopping.");
+		expect(h.data().recipes.map(({ id }) => id)).toEqual(["dal"]);
+		expect(h.recipe().title).toBe("PASTA");
+		expect(h.ask({ do: "hide", recipe: "pasta" }).text).toBe("Already hidden: PASTA");
+		expect(h.restore(0).text).toContain("Back to the original: no longer hidden");
+		expect(h.data().recipes.map(({ id }) => id)).toEqual(["dal", "pasta"]);
+	});
+
+	it("keeps the household's version", () => {
+		const h = household();
+		h.change(0, { title: "Carbonara" });
+		h.ask({ do: "hide", recipe: "Carbonara" });
+		expect(h.recipe().title).toBe("Carbonara");
+		h.restore(1);
+		expect(h.data().recipes.map(({ title }) => title)).toEqual(["Carbonara", "DAL"]);
 	});
 });
 
