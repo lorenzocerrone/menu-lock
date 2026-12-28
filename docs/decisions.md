@@ -34,6 +34,8 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **A connection outlives a change of the list**: since October 2026 Cloudflare keeps them open
   while the Durable Object sleeps. So it checks the list each time it wakes, before it sends or
   takes anything. If it is awake when the list changes, that can take five minutes.
+  Tried on the preview: the connection stayed open after the change, and was closed at the first
+  message, which was not accepted. Browsers tell the app about ten seconds later.
 - **Phones from before this have no person attached** and are closed once; they connect again and
   send what was not answered.
 - **A removed person's phone keeps its last copy** (the user): wiping it would let a typo in the
