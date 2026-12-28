@@ -23,6 +23,15 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
   and the one tool there is could only say who was signed in.
 - **Several households wait** until someone wants to join. Step E needs only the names.
 
+## Before step E: no backup, and good recipes go into the repo (2026-12-28)
+
+- **No backup outside the database.** The user weighed a private GitHub repo and Cloudflare's
+  file storage (R2): for one household and perhaps a few friends trying it out, losing data is
+  not the end of the world.
+- **A household recipe that turns out well is committed here as a shared one**, which also
+  keeps it safe.
+- The answers to step E's open questions are in [`ROADMAP.md`](ROADMAP.md).
+
 ## Roadmap step C: one app (2026-12-28)
 
 The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
