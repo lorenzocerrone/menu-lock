@@ -117,6 +117,20 @@ export function mealCount(of: readonly MealEntry[]): number {
 	return of.filter((entry) => !isItem(entry)).length;
 }
 
+/** The days each planned recipe is on, in order; a day twice when it is there twice. */
+export function recipeDates(plan: Plan): ReadonlyMap<string, readonly IsoDate[]> {
+	const dates = new Map<string, IsoDate[]>();
+	for (const date of plannedDates(plan)) {
+		for (const entry of day(plan, date)) {
+			if (isItem(entry)) continue;
+			const known = dates.get(entry.recipe);
+			if (known) known.push(date);
+			else dates.set(entry.recipe, [date]);
+		}
+	}
+	return dates;
+}
+
 /** The last date holding a meal. */
 export function lastDate(plan: Plan): IsoDate | null {
 	return plannedDates(plan).at(-1) ?? null;

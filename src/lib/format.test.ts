@@ -23,6 +23,7 @@ import {
 	formatPlanCaption,
 	formatPlannedAmount,
 	formatPlannedFor,
+	formatPlannedOn,
 	formatQuantity,
 	formatRange,
 	formatRecipeMeta,
@@ -252,6 +253,10 @@ describe("format", () => {
 		expect(formatShowRecipes(12)).toBe("Show 12 recipes");
 		expect(formatShowRecipes(1)).toBe("Show 1 recipe");
 		expect(formatOption("Italian", 6)).toBe("Italian 6");
+		expect(formatPlannedOn([], "2026-10-25")).toBe("");
+		expect(formatPlannedOn(["2026-10-25"], "2026-10-25")).toBe("today");
+		expect(formatPlannedOn(["2026-10-30", "2026-11-02"], "2026-10-25")).toBe("Fri 30 +1");
+		expect(formatPlannedOn(["2026-11-30"], "2026-10-25")).toBe("Mon 30 Nov");
 		expect(formatPlanCaption(8, 42, 50)).toBe("8 meals · 42 to buy");
 		expect(formatPlanCaption(1, 0, 6)).toBe("1 meal · all bought");
 		expect(formatPlanCaption(0, 0, 0)).toBe("0 meals");

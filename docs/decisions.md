@@ -49,6 +49,9 @@ The user chose from mock-ups; [`ROADMAP.md`](ROADMAP.md) has all their answers.
 - **The caption** says "9 meals · 42 to buy", for the whole plan and all extras. The number on
   the Grocery tab is still this phone's range.
 
+**Recipes say when they are planned**: the day is written on the card's tape ("Fri 1", "today
++1" when it is planned once more), and beside the recipe in the picker.
+
 ## Roadmap step B: Claude can connect (2026-12-28)
 
 - **It works**: the user added a preview as a connector in Claude, signed in with the emailed

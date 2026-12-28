@@ -1,7 +1,9 @@
 import { useState } from "react";
 import type { Recipe } from "../lib/data";
 import { activeCount, EMPTY_QUERY, filterRecipes, type RecipeQuery } from "../lib/filters";
-import { formatFiltersButton, formatRecipeMeta } from "../lib/format";
+import { formatFiltersButton, formatPlannedOn, formatRecipeMeta } from "../lib/format";
+import { recipeDates } from "../lib/plan";
+import { useApp } from "../state/app";
 import { RecipeFilters } from "./RecipeFilters";
 import { imageUrl } from "./recipeImage";
 import { buttonPaper, input, rowButton } from "./styles";
@@ -20,6 +22,9 @@ type Props = {
 export function RecipePicker({ recipes, onPick, onExtra }: Props) {
 	const [query, setQuery] = useState<RecipeQuery>(EMPTY_QUERY);
 	const [filters, setFilters] = useState(false);
+	const plan = useApp((s) => s.plan);
+	const today = useApp((s) => s.today);
+	const planned = recipeDates(plan);
 	const found = filterRecipes(recipes, query);
 	return (
 		<div>
@@ -69,11 +74,14 @@ export function RecipePicker({ recipes, onPick, onExtra }: Props) {
 									loading="lazy"
 									className="h-10 w-16 shrink-0 object-cover object-top"
 								/>
-								<span className="min-w-0">
+								<span className="min-w-0 flex-1">
 									<span className="block truncate font-medium">{recipe.title}</span>
 									<span className="block truncate font-mono text-[0.68rem] text-muted">
 										{formatRecipeMeta(recipe).join(" · ")}
 									</span>
+								</span>
+								<span className="shrink-0 font-mono text-[0.68rem] text-sienna">
+									{formatPlannedOn(planned.get(recipe.id) ?? [], today)}
 								</span>
 							</button>
 						</li>

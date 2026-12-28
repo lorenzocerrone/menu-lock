@@ -15,7 +15,7 @@ test("Back after adding a meal keeps it", async ({ page }) => {
 	await expect(page.getByRole("heading", { name: "Plan" })).toBeVisible();
 	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 	await page.goForward();
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 	await page.reload();
 	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
@@ -27,7 +27,7 @@ test("Back after changing a meal's ingredient keeps the change on the grocery li
 	await open(page, "/", { dates: { [iso(0)]: ["beef_stew_wine_olives"] } });
 	await page.getByRole("link", { name: /^Grocery/ }).click();
 	await expect(row(page, "Salt")).toBeVisible();
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 
 	const dialog = page.getByRole("dialog");
 	const lines = dialog.getByRole("list", { name: "Ingredients of this meal" });
@@ -70,7 +70,7 @@ test("Back after a reload keeps a meal added before it", async ({ page }) => {
 	await expect(page.getByRole("heading", { name: /Tiramis/ })).toBeVisible();
 	await page.goBack(); // the recipes
 	await expect(page.getByRole("heading", { name: "Recipes" })).toBeVisible();
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await expect(page.getByText(/^2 meals( ·|$)/)).toBeVisible();
 });
 

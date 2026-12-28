@@ -65,7 +65,7 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 
 	// In its sheet: how much, and whether it is on the grocery list. It travels with the link.
 	await page.reload();
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await today.getByRole("button", { name: /^Salmon fillet/ }).click();
 	await expect(dialog.getByRole("list", { name: "Ingredients of this meal" })).toHaveCount(0);
 	await expect(dialog.getByLabel("Unit")).toHaveValue("fillet");
@@ -90,7 +90,7 @@ test("an extra goes on a day: an ingredient from the list, or anything typed", a
 		.getByRole("button", { name: "Remove Salmon fillet" })
 		.click();
 	await expect(row(page, "Salmon fillet")).toHaveCount(0);
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await expect(today.getByRole("listitem")).toHaveText([/Frozen pizza/, /Leftover pizza/]);
 });
 
@@ -176,7 +176,7 @@ test("a planned meal changes its ingredients, and the grocery list follows", asy
 	// The changes are kept, and each can be undone.
 	await page.reload();
 	await expect(row(page, "Red onion")).toBeVisible();
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await page
 		.getByRole("region")
 		.first()
@@ -272,7 +272,7 @@ test("an ingredient that is not in the list is used as typed", async ({ page }) 
 	// It travels with the link, and can be put back.
 	await page.reload();
 	await expect(row(page, "Shallots")).toBeVisible();
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await page
 		.getByRole("region")
 		.first()

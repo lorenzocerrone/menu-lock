@@ -187,7 +187,7 @@ test("a meal says what is left to buy, and its stub opens the shopping for it", 
 	await expect(row(page, "Onion")).toContainText("400 g");
 
 	// Everything else: stamped. A reload keeps it, and a tap brings a line back.
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await stub.click();
 	for (let left = 12; left > 0; left--) {
 		await expect(dialog.getByText(`${left} of 14 to buy`)).toBeVisible();
@@ -204,6 +204,22 @@ test("a meal says what is left to buy, and its stub opens the shopping for it", 
 	// The same meal, the other sheet.
 	await dialog.getByRole("button", { name: "Open the meal" }).click();
 	await expect(dialog.getByRole("group", { name: "Servings" })).toBeVisible();
+});
+
+test("a recipe says when it is planned, on its card and in the picker", async ({ page }) => {
+	await open(page, "/recipes", { dates: { [iso(0)]: ["carbonara"], [iso(2)]: ["carbonara"] } });
+	const card = page.getByRole("listitem").filter({ hasText: "Spaghetti Carbonara" });
+	await expect(card.locator(".tape")).toHaveText("today +1");
+	await expect(card.getByRole("link")).toHaveAccessibleName(/planned: today \+1/);
+	await expect(page.locator(".tape-label")).toHaveCount(1);
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
+	await page
+		.getByRole("button", { name: /^Add a meal on/ })
+		.nth(1)
+		.click();
+	await expect(
+		page.getByRole("dialog").getByRole("button", { name: /Spaghetti Carbonara/ }),
+	).toContainText("today +1");
 });
 
 test("the planner clears meals only or everything", async ({ page }) => {
@@ -404,7 +420,7 @@ test("household things have their own aisle and one name, and are not a meal's i
 	await field.press("Enter");
 	await expect(row(page, "Dish soap")).not.toContainText("to taste");
 
-	await page.getByRole("link", { name: "Plan" }).click();
+	await page.getByRole("link", { name: "Plan", exact: true }).click();
 	await page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }).click();
 	const dialog = page.getByRole("dialog");
 	await dialog.getByRole("button", { name: "+ Add an ingredient" }).click();

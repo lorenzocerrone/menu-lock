@@ -69,8 +69,8 @@ test("a tick, an extra and a meal on one phone show on the other", async () => {
 	await ticked(b.page, "Spaghetti");
 	await addExtra(b.page, "Candles");
 	await expect(row(a.page, "Candles")).toBeVisible();
-	await b.page.getByRole("link", { name: "Plan" }).click();
-	await a.page.getByRole("link", { name: "Plan" }).click();
+	await b.page.getByRole("link", { name: "Plan", exact: true }).click();
+	await a.page.getByRole("link", { name: "Plan", exact: true }).click();
 	await b.page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }).click();
 	await b.page.getByRole("button", { name: "More servings" }).click();
 	await b.page.getByRole("button", { name: "Close" }).click();

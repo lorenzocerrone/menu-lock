@@ -183,6 +183,20 @@ export function formatDayInline(date: IsoDate, today: IsoDate): string {
 	return ahead === 0 || ahead === 1 ? formatDay(date, today).toLowerCase() : formatDay(date, today);
 }
 
+/** A day in a few letters: "today", "Fri 31", with its month when that is over two weeks away. */
+export function formatDayShort(date: IsoDate, today: IsoDate): string {
+	const ahead = daysUntil(today, date);
+	if (ahead === 0) return "today";
+	return ahead > 14 ? formatDate(date) : `${WEEKDAY_SHORT[weekday(date)]} ${ymd(date)[2]}`;
+}
+
+/** When a recipe is planned: "today", "Fri 31", "Fri 31 +1" when it is there once more. */
+export function formatPlannedOn(dates: readonly IsoDate[], today: IsoDate): string {
+	const [first, ...more] = dates;
+	if (first === undefined) return "";
+	return formatDayShort(first, today) + (more.length > 0 ? ` +${more.length}` : "");
+}
+
 /**
  * The plan's heading above the first day of a week: "next week", then "week of 2 Nov".
  * `null` for any other day, and for the week that today is in.
