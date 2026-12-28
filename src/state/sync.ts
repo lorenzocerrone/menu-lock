@@ -8,7 +8,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { ServerMessage } from "../lib/household";
 import { toast } from "../ui/toast";
-import { checkSession } from "./session";
+import { checkSession, letIn } from "./session";
 import type { AppStore } from "./store";
 
 /** The parts of a WebSocket used here, so tests can stand in for one. */
@@ -160,8 +160,11 @@ export function startLiveList(store: AppStore): void {
 	const address = `${window.location.origin.replace(/^http/, "ws")}/api/household`;
 	const sync = startSync(store, {
 		open: () => new WebSocket(address) as Socket,
-		onOffline: (offline) => connection.setState({ offline }),
-		onLost: () => void checkSession(), // an expired login refuses the connection too
+		onOffline: (offline) => {
+			connection.setState({ offline });
+			if (!offline) letIn();
+		},
+		onLost: () => void checkSession(), // an expired login refuses the connection too, as does the list of people
 		onRefused: () => toast("A change couldn't be saved"),
 	});
 	window.addEventListener("online", sync.wake);

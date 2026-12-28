@@ -16,7 +16,11 @@
 		"ACCESS_TEAM": "https://damp-fire-1577.cloudflareaccess.com",
 		"ACCESS_AUD": "f49e71567ec275a3ff795ee185e38fd8446991be73dd5db9e9fdfe137599400e"
 	},
+	// The list of who belongs to the household (src/lib/people.ts) is set by hand, see the README.
+	// Without it the live app would let nobody in, so then a deploy fails and changes nothing.
+	"secrets": { "required": ["PEOPLE"] },
 	// One preview per branch, with its own address and its own empty household.
+	// Its PEOPLE is copied from "Previews Base" when it is created.
 	"previews": {
 		"durable_objects": { "bindings": [{ "name": "HOUSEHOLD", "class_name": "Household" }] },
 		"vars": {

@@ -11,8 +11,8 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. A, B, C and P are done.
-**Next: the names of D**, then E. Several households wait until someone wants to join
+the rest waits until a later step needs it. A, B, C, P and the names of D are done.
+**Next: E.** Several households wait until someone wants to join
 (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
@@ -84,7 +84,7 @@ worth keeping in mind, not worth building yet. What brings each part back:
 - **A backup (4)**: not planned (the user, 2026-12-28). For one household and perhaps a few
   friends trying it out, losing data is not the end of the world, and the recipes worth
   keeping go into the repo (step E). There are Cloudflare's 30 days of restore points.
-- **The index**: before step D.
+- **The index**: before there are several households (step D).
 
 The plan as it was:
 
@@ -280,6 +280,15 @@ says what is left to buy, `src/lib/filters.ts` filters recipes, `src/lib/history
 - Each preview has its own empty household, so a preview is the place to try the tools.
 
 ## D. People and households
+
+**The names are done**, 2026-12-28; `decisions.md` says how they work and the README how the list
+is kept. What follows is the plan as it was; the rest of it is about several households.
+
+- **For E**: `handleMcp` (`worker/mcp.ts`) gets the person's id with every call, and
+  a phone's connection has it attached (`worker/household.ts`). Neither is recorded yet.
+  Store the id; show the name the list has for it, or the id when the person has left.
+- **For several households**: `HOUSEHOLDS` in `src/lib/people.ts` takes only "home", because
+  another word would open an empty household and the phone would drop its plan.
 
 **In two parts** (2026-12-28). First only who someone is: the list below, with everyone in
 "home". It is needed for E, and has the household from the start. Several households, with all

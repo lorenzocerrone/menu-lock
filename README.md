@@ -63,10 +63,41 @@ One-time setup, in the Cloudflare dashboard:
    `https://claude.ai/api/mcp/auth_callback` as the only allowed redirect URI, localhost and
    loopback clients off, and a grant session of one month (`730h`). Each person then adds
    `https://<the app's address>/api/mcp` as a custom connector in Claude.
-5. Check in a private window: the live address, a preview, and an email that isn't
-   on the list (it must never receive a code).
+5. **The list of people** (below), under **Production** and under **Previews Base**.
+6. Check in a private window: the live address, a preview, and an email that isn't
+   in the Access policy (it must never receive a code).
 
 The emails are entered in Cloudflare only, never in this repo.
+
+### Who belongs to the household
+
+The Access policy says who can sign in; a list says who they are. It is a secret named
+`PEOPLE`, in JSON (`schema/people.schema.json`):
+
+```json
+{
+	"people": [
+		{ "id": "ada", "name": "Ada Lovelace", "emails": ["ada@example.com"], "household": "home" },
+		{ "id": "grace", "name": "Grace", "emails": ["grace@example.com"], "household": "home" }
+	]
+}
+```
+
+- **`id`** is what gets stored, so it never changes and is never given to someone else. Lower-case
+  letters without accents, digits and hyphens, at most 20.
+- **`name`** is what is shown and **`emails`** are what they sign in with; both can change.
+  `household` is always `home` for now.
+- **Check it first**: save it as `people.json` in this folder (git ignores that file) and run
+  `npm run people`. A missing comma shuts everyone out; any other mistake only the person it is
+  about, and the app tells them which entry it is.
+- **Where**: the Worker → **Settings → Variables and Secrets**, type **Secret**. **Production** is
+  the live app. **Previews Base** is copied into each new preview; one that exists keeps its own.
+- **Keep a copy**: Cloudflare never shows a secret again, and a change means entering all of it.
+- **Without any list** nobody gets in, so `npm run deploy` refuses to go live without one.
+- **Adding someone**: the Access policy and the list. **Removing someone**: both too. The list
+  shuts them out within minutes; the login alone would last up to a month. Their phone keeps
+  the last plan it had.
+- **To check**, open `/api/me` on the app's address: it says your id and name.
 
 ## The old static version
 

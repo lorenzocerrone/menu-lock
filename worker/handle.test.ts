@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { type Env, handle } from "./handle";
+import { type Env, handle, PERSON } from "./handle";
 
 const TEAM = "https://team.cloudflareaccess.com";
 const NOW = Date.UTC(2026, 11, 27, 12);
@@ -40,12 +40,23 @@ async function token(claims: object = {}, head: object = {}, by = ours): Promise
 	return `${signed}.${encode(signature)}`;
 }
 
+const person = (id: string, household = "home") => ({
+	id,
+	name: `${id} the cook`,
+	emails: [`${id}@example.com`],
+	household,
+});
+const list = (...people: object[]) => JSON.stringify({ people });
+
 let reached = 0;
+/** Which household was asked, and for whom. */
+let asked: (string | null)[] = [];
 const env: Env = {
 	HOUSEHOLD: {
-		getByName: () => ({
-			fetch: async () => {
+		getByName: (household) => ({
+			fetch: async (request) => {
 				reached++;
+				asked = [household, request.headers.get(PERSON)];
 				return new Response("the plan");
 			},
 			look: () => Promise.reject(new Error("not in these tests")),
@@ -54,6 +65,7 @@ const env: Env = {
 	},
 	ACCESS_TEAM: TEAM,
 	ACCESS_AUD: "app",
+	PEOPLE: list(person("ada"), person("zoe")),
 };
 /** The status, and whether the household was reached. */
 async function ask(
@@ -128,5 +140,54 @@ describe("the server", () => {
 		expect(await ask(null, {}, {}, mcp, "POST")).toEqual([403, 0]);
 		expect(await ask(jwt, {}, {}, mcp, "POST")).toEqual([415, 0]); // let in; it sent nothing
 		expect(await ask(jwt, {}, {}, `${URL_}/other`)).toEqual([404, 0]);
+	});
+
+	const answer = async (
+		jwt: string | null,
+		path: string,
+		more: Partial<Env> = {},
+		body?: object,
+	) => {
+		reached = 0;
+		const url = URL_.replace("household", path);
+		const init = body ? { method: "POST", body: JSON.stringify(body) } : {};
+		const request = new Request(url, init);
+		const headers = { "Content-Type": "application/json", [PERSON]: "somebody" };
+		Object.defineProperty(request, "headers", {
+			value: new Headers({ ...headers, ...(jwt ? { "Cf-Access-Jwt-Assertion": jwt } : {}) }),
+		});
+		return handle(request, { ...env, ...more }, async () => keys, NOW);
+	};
+
+	it("knows the person by the login, whatever the phone says", async () => {
+		await answer(await token(), "household");
+		expect(asked).toEqual(["home", "ada"]);
+		await answer(await token({ email: "Zoe@Example.com" }), "household");
+		expect(asked).toEqual(["home", "zoe"]);
+		const me = await answer(await token(), "me");
+		expect([me.status, await me.json()]).toEqual([200, { id: "ada", name: "ada the cook" }]);
+	});
+
+	it("gives nothing to someone who isn't on the list, and says why", async () => {
+		const eve = await token({ email: "eve@example.com" });
+		const ada = await token();
+		for (const [jwt, more] of [
+			[eve, {}],
+			[ada, { PEOPLE: "" }],
+			[ada, { PEOPLE: list(person("ada", "hmoe")) }],
+			[ada, { PEOPLE: list(person("ada"), { ...person("eva"), emails: ["ada@example.com"] }) }],
+		] as const) {
+			for (const path of ["household", "purchases", "history", "me"]) {
+				const response = await answer(jwt, path, more);
+				expect(response.status).toBe(403);
+				expect(await response.json()).toEqual({ refused: expect.stringContaining("signed in as") });
+				expect(reached).toBe(0);
+			}
+			// An AI app connects, and every tool says why (the household would throw here).
+			const call = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_week" } };
+			const { result } = await (await answer(jwt, "mcp", more, call)).json();
+			expect(result).toMatchObject({ isError: true });
+			expect(result.content[0].text).toContain("signed in as");
+		}
 	});
 });

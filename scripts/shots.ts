@@ -8,6 +8,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { preview } from "vite";
+import { formatNotListed } from "../src/lib/format";
 
 /** `days` from today, as YYYY-MM-DD. */
 function iso(days: number): string {
@@ -48,11 +49,12 @@ const PLAN = JSON.stringify({
 	},
 });
 
-/** Add a line here for every new screen. `plan`: with the fixture plan. `open`: the button that opens its sheet. */
+/** Add a line here for every new screen. `plan`: with the fixture plan. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
 	{ name: "planner-empty", hash: "#/" },
+	{ name: "planner-refused", hash: "#/", refused: true },
 	{ name: "recipes", hash: "#/recipes", plan: true },
 	{ name: "planner-picker", hash: "#/", plan: true, open: /^Add a meal on/ },
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
@@ -94,6 +96,13 @@ try {
 				const page = await context.newPage();
 				if ("plan" in screen)
 					await page.addInitScript((plan) => localStorage.setItem("menu-lock.state", plan), PLAN);
+				if ("refused" in screen)
+					await page.route("**/api/me", (route) =>
+						route.fulfill({
+							status: 403,
+							json: { refused: formatNotListed("eve@example.com", "unlisted", []) },
+						}),
+					);
 				await page.goto(origin + screen.hash);
 				await page.evaluate(async () => {
 					await document.fonts.ready;

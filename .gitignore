@@ -7,3 +7,5 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 .DS_Store
+# The list of who belongs to the household has emails: never in this public repo.
+/people.json
