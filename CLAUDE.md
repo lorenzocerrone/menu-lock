@@ -77,10 +77,10 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   parameter. Every function there has Vitest tests next to it (`x.test.ts`). The UI
   formats nothing itself: every user-facing number, date and quantity comes from
   `src/lib/format.ts`.
-- **There is real data now**: the household's plan on the server, and a copy with unsent
-  changes on each phone. A change to an `Edit`, to what the server stores or to what a
-  phone stores must still read what is already there (a phone may be offline for days and
-  then send edits made by the previous version).
+- **The app is not in use yet** (the user, 2026-12-27), so what the server and the phones
+  store may change shape without reading the old one. Once it is in use, a change to an
+  `Edit` or to anything stored must still read what is already there (a phone may be
+  offline for days and then send edits made by the previous version). Ask if unsure.
 - Recipe ids and ingredient keys are in the household's plan; rename one only with
   a reason, and update every recipe and test that uses it.
 - **Closed-world ingredients in recipe files**: every recipe line references a

@@ -10,7 +10,8 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
-the user stopped to rethink the app around its server. **Next: S.** Keep this line true.
+the user stopped to rethink the app around its server. **S is parked**, its first part done:
+the rest waits until a later step needs it. **Next: A.** Keep this line true.
 
 | Step                  | What it adds                                                    | Done when                                                               |
 | --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -23,9 +24,9 @@ the user stopped to rethink the app around its server. **Next: S.** Keep this li
 | F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
 | Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
 
-S comes first: the steps after it store more, and can lose more. A is next because it
-can't be made up afterwards: the server forgets a day's meals two weeks after it has
-passed. B is early because E depends on it: recipes are edited only through an AI app over
+S came first because the steps after it store more, and can lose more; the user then found
+the rest of it not essential for now (2026-12-27). A is next because it
+can't be made up afterwards: the server forgets a day's meals two weeks after it has passed. B is early because E depends on it: recipes are edited only through an AI app over
 MCP (the user, 2026-12-27), so if it can't connect, E needs another way in.
 C needs none of the others. D comes before E because an edit records who made it.
 
@@ -63,6 +64,23 @@ account. **Not a product**, and these follow from that:
 - When a feature only makes sense for strangers or for many people, it isn't built.
 
 ## S. Safety
+
+**Parked by the user on 2026-12-27**, after the late changes (1) and the simulation (5):
+worth keeping in mind, not worth building yet. What brings each part back:
+
+- **Migrations (3)**: before the first change to the shape of what is already stored, once
+  the app is in use (it isn't yet, so until then the shape may simply change). A new
+  table doesn't need them. Until then, don't put an older server back after such a change:
+  it would take the newer data for its own.
+- **Checking and repair (2)**: at the latest with step E. Leave out only what can't be read
+  and keep the rest, as phones do with their copy, with the original set aside. An older
+  copy is the last resort: the likeliest cause is a check of ours that is too strict, which
+  the copies would fail too. (Proposed to the user, not yet decided.)
+- **A backup (4)**: decide before step E. It has to be automatic: the user will never
+  download one by hand. Until then there are Cloudflare's 30 days of restore points.
+- **The index**: before step D.
+
+The plan as it was:
 
 Agreed with the user on 2026-12-27, after a simulation of three phones going on and
 offline at random. Edits can't corrupt the state: the server takes one batch at a time and
@@ -248,7 +266,7 @@ Today the recipes are built into the app and the server. They become two layers:
 - **Recipes and ingredients reach a phone before the plan that names them.** A phone drops
   a meal's change when it doesn't know the ingredient.
 - Recipes are sent when they change, not with every tick.
-- **The download of step S** includes the recipes and their history: this work isn't in the
+- **The backup of step S** includes the recipes and their history: this work isn't in the
   repo, and Cloudflare's restore reaches back 30 days.
 
 In the code: `src/lib` already takes the recipes as a parameter. The screens and the
