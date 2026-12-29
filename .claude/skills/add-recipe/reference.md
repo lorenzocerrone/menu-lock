@@ -122,7 +122,9 @@ recipe; every detail is optional.
   it out when you don't know.
 - `preparation`: what the step is for, only when several things are made that can overlap (ragù and
   béchamel; pasta and sauce). Steps of one preparation go in order. A step without one is where they
-  meet: it waits for everything before it, and what comes after waits for it. When to start each one is
+  meet: it waits for everything before it, and what comes after waits for it: cooking mode doesn't
+  start its timer earlier. So a small job that needs nothing before it gets one too ("Parmesan", to
+  grate it while the ragù simmers). When to start each one is
   not written: it follows from the times, and from how long each can wait.
 
 Recommended. `npm run check` doesn't look at these, so read the recipe through for them:

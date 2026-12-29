@@ -571,7 +571,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "set_timer",
 			title: "Start or change a timer",
 			description:
-				'Starts a timer of the dish being cooked, or gives a running one another time. It shows on every screen and rings on the one in the kitchen; you can\'t tell the person when it ends. Only when the person asks for it or agrees: a timer never starts by itself. With nothing given it starts the timer of the current step. For "2 more minutes", look with get_cooking how much is left and give the new total.',
+				"Starts a timer of the dish being cooked, or gives a running one another time. It shows on every screen and rings on the one in the kitchen; you can't tell the person when it ends. Only when the person asks for it or agrees: a timer never starts by itself. A step's timer waits for the steps it needs: when one of those is ready early, stop its timer first, if the person says it is ready. With nothing given it starts the timer of the current step. For \"2 more minutes\", look with get_cooking how much is left and give the new total.",
 			input: z.strictObject({
 				name: z
 					.string()

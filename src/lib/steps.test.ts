@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadData } from "./data";
 import { DICTIONARY, recipeFile } from "./fixtures";
-import { toolsOf, writtenStep } from "./steps";
+import { neededFor, toolsOf, writtenStep } from "./steps";
 
 const INGREDIENTS = [{ ingredient: "milk", amount: 1, unit: "l" }, { ingredient: "flour" }];
 const load = (steps: unknown[]) =>
@@ -80,5 +80,19 @@ it("toolsOf counts what is in use at the same time", () => {
 	]).toEqual([
 		["bowl", 2],
 		["mixer", 1],
+	]);
+});
+
+it("a step needs those before it of its preparation, and those of none", () => {
+	const steps = ["Ragù", "Ragù", "Béchamel", "Béchamel", undefined, "Salad"].map((preparation) =>
+		preparation ? { text: "x", preparation } : { text: "x" },
+	);
+	expect(steps.map((_, i) => neededFor(steps, i + 1))).toEqual([
+		[],
+		[1],
+		[],
+		[3],
+		[1, 2, 3, 4], // layering: everything
+		[5], // and what comes after waits for it
 	]);
 });

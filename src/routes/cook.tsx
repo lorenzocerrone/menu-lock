@@ -8,6 +8,7 @@ import {
 	type StepLine,
 	stepLines,
 	timerName,
+	waitsFor,
 } from "../lib/cooking";
 import {
 	formatEquipment,
@@ -21,7 +22,7 @@ import {
 import { useApp, useCookingView } from "../state/app";
 import { setMuted, useSound } from "../state/sound";
 import { buttonDanger, buttonPaper, buttonPrimary } from "../ui/styles";
-import { TimerCard, TimerStart } from "../ui/TimerCard";
+import { TimerCard, TimerStart, TimerWaits } from "../ui/TimerCard";
 import { toast } from "../ui/toast";
 import { useNow } from "../ui/useNow";
 import { useScreenOn } from "../ui/useScreenOn";
@@ -196,6 +197,7 @@ function CookingScreen({ cooking, view }: { cooking: Cooking; view: CookingView 
 	const done = timers.filter((timer) => isDone(timer, now));
 	const going = timers.filter((timer) => !isDone(timer, now));
 	const running = going.some((timer) => timer.name === name);
+	const waits = waitsFor(recipe.steps, number, timers, now);
 	const go = (to: number) => {
 		setListing(false);
 		goToStep(to);
@@ -265,7 +267,9 @@ function CookingScreen({ cooking, view }: { cooking: Cooking; view: CookingView 
 				<div
 					className={`flex flex-col gap-3 wide:col-start-2 ${done.length > 0 ? "wide:row-start-2" : "wide:row-span-2 wide:row-start-1"}`}
 				>
-					{step?.time && !running && !listing ? (
+					{step?.time && !running && !listing && waits.length > 0 ? (
+						<TimerWaits timers={waits} />
+					) : step?.time && !running && !listing ? (
 						<TimerStart
 							// The minutes asked for are this step's.
 							key={`${cooking.id}.${number}`}

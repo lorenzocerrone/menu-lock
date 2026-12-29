@@ -74,6 +74,10 @@ the steps (the user). In the code a resolved recipe keeps `prepTime`, like all o
   only after a touch, so until then the button says "Tap for sound". The switch is each device's own.
 - **Every step with a time offers a timer**, also a short one. Without a name of its own it is "Step 4",
   not the preparation's name: that would clash with the preparation's long timer.
+- **A step's timer starts only when the steps it needs are done** (the user, issue #61): those before it of
+  its preparation, and those of none. Done means moved on from, with no timer running; stopping a timer
+  says that it is ready early. Next still turns the page, to read ahead. Claude's `set_timer` keeps to
+  the same rule. The server doesn't check it, as phones that were offline may know better.
 - **"Stop cooking" is in the list of steps**, away from Next. It and Done can be undone for a few seconds.
 
 ### Cooking with Claude

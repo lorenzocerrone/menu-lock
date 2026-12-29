@@ -7,7 +7,7 @@ import { applyChanges, type PlannedLine } from "./changes";
 import type { Data, Recipe, RecipeLine } from "./data";
 import { addDays, type IsoDate } from "./dates";
 import { type EntryId, findMeal, isItem, type Plan } from "./plan";
-import type { Step } from "./steps";
+import { neededFor, type Step } from "./steps";
 
 /** `ends`: when it is done, in milliseconds since 1970, so it runs the same on every screen. */
 export type Timer = { name: string; ends: number };
@@ -66,6 +66,22 @@ export function isRinging(timers: readonly Timer[], now: number): boolean {
 /** What a step's timer is called. */
 export function timerName(step: Step, number: number): string {
 	return step.time?.timer ?? `Step ${number}`;
+}
+
+/**
+ * The timers a step has to wait for: those still running of the steps it needs. A step is done when
+ * the cooking has moved on from it and its timer, if it was started, has ended or was stopped.
+ */
+export function waitsFor(
+	steps: readonly Step[],
+	number: number,
+	timers: readonly Timer[],
+	now: number,
+): Timer[] {
+	const names = new Set(
+		neededFor(steps, number).map((n) => timerName(steps[n - 1] ?? { text: "" }, n)),
+	);
+	return timers.filter((timer) => names.has(timer.name) && !isDone(timer, now));
 }
 
 export type CookingView = {

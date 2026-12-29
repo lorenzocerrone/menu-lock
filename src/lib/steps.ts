@@ -60,3 +60,16 @@ export function toolsOf(steps: readonly Step[]): Map<Tool, number> {
 		}
 	return needed;
 }
+
+/**
+ * The steps, by number, that must be done before this one: those before it of the same preparation,
+ * and those before it that belong to none. One that belongs to none needs all before it.
+ */
+export function neededFor(steps: readonly Step[], number: number): number[] {
+	const { preparation } = steps[number - 1] ?? {};
+	return steps
+		.slice(0, number - 1)
+		.flatMap((step, i) =>
+			!preparation || !step.preparation || step.preparation === preparation ? [i + 1] : [],
+		);
+}
