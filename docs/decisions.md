@@ -17,6 +17,14 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## The order after step E (2026-12-29)
+
+- **Groceries by Claude (G), then one planned meal by Claude (M), then F** (the user). Claude's tools
+  were compared with what a person can do in the app: recipes are covered; the grocery list, one
+  meal's ingredients and what was cooked are not. `get_history` is part of F.
+- G and M store nothing in a new way. Their open questions are in [`ROADMAP.md`](ROADMAP.md) and are
+  answered before building.
+
 ## Roadmap step E: household recipes (started 2026-12-28)
 
 [`ROADMAP.md`](ROADMAP.md) has what was agreed with the user, and the plan.
