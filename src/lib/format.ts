@@ -9,7 +9,8 @@ import { daysUntil, type IsoDate, MONTH_SHORT, WEEKDAY_SHORT, weekday, ymd } fro
 import type { GroceryAisle, GroceryLine } from "./grocery";
 import type { Mark } from "./own";
 import { type Extra, isItem, type MealEntry } from "./plan";
-import type { CountSpec } from "./schema";
+import type { CountSpec, Tool } from "./schema";
+import type { Step } from "./steps";
 import { labelFor } from "./units";
 
 /** At most `max` decimals, trailing zeros dropped: 1.50 → "1.5", 2.00 → "2", 0.333 → "0.33". */
@@ -347,6 +348,45 @@ export function formatMovedTo(date: IsoDate, today: IsoDate): string {
 /** A step's number in a recipe: "1", "2". */
 export function formatStepNumber(index: number): string {
 	return String(index + 1);
+}
+
+/** How long a step takes: "5 min", "35–40 min", "4 h". */
+function formatMinutes(from: number, to: number | undefined): string {
+	const range = (unit: string, per: number) =>
+		`${[from, ...(to === undefined ? [] : [to])].map((n) => trimDecimals(n / per, 2)).join("–")} ${unit}`;
+	return from >= 60 && from % 60 === 0 && (to ?? 0) % 60 === 0 ? range("h", 60) : range("min", 1);
+}
+
+/** What a step says beside its text: "Béchamel · oven 200 °C · 35–40 min · until golden". Empty for most. */
+export function formatStepDetails(step: Step): string {
+	return [
+		step.part ?? "",
+		step.oven === undefined ? "" : `oven ${step.oven} °C`,
+		step.time === undefined ? "" : formatMinutes(step.time.minutes, step.time.maxMinutes),
+		step.until === undefined ? "" : `until ${step.until}`,
+	]
+		.filter(Boolean)
+		.join(" · ");
+}
+
+const TOOL_NAMES: Record<Tool, readonly [one: string, more: string]> = {
+	pot: ["pot", "pots"],
+	saucepan: ["saucepan", "saucepans"],
+	pan: ["pan", "pans"],
+	griddle: ["griddle pan", "griddle pans"],
+	baking_dish: ["baking dish", "baking dishes"],
+	baking_tray: ["baking tray", "baking trays"],
+	cake_tin: ["cake tin", "cake tins"],
+	bowl: ["bowl", "bowls"],
+	blender: ["blender", "blenders"],
+	mixer: ["electric mixer", "electric mixers"],
+};
+
+/** What to get out: "pot, 2 bowls". */
+export function formatTools(tools: ReadonlyMap<Tool, number>): string {
+	return [...tools]
+		.map(([tool, n]) => (n === 1 ? TOOL_NAMES[tool][0] : `${n} ${TOOL_NAMES[tool][1]}`))
+		.join(", ");
 }
 
 /** An extra as listed under the grocery list: its name and what was asked for. */

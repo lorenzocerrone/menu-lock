@@ -90,8 +90,111 @@
       "minItems": 1,
       "type": "array",
       "items": {
-        "type": "string",
-        "minLength": 1
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "properties": {
+              "part": {
+                "description": "What the step makes, when the dish has parts that can be made at the same time: \"Béchamel\". The steps of a part go in order. A step without one comes after everything before it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What to do. Without what the other fields say."
+              },
+              "uses": {
+                "description": "The ingredients this step needs.",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ingredient": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*(-[a-z0-9]{4})?$",
+                      "description": "One of the recipe's ingredients."
+                    },
+                    "share": {
+                      "description": "How much of it: 0.5 is half. Absent means all of it.",
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "exclusiveMaximum": 1
+                    }
+                  },
+                  "required": ["ingredient"],
+                  "additionalProperties": false
+                }
+              },
+              "tools": {
+                "description": "What is in use during this step. Twice when it takes two.",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "pot",
+                    "saucepan",
+                    "pan",
+                    "griddle",
+                    "baking_dish",
+                    "baking_tray",
+                    "cake_tin",
+                    "bowl",
+                    "blender",
+                    "mixer"
+                  ]
+                }
+              },
+              "oven": {
+                "description": "The oven is on, at this many °C.",
+                "type": "integer",
+                "minimum": 30,
+                "maximum": 300
+              },
+              "time": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "How long, or the least."
+                  },
+                  "maxMinutes": {
+                    "description": "The most: \"35 to 40 minutes\".",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "handsOff": {
+                    "description": "It needs nobody meanwhile, but a look now and then: simmering, baking, chilling.",
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "timer": {
+                    "description": "What its timer is called: \"Pumpkin\".",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["minutes"],
+                "additionalProperties": false,
+                "description": "How long the step takes, when that matters."
+              },
+              "until": {
+                "description": "How to see that it is done, to be read after \"until\": \"the pumpkin breaks down\".",
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": ["text"],
+            "additionalProperties": false
+          }
+        ]
       }
     }
   },

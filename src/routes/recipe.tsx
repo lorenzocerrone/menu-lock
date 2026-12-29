@@ -8,10 +8,12 @@ import {
 	formatLineChange,
 	formatPlannedAmount,
 	formatPlannedFor,
+	formatStepDetails,
 	formatStepNumber,
 	formatTiming,
 } from "../lib/format";
 import { findMeal, isItem, type RecipeMeal } from "../lib/plan";
+import type { Step } from "../lib/steps";
 import { useApp } from "../state/app";
 import { DayPicker } from "../ui/DayPicker";
 import { RecipeMark } from "../ui/RecipeMark";
@@ -47,7 +49,7 @@ function BackButton() {
 	);
 }
 
-function Steps({ steps }: { steps: readonly string[] }) {
+function Steps({ steps }: { steps: readonly Step[] }) {
 	// Which steps are done: for this visit only.
 	const [done, setDone] = useState<ReadonlySet<number>>(new Set());
 	const flip = (i: number) =>
@@ -69,8 +71,13 @@ function Steps({ steps }: { steps: readonly string[] }) {
 						<span className="font-bold font-mono text-sienna">{formatStepNumber(i)}</span>
 						<span>
 							<span className="strike" data-on={done.has(i)}>
-								{step}
+								{step.text}
 							</span>
+							{formatStepDetails(step) ? (
+								<span className={`mt-1 block font-mono text-xs ${done.has(i) ? "" : "text-muted"}`}>
+									{formatStepDetails(step)}
+								</span>
+							) : null}
 						</span>
 					</button>
 				</li>
