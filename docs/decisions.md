@@ -38,6 +38,17 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - G and M store nothing in a new way. Their open questions are in [`ROADMAP.md`](ROADMAP.md) and are
   answered before building.
 
+## Amounts set by hand say how many they are for (2026-12-29, issue #44)
+
+- **A change with an amount has `servings`**: the recipe's own number when it was set. `applyChanges`
+  converts it to what the recipe serves now, so it stays right when a commit changes that, and when a
+  phone sends it late.
+- **An amount without it** (from an older app) gets the recipe's number as it is at that moment, the first
+  time the plan is changed after this update. One set before, in a plan nobody touches until a
+  recipe's servings change, would still be read wrongly.
+- **Changing a recipe through Claude still converts the amounts**: a phone with an older app doesn't
+  know `servings` and reads them for the recipe's own.
+
 ## Roadmap step E: household recipes (started 2026-12-28)
 
 [`ROADMAP.md`](ROADMAP.md) has what was agreed with the user, and the plan.
@@ -75,8 +86,7 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **`restore_recipe` takes no version to start from**: nothing is lost by it, and it can be undone.
   Going back to 0 follows the shared recipe again, with later fixes to it.
 - **The version and the converted amounts on planned meals are saved in one step**, and sent in one
-  message. A phone that was offline can still send an amount meant for the old servings: rare, and
-  seen on the list. Not handled.
+  message.
 - **The person's id is stored**, and the history given to Claude has the name from the list.
 - **Asking first is only asked of Claude**, in the descriptions, as with the plan's tools.
 - **`data/published.json` guards the shared recipes and ingredients**: a test fails when one is gone, or
@@ -739,8 +749,8 @@ kinds of change).
   {"skip":"salt"},{"set":"garlic","amount":6,"unit":"clove"},{"add":"lemon","amount":1}]}`.
 - The recipe file never changes. `applyChanges` (`src/lib/changes.ts`) gives the meal's
   own lines; the grocery list and the recipe page opened from that meal use them.
-- Amounts in a change are for the recipe's own servings and scale with the meal like
-  every other line. The editor shows them for the meal's servings.
+- Amounts in a change are for the recipe's own servings, which the change notes since
+  2026-12-29 (above), and scale with the meal like every other line. The editor shows them for the meal's servings.
 - A swap without an amount keeps the recipe's amount when it means something for the
   new ingredient (2 scallions become 2 onions); when it doesn't (2 tbsp of something
   sold by weight), the line becomes "to taste" rather than a wrong number.

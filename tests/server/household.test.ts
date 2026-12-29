@@ -447,7 +447,9 @@ it("changes a recipe for good with what goes with it on the plan, tells every ph
 	expect(after.recipes?.recipes).toContainEqual(
 		expect.objectContaining({ id: "beef_stew_wine_olives", version: 1, recipe, by: "Ada" }),
 	);
-	expect(after.plan.dates[date]).toMatchObject([{ id: "guests", changes: [{ amount: 400 }] }]);
+	expect(after.plan.dates[date]).toMatchObject([
+		{ id: "guests", changes: [{ amount: 400, servings: recipe.servings }] },
+	]);
 
 	// From a version that is no longer the newest: refused, and nothing is sent.
 	const late = await use("change_recipe", { version: 0, recipe: { ...recipe, title: "Late" } });
@@ -458,7 +460,9 @@ it("changes a recipe for good with what goes with it on the plan, tells every ph
 		"Back to the original",
 	);
 	const back = await told();
-	expect(back.plan.dates[date]).toMatchObject([{ id: "guests", changes: [{ amount: 200 }] }]);
+	expect(back.plan.dates[date]).toMatchObject([
+		{ id: "guests", changes: [{ amount: 200, servings: original.servings }] },
+	]);
 	expect(back.recipes?.rev).not.toBe(after.recipes?.rev);
 	expect(await read()).toEqual(original);
 	await stop();

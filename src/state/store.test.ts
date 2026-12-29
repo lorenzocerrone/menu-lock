@@ -189,6 +189,10 @@ describe("store", () => {
 		s().changeMeal(id(store, d(0), 1), { kind: "set", key: "onion", amount: 3 });
 		expect(line(store, "onion").amount).toBe(450);
 		expect(ticked(store, "onion")).toBe(false); // it needs more now
+		// It is sent with how many it is for: dal serves 4.
+		expect(s().waiting.at(-1)?.edits).toMatchObject([
+			{ do: "changeMeal", change: { kind: "set", key: "onion", amount: 3, servings: 4 } },
+		]);
 		s().changeMeal(id(store, d(0), 1), { kind: "skip", key: "onion" }); // replaces the change to onion
 		expect(on(store, d(0))?.[1]).toEqual({
 			recipe: "dal",

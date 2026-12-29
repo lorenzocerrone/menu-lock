@@ -333,8 +333,9 @@ function saved(
 }
 
 /**
- * A meal's own amounts are kept for the recipe's servings. When those change, the amounts
- * change with them, so that each person still gets what was asked for.
+ * A meal's own amounts are kept with how many they are for, so they stay right by themselves.
+ * They are still converted when the recipe's servings change: a phone with an older app reads
+ * them for the recipe's servings, and an amount that doesn't say yet was for the ones before.
  */
 function rescaled(plan: Plan, recipe: string, from: number, to: number): Edit[] {
 	if (from === to) return [];
@@ -349,7 +350,11 @@ function rescaled(plan: Plan, recipe: string, from: number, to: number): Edit[] 
 									{
 										do: "changeMeal",
 										id: meal.id,
-										change: { ...change, amount: (change.amount * to) / from },
+										change: {
+											...change,
+											amount: (change.amount * to) / (change.servings ?? from),
+											servings: to,
+										},
 									},
 								]
 							: [],

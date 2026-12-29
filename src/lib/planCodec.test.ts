@@ -174,7 +174,7 @@ describe("what menu.lock added to the wire", () => {
 			{ kind: "swap", key: "scallion", for: "onion" },
 			{ kind: "swap", key: "garlic", for: "lemon", amount: 1 },
 			{ kind: "skip", key: "salt" },
-			{ kind: "set", key: "olive_oil", amount: 1, unit: "tbsp" },
+			{ kind: "set", key: "olive_oil", amount: 1, unit: "tbsp", servings: 4 },
 			{ kind: "set", key: "egg" },
 			{ kind: "add", key: "milk", amount: 0.5, unit: "l" },
 		]);
@@ -183,7 +183,7 @@ describe("what menu.lock added to the wire", () => {
 		expect(json).toBe(
 			'{"dates":{"2026-10-25":[{"recipe":"dal","servings":6,"changes":[' +
 				'{"swap":"scallion","for":"onion"},{"swap":"garlic","for":"lemon","amount":1},{"skip":"salt"},' +
-				'{"set":"olive_oil","amount":1,"unit":"tbsp"},{"set":"egg"},{"add":"milk","amount":0.5,"unit":"l"}]}]}}',
+				'{"set":"olive_oil","amount":1,"unit":"tbsp","servings":4},{"set":"egg"},{"add":"milk","amount":0.5,"unit":"l"}]}]}}',
 		);
 		expect(read(json)).toEqual(bare(plan));
 		// Without servings.
@@ -236,6 +236,10 @@ describe("what menu.lock added to the wire", () => {
 		expect(meal('[{"set":"salt","amount":-1,"unit":"g"}]')).toEqual({
 			recipe: "dal",
 			changes: [{ kind: "set", key: "salt", unit: "g" }],
+		});
+		expect(meal('[{"set":"salt","amount":5,"unit":"g","servings":0}]')).toEqual({
+			recipe: "dal",
+			changes: [{ kind: "set", key: "salt", amount: 5, unit: "g" }],
 		});
 		expect(meal("[]")).toEqual({ recipe: "dal" });
 		expect(meal('"nope"')).toBeUndefined(); // a wrong shape is still no plan at all
