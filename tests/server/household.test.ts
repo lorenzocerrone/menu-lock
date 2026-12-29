@@ -289,6 +289,27 @@ it("tells every phone what an AI app changes, and a repeated call changes nothin
 	});
 });
 
+it("tells every phone what an AI app puts on the grocery list, once", async () => {
+	const a = await phone();
+	const before = await a.next();
+	const items = [{ name: "sparklers", quantity: "2 packs" }];
+	const said = await Promise.all([1, 2].map(() => use("add_groceries", { items })));
+	expect(said.sort()).toEqual([
+		"Added: Sparklers 2 packs",
+		"Already on the list: Sparklers 2 packs",
+	]);
+	const added = await a.next();
+	expect(added.rev).toBe(before.rev + 1);
+	expect(added.plan.extras.at(-1)?.item).toEqual({
+		kind: "custom",
+		name: "Sparklers",
+		quantity: "2 packs",
+	});
+	expect(await use("get_groceries")).toContain("- Sparklers 2 packs");
+	expect(await use("remove_grocery", { name: "sparklers" })).toContain("Removed");
+	expect(extras(await a.next())).toEqual(extras(before));
+});
+
 it("doesn't let another site connect", async () => {
 	await expect(phone("https://evil.example")).rejects.toThrow("refused");
 });

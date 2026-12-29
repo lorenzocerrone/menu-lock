@@ -1,6 +1,7 @@
 /**
  * What an AI app (Claude, or another that speaks MCP) can do here
- * (docs/ROADMAP.md, step P): look at the plan, change it, and find recipes. The login is
+ * (docs/ROADMAP.md, steps P, E and G): look at the plan and the grocery list, change them, and find
+ * and change recipes. The login is
  * Cloudflare Access's, which acts as the OAuth server; by the time a request
  * gets here, handle.ts knows who it is, and whether they are on the household's list.
  *
@@ -12,6 +13,7 @@
 import { z } from "zod";
 import {
 	type Answer,
+	describeGroceries,
 	describeWeek,
 	findRecipe,
 	lastCooked,
@@ -26,7 +28,7 @@ import { facets } from "../src/lib/filters";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
 import { NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { MAX_SERVINGS } from "../src/lib/planCodec";
-import type { Wanted } from "../src/lib/planning";
+import { MAX_DAYS_AHEAD, type Wanted } from "../src/lib/planning";
 import {
 	asWritten,
 	describeHistory,
@@ -162,11 +164,36 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "get_week",
 			title: "See the plan",
 			description:
-				"Shows the household's meal plan in menu.lock from today on: every planned meal with its day, servings, id and what is still to buy for it, and which of the next 7 days are free. It ends with the groceries that are for no day and still to buy, if there are any: they belong in the answer to what there is still to buy. Also says what day today is.",
+				"Shows the household's meal plan in menu.lock from today on: every planned meal with its day, servings, id and what is still to buy for it, and which of the next 7 days are free. It ends with the groceries that are for no day and still to buy, if there are any. For what there is to buy altogether, use get_groceries, which adds it up. Also says what day today is.",
 			input: z.strictObject({}),
 			annotations: READS,
 			run: async (_, household, today) =>
 				describeWeek((await household.look()).shared, today, data),
+		}),
+		tool({
+			name: "get_groceries",
+			title: "See the grocery list",
+			description:
+				"Shows the household's grocery list in menu.lock, by aisle: what the planned meals need, added up, with the recipes it is for, and the items that are for no day, which are always on it. First what is still to buy, then what is bought or at home already. Marking something as bought or at home is done in the app.",
+			input: z.strictObject({
+				days: z
+					.number()
+					.int()
+					.min(1)
+					.max(MAX_DAYS_AHEAD + 1)
+					.optional()
+					.describe(
+						"Only for the meals of this many days, today included: 1 is today, 2 today and tomorrow. Everything planned if absent",
+					),
+			}),
+			annotations: READS,
+			run: async ({ days }, household, today) =>
+				describeGroceries(
+					(await household.look()).shared,
+					days === undefined ? "all" : { days },
+					today,
+					data,
+				),
 		}),
 		tool({
 			name: "search_recipes",
@@ -364,6 +391,54 @@ function toolsFor(recipes: Recipes): Tool[] {
 			input: z.strictObject({ meal: mealInput }),
 			annotations: CHANGES,
 			run: ({ meal }, household, today) => household.change({ do: "remove", meal }, today),
+		}),
+		tool({
+			name: "add_groceries",
+			title: "Put items on the grocery list",
+			description:
+				"Puts items on the household's grocery list in menu.lock that are for no planned meal, such as milk or dish soap; everyone in the household sees it at once. What planned meals need is on the list by itself: don't add it. For items the person named, add them straight away and say what was added. For items you chose, suggest them first and add them when the person agrees. An item is on the list once: adding it again with a quantity sets that quantity, and without one changes nothing. So for \"one more\", look with get_groceries how much there is and give the new total. Something menu.lock doesn't know is kept as written.",
+			input: z.strictObject({
+				items: z
+					.array(
+						z.strictObject({
+							name: z
+								.string()
+								.trim()
+								.min(1)
+								.max(100)
+								.describe('Only what it is, in English, such as "milk" or "bin bags"'),
+							quantity: z
+								.string()
+								.trim()
+								.min(1)
+								.max(50)
+								.optional()
+								.describe(
+									'How much there should be, not counting what planned meals need, such as "2 l", "500 g", "3" or "1 pack". Leave it out if the person didn\'t say',
+								),
+						}),
+					)
+					.min(1)
+					.max(50),
+			}),
+			annotations: CHANGES,
+			run: ({ items }, household, today) => household.change({ do: "addGroceries", items }, today),
+		}),
+		tool({
+			name: "remove_grocery",
+			title: "Take an item off the grocery list",
+			description:
+				"Takes one item that is for no planned meal off the household's grocery list in menu.lock, whatever its quantity. One item the person named: remove it straight away. Before removing more than one, also when asked to clear the list, always ask first: say which items would go, and remove them only when the person agrees. It doesn't record that something was bought: when the person bought it, say that this is marked in the app. What a planned meal needs can't be removed here.",
+			input: z.strictObject({
+				name: z
+					.string()
+					.trim()
+					.min(1)
+					.max(100)
+					.describe("The item's name, as get_groceries has it"),
+			}),
+			annotations: CHANGES,
+			run: ({ name }, household, today) => household.change({ do: "removeGrocery", name }, today),
 		}),
 	];
 }

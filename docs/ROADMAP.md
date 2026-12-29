@@ -11,22 +11,23 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. A, B, C, P and the names of D are done.
-**Now: E**, in five pull requests; the first four are live, the last (what the app shows)
-is made. Several households wait until someone wants to join
-(the user, 2026-12-28: nobody does). Keep this line true.
+the rest waits until a later step needs it. A, B, C, P, E and the names of D are done.
+**Now: G**, built; then M, its open questions first, then F (the user, 2026-12-29). Several households
+wait until someone wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
-| Step                  | What it adds                                                    | Done when                                                               |
-| --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| S. Safety             | Late changes count; damaged data and migrations are handled     | The simulation passes over midnight, and a damaged state repairs itself |
-| A. Meal history       | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
-| B. Can Claude connect | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
-| C. One app            | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
-| P. Planning by Claude | Tools to read the week, find recipes and change the plan        | "Add some meals for today", said to Claude, shows on both phones        |
-| D. Households         | People, each in one household                                   | Two households see different plans; a stranger sees nothing             |
-| E. Household recipes  | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
-| F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
-| Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
+| Step                   | What it adds                                                    | Done when                                                               |
+| ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| S. Safety              | Late changes count; damaged data and migrations are handled     | The simulation passes over midnight, and a damaged state repairs itself |
+| A. Meal history        | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
+| B. Can Claude connect  | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
+| C. One app             | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
+| P. Planning by Claude  | Tools to read the week, find recipes and change the plan        | "Add some meals for today", said to Claude, shows on both phones        |
+| D. Households          | People, each in one household                                   | Two households see different plans; a stranger sees nothing             |
+| E. Household recipes   | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
+| G. Groceries by Claude | Tools to read the grocery list, and to add and remove items     | "Put milk on the list", said to Claude, shows on both phones            |
+| M. One meal by Claude  | A tool to change an ingredient in one planned meal              | "No onion on Thursday" changes that meal, and not the recipe            |
+| F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
+| Later                  | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
 
 S came first because the steps after it store more, and can lose more; the user then found
 the rest of it not essential for now (2026-12-27). A is next because it
@@ -34,7 +35,8 @@ can't be made up afterwards: the server forgets a day's meals two weeks after it
 MCP (the user, 2026-12-27), so if it can't connect, E needs another way in.
 C needs none of the others. P came up when
 the user tried to plan through Claude (issue #26). Only the names of D come before E, because
-an edit records who made it.
+an edit records who made it. G and M came from comparing Claude's tools with what a person can do
+in the app (2026-12-29); they are small and change nothing stored, so they go before F.
 
 ## Starting a step
 
@@ -416,7 +418,7 @@ ingredient. The checks and the steps of the `add-recipe` skill are the model for
 - **A shared recipe the household never changed can be hidden too.**
 - **An ingredient for one meal only** is changed in the app, as now. Claude says so, so that it
   doesn't change the recipe for good instead.
-- **Adding to the grocery list through Claude is not part of E** (see Later).
+- **Adding to the grocery list through Claude is not part of E** (see G).
 - **Shared recipes are never deleted or renamed** either, like shared ingredients. A test guards the
   ingredients' keys, units and piece sizes.
 
@@ -455,6 +457,44 @@ ingredient. The checks and the steps of the `add-recipe` skill are the model for
 deletes no meal, but forgets that their own ingredients were bought, and records their meals in the
 history with the id for a title.
 
+## G. Groceries by Claude
+
+Built, 2026-12-29; `decisions.md` says how it works. `get_week` showed what is to buy only meal by
+meal, so Claude had to add up the onions of three meals itself, and it couldn't put anything on the
+list.
+
+**Tools**: `get_groceries` (the list as the app shows it), `add_groceries` (one or more items that are
+for no day) and `remove_grocery` (one of them).
+
+**Decided by the user** (2026-12-29)
+
+- **An item is on the list by itself once.** Adding it again sets its quantity ("2 l of milk" makes
+  it 2 l), and without a quantity changes nothing. What meals need is counted besides.
+- **Items the person names are added and removed straight away**, and Claude says what it did. Items
+  that Claude chooses it suggests first, and it asks before removing several.
+- **The list covers everything planned**, or the number of days asked for.
+- **What a meal needs can't be removed**: the answer says which meals need it.
+
+**Not now**: Bought and Have it (a mistake would end up in the purchase history), what was bought
+before (see "Buying suggestions" under Later), and adding an extra to a day.
+
+## M. One meal by Claude
+
+"No onion on Thursday", "tofu instead of the chicken tonight". Today Claude has to send the person
+to the app, and could change the recipe for good by mistake. A pull request of its own, after G.
+
+- Leave out, swap, add or change the amount of an ingredient in one planned meal, and put it back.
+- `change_recipe`, `update_meal` and `remove_meal` say that this is done in the app, or that it can't
+  be brought back: their descriptions change with it.
+
+**Where.** The edits `changeMeal` and `resetChange` exist (`src/lib/edits.ts`,
+`src/lib/changes.ts`).
+
+**Open questions**
+
+- May Claude use something that is not in the dictionary, as the app allows for a planned meal?
+- Are the amounts Claude gives for the servings planned, or for the recipe's own?
+
 ## F. Likes and sorting
 
 - **A heart, on or off, per person** (the user wants it very simple). Something finer can
@@ -462,6 +502,9 @@ history with the id for a title.
 - **"Cooked 6 times, last in October" belongs to the household**, from the history.
 - Sort by most cooked, liked by both, not cooked lately. Simple rules that can be
   explained. Nothing about one household is shown to another.
+- **`get_history` for Claude**: what was cooked on which day, how often, and with which changes
+  ("what did we eat last week?"). Today it sees only when each recipe was last cooked. It is part
+  of this step because both read the history.
 
 **Where.** `src/lib/filters.ts` filters and doesn't sort; the page is
 `src/routes/recipes.tsx`. An `Edit` doesn't say who made it: for a heart, the server has to
@@ -545,8 +588,6 @@ reasons.
 
 ## Later
 
-- **Adding to the grocery list through Claude** ("put milk on the list"): a small tool in a pull
-  request of its own (the user, 2026-12-28: not part of step E).
 - **Buying suggestions.** Compare the days since the last purchase with the usual gap. Based
   on extras, since recipe ingredients follow the plan, not a habit. A few at most, only
   after several purchases, and either person can dismiss one.

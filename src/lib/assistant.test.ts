@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { describeWeek, lastCooked, noSuchRecipe, searchRecipes, showRecipe } from "./assistant";
+import {
+	describeGroceries,
+	describeWeek,
+	lastCooked,
+	noSuchRecipe,
+	searchRecipes,
+	showRecipe,
+} from "./assistant";
 import { ingredientsNamed } from "./data";
 import { addDays } from "./dates";
 import type { Shared } from "./edits";
@@ -98,6 +105,38 @@ describe("the groceries for no meal, for an AI app", () => {
 		const { text } = describeWeek(shared(plan), TODAY, data);
 		expect(text).toContain("- Candles, extra · 1 of 1 to buy");
 		expect(text).not.toContain("for no day");
+	});
+});
+
+describe("the grocery list, for an AI app", () => {
+	const milk = { kind: "catalog", key: "milk", amount: 1, unit: "l" } as const;
+	const plan = addExtra(addMeal(addMeal(EMPTY_PLAN, d(0), "dal"), d(3), "dal", 8), milk);
+
+	it("is added up, by aisle, with what is done last", () => {
+		expect(describeGroceries(shared(plan, { salt: {} }), "all", TODAY, data).text).toBe(
+			[
+				"Today is Sun 25 Oct 2026 (2026-10-25).\n2 of 3 left to buy · Today – Wed 28 · 2 meals",
+				"Produce\n- Onion 450 g · Daal à la crème",
+				"Dairy & Eggs\n- Milk 1 l",
+				"Bought or at home already: Salt to taste (optional)",
+			].join("\n\n"),
+		);
+	});
+
+	it("covers the days asked for, and always what is for no day", () => {
+		const { text } = describeGroceries(shared(plan), { days: 1 }, TODAY, data);
+		expect(text).toContain("3 of 3 left to buy · Today · 1 meal");
+		expect(text).toContain("- Onion 150 g");
+		expect(text).toContain("- Milk 1 l");
+		expect(describeGroceries(shared(EMPTY_PLAN), "all", TODAY, data).text).toContain("0 of 0");
+	});
+
+	it("says what is left of a line when what the days need was bought", () => {
+		const more = addExtra(plan, { kind: "catalog", key: "onion", amount: 2 });
+		const ticks = { onion: { total: 450 } };
+		expect(describeGroceries(shared(more, ticks), "all", TODAY, data).text).toContain(
+			"- Onion 750 g · Daal à la crème, extra · what the days need is bought, still to buy: Onion 300 g",
+		);
 	});
 });
 
