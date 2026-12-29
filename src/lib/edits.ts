@@ -77,6 +77,8 @@ const key = text.min(1).refine((k) => !(k in {}));
 const amount = z.number().positive().exactOptional();
 const unit = text.exactOptional();
 const quantity = text.nullable();
+/** How many an amount is for. As a recipe file has it: no upper limit. */
+const amountServings = z.number().int().min(1).exactOptional();
 
 const item = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("catalog"), key, amount, unit }),
@@ -84,9 +86,9 @@ const item = z.discriminatedUnion("kind", [
 ]);
 const change = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("skip"), key }),
-	z.object({ kind: z.literal("swap"), key, for: key, amount, unit }),
-	z.object({ kind: z.literal("set"), key, amount, unit }),
-	z.object({ kind: z.literal("add"), key, amount, unit }),
+	z.object({ kind: z.literal("swap"), key, for: key, amount, unit, servings: amountServings }),
+	z.object({ kind: z.literal("set"), key, amount, unit, servings: amountServings }),
+	z.object({ kind: z.literal("add"), key, amount, unit, servings: amountServings }),
 	z.object({ kind: z.literal("swapFree"), key, name: text, quantity }),
 	z.object({ kind: z.literal("addFree"), key, name: text, quantity }),
 ]);

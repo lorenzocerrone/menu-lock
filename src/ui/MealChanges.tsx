@@ -261,7 +261,7 @@ function LineEditor(props: EditorProps & { recipe: Recipe; servings: number }) {
 		if (amount === shown && unit === ownUnit) return onDone();
 		const quantity: { amount?: number; unit?: string } = {};
 		if (number !== undefined) {
-			// Stored for the recipe's own servings; "pcs" is written as no unit.
+			// For the recipe's own servings, which the store notes with it; "pcs" is written as no unit.
 			quantity.amount = (number * recipe.servings) / servings;
 			if (unit !== "pcs") quantity.unit = unit;
 		}

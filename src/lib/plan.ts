@@ -8,18 +8,22 @@ import type { IsoDate } from "./dates";
 /**
  * A change to one ingredient of a recipe, for one planned meal only. `key` is
  * the dictionary key of the recipe's ingredient (or of the added one). Amounts
- * are for the recipe's own servings and scale with the meal like the rest; no
- * amount is "to taste". There is at most one change per key.
+ * scale with the meal like the rest; no amount is "to taste". There is at most
+ * one change per key.
+ *
+ * `servings` is how many an amount is for: the recipe's own number when it was
+ * set, so that it stays right when the recipe later serves another. Absent in
+ * what older apps made: the recipe's own as it is now.
  */
 export type MealChange =
 	/** Leave the ingredient out. */
 	| { kind: "skip"; key: string }
 	/** Use another ingredient instead. No amount: the recipe's, if it converts. */
-	| { kind: "swap"; key: string; for: string; amount?: number; unit?: string }
+	| { kind: "swap"; key: string; for: string; amount?: number; unit?: string; servings?: number }
 	/** More or less of it. */
-	| { kind: "set"; key: string; amount?: number; unit?: string }
+	| { kind: "set"; key: string; amount?: number; unit?: string; servings?: number }
 	/** An ingredient the recipe doesn't have. */
-	| { kind: "add"; key: string; amount?: number; unit?: string }
+	| { kind: "add"; key: string; amount?: number; unit?: string; servings?: number }
 	/**
 	 * Use something that is not in the dictionary instead, as typed. Its quantity
 	 * is free text: shown as written, never scaled or added up.

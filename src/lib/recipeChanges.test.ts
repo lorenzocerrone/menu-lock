@@ -126,6 +126,15 @@ describe("changing a recipe for good", () => {
 		expect(h.versions()).toEqual([]);
 	});
 
+	it("converts an amount from how many it says it is for", () => {
+		const plan = setChanges(addMeal(EMPTY_PLAN, TODAY, "pasta", 4), TODAY, 0, [
+			{ kind: "set", key: "guanciale", amount: 300, unit: "g", servings: 6 },
+		]);
+		const h = household(plan);
+		h.change(0, { servings: 2, ingredients: lines(75) });
+		expect(h.plan().dates[TODAY]).toMatchObject([{ changes: [{ amount: 100, servings: 2 }] }]);
+	});
+
 	it("converts the amounts set by hand on planned meals when the servings change (#44)", () => {
 		let plan = addMeal(EMPTY_PLAN, TODAY, "pasta", 4);
 		plan = setChanges(plan, TODAY, 0, [

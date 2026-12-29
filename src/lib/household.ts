@@ -4,6 +4,7 @@
  * can work out the same thing while they wait or are offline.
  */
 import { z } from "zod";
+import { withAllServings } from "./changes";
 import type { Data } from "./data";
 import { addDays, daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
@@ -66,10 +67,11 @@ const oldest = (today: IsoDate) => addDays(today, -KEEP_PAST_DAYS);
 
 /**
  * Without long past days and past purchases, and without the ticks of what nothing
- * from today on needs. The last two weeks stay, for changes that arrive late.
+ * from today on needs. The last two weeks stay, for changes that arrive late. An
+ * amount set by hand gets how many it is for, if an older app didn't say.
  */
 export function settle(shared: Shared, today: IsoDate, data: Data): Shared {
-	const plan = dropBefore(shared.plan, oldest(today));
+	const plan = withAllServings(dropBefore(shared.plan, oldest(today)), data);
 	const ticks = pruneTicks(shared.ticks, everything(plan, today, data));
 	const purchases = keepPurchases(shared.purchases, ({ date }) => date >= today);
 	return same(shared, { plan, ticks, purchases });
