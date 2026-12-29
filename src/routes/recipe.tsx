@@ -5,6 +5,7 @@ import type { Recipe } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
 import {
 	formatAddedTo,
+	formatEquipment,
 	formatLineChange,
 	formatPlannedAmount,
 	formatPlannedFor,
@@ -99,6 +100,7 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 	const { lines, skipped } = applyChanges(recipe, planned?.meal.changes, dictionary);
 	const changed = (planned?.meal.changes?.length ?? 0) > 0;
 	const [picking, setPicking] = useState(false);
+	const equipment = formatEquipment(recipe.steps);
 	const facts = [recipe.cuisine, formatTiming(recipe)].filter(Boolean);
 
 	return (
@@ -176,6 +178,9 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 
 			<section className="mt-6">
 				<h3 className="font-bold text-xl">Steps</h3>
+				{equipment ? (
+					<p className="mt-1 font-mono text-muted text-xs">Have ready: {equipment}</p>
+				) : null}
 				<Steps steps={recipe.steps} />
 			</section>
 

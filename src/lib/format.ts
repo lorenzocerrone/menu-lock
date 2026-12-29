@@ -10,7 +10,7 @@ import type { GroceryAisle, GroceryLine } from "./grocery";
 import type { Mark } from "./own";
 import { type Extra, isItem, type MealEntry } from "./plan";
 import type { CountSpec, Tool } from "./schema";
-import type { Step } from "./steps";
+import { type Step, toolsOf } from "./steps";
 import { labelFor } from "./units";
 
 /** At most `max` decimals, trailing zeros dropped: 1.50 → "1.5", 2.00 → "2", 0.333 → "0.33". */
@@ -388,11 +388,15 @@ const TOOL_NAMES: Record<Tool, readonly [one: string, more: string]> = {
 	mixer: ["electric mixer", "electric mixers"],
 };
 
-/** What to get out: "pot, 2 bowls". */
-export function formatTools(tools: ReadonlyMap<Tool, number>): string {
-	return [...tools]
-		.map(([tool, n]) => (n === 1 ? TOOL_NAMES[tool][0] : `${n} ${TOOL_NAMES[tool][1]}`))
-		.join(", ");
+/** What to have ready: "oven 180 °C, pot, 2 bowls". Empty when the steps don't say. */
+export function formatEquipment(steps: readonly Step[]): string {
+	const oven = [...new Set(steps.flatMap(({ oven }) => oven ?? []))];
+	return [
+		...(oven.length > 0 ? [`oven ${oven.join(" and ")} °C`] : []),
+		...[...toolsOf(steps)].map(([tool, n]) =>
+			n === 1 ? TOOL_NAMES[tool][0] : `${n} ${TOOL_NAMES[tool][1]}`,
+		),
+	].join(", ");
 }
 
 /** An extra as listed under the grocery list: its name and what was asked for. */

@@ -36,8 +36,72 @@
     }
   ],
   "steps": [
-    "Heat the oven to 200 °C.",
-    "Toss the potatoes with the oil, garlic, rosemary and salt on a tray in one layer.",
-    "Roast for 40–45 minutes, turning once, until golden and crisp."
+    {
+      "text": "Cut the potatoes into chunks.",
+      "uses": [
+        {
+          "ingredient": "potato"
+        }
+      ],
+      "time": {
+        "minutes": 10
+      }
+    },
+    {
+      "text": "Toss them on a tray with the oil, garlic, rosemary and salt, and spread them in one layer.",
+      "uses": [
+        {
+          "ingredient": "potato"
+        },
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "rosemary"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["baking_tray"],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Roast.",
+      "tools": ["baking_tray"],
+      "oven": 200,
+      "time": {
+        "minutes": 20,
+        "hands_off": true,
+        "timer": "Potatoes"
+      },
+      "until": "golden underneath"
+    },
+    {
+      "text": "Turn them.",
+      "tools": ["baking_tray"],
+      "oven": 200,
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Roast again.",
+      "tools": ["baking_tray"],
+      "oven": 200,
+      "time": {
+        "minutes": 20,
+        "max_minutes": 25,
+        "hands_off": true,
+        "timer": "Potatoes"
+      },
+      "until": "golden and crisp",
+      "hold": 10
+    }
   ]
 }

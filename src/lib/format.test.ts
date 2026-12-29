@@ -8,6 +8,7 @@ import {
 	formatDate,
 	formatDay,
 	formatDayInline,
+	formatEquipment,
 	formatExtra,
 	formatFiltersButton,
 	formatGroceryAmount,
@@ -39,7 +40,6 @@ import {
 	formatText,
 	formatTiming,
 	formatToBuyFor,
-	formatTools,
 	formatTotalTime,
 	formatUnknownRecipe,
 	formatWeekStart,
@@ -292,13 +292,13 @@ describe("format", () => {
 		expect(formatStepDetails({ text, time: { minutes: 60, max_minutes: 90 } })).toBe("60–90 min");
 		expect(formatStepDetails({ text, time: { minutes: 60, max_minutes: 120 } })).toBe("1–2 h");
 		expect(
-			formatTools(
-				new Map([
-					["pot", 1],
-					["baking_dish", 2],
-				]),
-			),
-		).toBe("pot, 2 baking dishes");
+			formatEquipment([
+				{ text, tools: ["pot"] },
+				{ text, tools: ["baking_dish", "baking_dish"], oven: 180 },
+				{ text, tools: ["baking_dish"], oven: 180 },
+			]),
+		).toBe("oven 180 °C, pot, 2 baking dishes");
+		expect(formatEquipment([{ text }])).toBe("");
 	});
 
 	it("words the toasts", () => {

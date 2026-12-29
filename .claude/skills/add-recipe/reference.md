@@ -93,9 +93,6 @@ step per line. `npm run format` keeps it that way.
 A step is plain text, or text with details that cooking mode uses. Both are fine, also in one
 recipe; every detail is optional.
 
-> **Plain text only, for now.** `change_recipe` can't send details back yet, so a test refuses a
-> recipe that has them. Remove this note when it can (`docs/ROADMAP.md`, step K).
-
 ```json
 {
 	"preparation": "Ragù",

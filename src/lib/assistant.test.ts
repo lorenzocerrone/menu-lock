@@ -205,7 +205,7 @@ describe("one recipe, for an AI app", () => {
 		const steps = ["Mix.", { text: "Fry.", tools: ["pan"], time: { minutes: 5 }, until: "golden" }];
 		const eggs = fixtureData([recipeFile("eggs", 2, [{ ingredient: "egg" }], { steps })]);
 		expect(showRecipe("eggs", undefined, dates, eggs).text).toContain(
-			"Tools: pan\n\n1. Mix.\n2. Fry. (5 min · until golden)",
+			"Have ready: pan\n\n1. Mix.\n2. Fry. (5 min · until golden)",
 		);
 	});
 
