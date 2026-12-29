@@ -285,6 +285,8 @@ describe("format", () => {
 				until: "golden",
 			}),
 		).toBe("Potatoes · oven 200 °C · 35–40 min · until golden");
+		expect(formatStepDetails({ text, hold: 0 })).toBe("can't wait");
+		expect(formatStepDetails({ text, until: "set", hold: 1440 })).toBe("until set · can wait 24 h");
 		expect(formatStepDetails({ text, time: { minutes: 1.5 } })).toBe("1.5 min");
 		expect(formatStepDetails({ text, time: { minutes: 240 } })).toBe("4 h");
 		expect(formatStepDetails({ text, time: { minutes: 60, max_minutes: 90 } })).toBe("60–90 min");

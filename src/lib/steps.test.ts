@@ -16,12 +16,13 @@ describe("steps", () => {
 	it("are plain text, or text with details", () => {
 		const roast = {
 			text: "Roast.",
-			uses: [{ ingredient: "milk", share: 0.5 }],
+			uses: [{ ingredient: "milk", share: 0.5, note: "cold" }],
 			tools: ["baking_dish"],
 			oven: 200,
 			preparation: "Roast",
 			time: { minutes: 35, max_minutes: 40, hands_off: true, timer: "Roast" },
 			until: "golden",
+			hold: 20,
 		};
 		const { data, problems } = load(["Mix.", roast]);
 		expect(problems).toEqual([]);

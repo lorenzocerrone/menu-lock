@@ -357,6 +357,11 @@ function formatMinutes(from: number, to: number | undefined): string {
 	return from >= 60 && from % 60 === 0 && (to ?? 0) % 60 === 0 ? range("h", 60) : range("min", 1);
 }
 
+/** How long what a step made can wait: "can wait 20 min", "can't wait". */
+function formatHold(minutes: number): string {
+	return minutes === 0 ? "can't wait" : `can wait ${formatMinutes(minutes, undefined)}`;
+}
+
 /** What a step says beside its text: "Béchamel · oven 200 °C · 35–40 min · until golden". Empty for most. */
 export function formatStepDetails(step: Step): string {
 	return [
@@ -364,6 +369,7 @@ export function formatStepDetails(step: Step): string {
 		step.oven === undefined ? "" : `oven ${step.oven} °C`,
 		step.time === undefined ? "" : formatMinutes(step.time.minutes, step.time.max_minutes),
 		step.until === undefined ? "" : `until ${step.until}`,
+		step.hold === undefined ? "" : formatHold(step.hold),
 	]
 		.filter(Boolean)
 		.join(" · ");

@@ -121,10 +121,11 @@ describe("withOwn", () => {
 			"Mix.",
 			{
 				text: "Fry.",
-				uses: [{ ingredient: "onion", share: 0.5, cut: "thin" }, { ingredient: 7 }, "salt"],
+				uses: [{ ingredient: "onion", share: 0.5, note: 4, cut: "thin" }, { ingredient: 7 }, "salt"],
 				tools: ["pan", "wok"],
 				oven: "hot",
 				time: { minutes: 5, max_minutes: "long", mood: "calm" },
+				hold: "long",
 				speed: 3,
 			},
 		];

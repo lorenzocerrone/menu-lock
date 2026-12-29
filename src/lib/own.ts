@@ -85,15 +85,18 @@ const changesSchema = z.object({
 const step = stepDetailsSchema.shape;
 const time = stepTimeSchema.shape;
 const isTool = (tool: unknown): tool is Tool => TOOLS.some((known) => known === tool);
+/** Without its share it would say "all of it", so that one has to be right. */
+const lenientUse = z.object({
+	...stepUseSchema.shape,
+	note: stepUseSchema.shape.note.catch(undefined),
+});
 /** A step of which a detail can't be read is still the step, without that detail. */
 const lenientStep = z.object({
 	text: step.text,
 	preparation: step.preparation.catch(undefined),
 	uses: z
 		.array(z.unknown())
-		.transform((uses) =>
-			uses.flatMap((use) => z.object(stepUseSchema.shape).safeParse(use).data ?? []),
-		)
+		.transform((uses) => uses.flatMap((use) => lenientUse.safeParse(use).data ?? []))
 		.optional()
 		.catch(undefined),
 	tools: z
@@ -112,6 +115,7 @@ const lenientStep = z.object({
 		.optional()
 		.catch(undefined),
 	until: step.until.catch(undefined),
+	hold: step.hold.catch(undefined),
 });
 /** Without what this app doesn't know, and with any id: whether an ingredient exists is checked below. */
 const lenientRecipe = z.object({

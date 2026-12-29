@@ -551,10 +551,11 @@ Designed with the user on 2026-12-29. The first pull request, reading steps with
 
 **A step** is plain text, or text with details, all optional: the ingredients it uses (a share of one, not
 an amount), tools, the oven's temperature, time (with a range, whether it is hands-off, and a name for the
-timer), what to look for, and the preparation it is for (ragù, béchamel). Steps of one preparation go in order,
+timer), what to look for, how long the result can wait, and the preparation it is for (ragù, béchamel). Steps of one preparation go in order,
 and preparations can overlap; a step without one waits for everything before it, and what comes after
-waits for it. When to start each preparation is not written but worked out from the times, so that they
-are done together ("the béchamel, in about an hour"): that belongs to the screen. `src/lib/schema.ts` has the fields, the
+waits for it. When to start each preparation is not written but worked out from the times and
+from how long each can wait ("the béchamel, in about an hour"). That belongs to the screen, and so does
+saying when to turn the oven on, about 15 minutes ahead. `src/lib/schema.ts` has the fields, the
 `add-recipe` skill how to use them.
 
 **To get right**

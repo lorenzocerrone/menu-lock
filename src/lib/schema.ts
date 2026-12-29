@@ -114,6 +114,7 @@ export const stepUseSchema = z.strictObject({
 		.lt(1)
 		.optional()
 		.describe("How much of it: 0.5 is half. Absent means all of it."),
+	note: text.optional().describe('What of it, or how: "yolks", "for the top".'),
 });
 
 export const stepTimeSchema = z
@@ -141,11 +142,27 @@ export const stepDetailsSchema = z.strictObject({
 		.min(1)
 		.optional()
 		.describe("What is in use during this step. Twice when it takes two."),
-	oven: z.number().int().min(30).max(300).optional().describe("The oven is on, at this many °C."),
+	oven: z
+		.number()
+		.int()
+		.min(30)
+		.max(300)
+		.optional()
+		.describe(
+			"What is in the oven, at this many °C with the fan. The time counts from a hot oven.",
+		),
 	time: stepTimeSchema.optional(),
 	until: text
 		.optional()
 		.describe('How to see that it is done, to be read after "until": "the pumpkin breaks down".'),
+	hold: z
+		.number()
+		.int()
+		.min(0)
+		.optional()
+		.describe(
+			"For how many minutes what this step made can wait and still be good: 0 for a risotto, 1440 for a panna cotta. For the last step of a preparation or of the dish. Absent means not known.",
+		),
 });
 export type StepDetails = z.infer<typeof stepDetailsSchema>;
 

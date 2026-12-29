@@ -125,6 +125,11 @@
                       "type": "number",
                       "exclusiveMinimum": 0,
                       "exclusiveMaximum": 1
+                    },
+                    "note": {
+                      "description": "What of it, or how: \"yolks\", \"for the top\".",
+                      "type": "string",
+                      "minLength": 1
                     }
                   },
                   "required": ["ingredient"],
@@ -152,7 +157,7 @@
                 }
               },
               "oven": {
-                "description": "The oven is on, at this many °C.",
+                "description": "What is in the oven, at this many °C with the fan. The time counts from a hot oven.",
                 "type": "integer",
                 "minimum": 30,
                 "maximum": 300
@@ -189,6 +194,12 @@
                 "description": "How to see that it is done, to be read after \"until\": \"the pumpkin breaks down\".",
                 "type": "string",
                 "minLength": 1
+              },
+              "hold": {
+                "description": "For how many minutes what this step made can wait and still be good: 0 for a risotto, 1440 for a panna cotta. For the last step of a preparation or of the dish. Absent means not known.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
               }
             },
             "required": ["text"],
