@@ -23,9 +23,11 @@ import {
 	formatServes,
 	formatShown,
 	formatSources,
+	formatStepDetails,
 	formatStepNumber,
 	formatSummary,
 	formatTiming,
+	formatTools,
 	formatUnknownRecipe,
 } from "./format";
 import {
@@ -50,6 +52,7 @@ import {
 	plannedDates,
 	recipeDates,
 } from "./plan";
+import { toolsOf } from "./steps";
 import { covers, isTicked } from "./ticks";
 
 /** An answer; `failed` when what was asked can't be done, and the text says why. */
@@ -285,6 +288,7 @@ export function showRecipe(
 		const about = [line.note, line.optional ? "optional" : ""].filter(Boolean).join(", ");
 		return `- ${line.name} ${amount}${about ? ` (${about})` : ""}`;
 	});
+	const tools = toolsOf(recipe.steps);
 	const facts = [
 		formatServes(wanted),
 		formatTiming(recipe),
@@ -301,7 +305,11 @@ export function showRecipe(
 			`Ingredients for ${wanted}${wanted === recipe.servings ? "" : ` (written for ${recipe.servings})`}:`,
 			...lines,
 		],
-		recipe.steps.map((step, i) => `${formatStepNumber(i)}. ${step}`),
+		...(tools.size > 0 ? [[`Tools: ${formatTools(tools)}`]] : []),
+		recipe.steps.map((step, i) => {
+			const details = formatStepDetails(step);
+			return `${formatStepNumber(i)}. ${step.text}${details ? ` (${details})` : ""}`;
+		}),
 	];
 	return { text: text.map((part) => part.join("\n")).join("\n\n") };
 }

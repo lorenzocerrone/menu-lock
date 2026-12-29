@@ -75,7 +75,16 @@ const OWN = JSON.stringify({
 					{ ingredient: "egg", amount: 5, note: "4 yolks and 1 whole" },
 					{ ingredient: "pecorino", amount: 40, unit: "g", note: "grated" },
 				],
-				steps: ["Boil the spaghetti in lightly salted water.", "Toss everything together."],
+				steps: [
+					{
+						text: "Boil the spaghetti in lightly salted water.",
+						uses: [{ ingredient: "spaghetti" }],
+						tools: ["pot"],
+						time: { minutes: 9, max_minutes: 10, hands_off: true, timer: "Spaghetti" },
+						until: "al dente",
+					},
+					"Toss everything together.",
+				],
 			},
 		},
 	],

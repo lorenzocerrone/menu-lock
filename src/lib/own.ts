@@ -16,6 +16,11 @@ import {
 	PLACEHOLDER_IMAGE,
 	recipeLineSchema,
 	recipeSchema,
+	stepDetailsSchema,
+	stepTimeSchema,
+	stepUseSchema,
+	TOOLS,
+	type Tool,
 } from "./schema";
 
 /** What the server sends and a phone keeps, as it came: a newer app may read more of it. */
@@ -77,11 +82,47 @@ const changesSchema = z.object({
 		z.object({ version: z.number(), date: isoDate, by: z.string(), what: z.string() }),
 	),
 });
+const step = stepDetailsSchema.shape;
+const time = stepTimeSchema.shape;
+const isTool = (tool: unknown): tool is Tool => TOOLS.some((known) => known === tool);
+/** Without its share it would say "all of it", so that one has to be right. */
+const lenientUse = z.object({
+	...stepUseSchema.shape,
+	note: stepUseSchema.shape.note.catch(undefined),
+});
+/** A step of which a detail can't be read is still the step, without that detail. */
+const lenientStep = z.object({
+	text: step.text,
+	preparation: step.preparation.catch(undefined),
+	uses: z
+		.array(z.unknown())
+		.transform((uses) => uses.flatMap((use) => lenientUse.safeParse(use).data ?? []))
+		.optional()
+		.catch(undefined),
+	tools: z
+		.array(z.unknown())
+		.transform((tools) => tools.filter(isTool))
+		.optional()
+		.catch(undefined),
+	oven: step.oven.catch(undefined),
+	time: z
+		.object({
+			minutes: time.minutes,
+			max_minutes: time.max_minutes.catch(undefined),
+			hands_off: time.hands_off.catch(undefined),
+			timer: time.timer.catch(undefined),
+		})
+		.optional()
+		.catch(undefined),
+	until: step.until.catch(undefined),
+	hold: step.hold.catch(undefined),
+});
 /** Without what this app doesn't know, and with any id: whether an ingredient exists is checked below. */
 const lenientRecipe = z.object({
 	...recipeSchema.shape,
 	id: z.string(),
 	ingredients: z.array(z.object({ ...recipeLineSchema.shape, ingredient: z.string() })).min(1),
+	steps: z.array(z.union([step.text, lenientStep])).min(1),
 });
 const lenientIngredient = z.object(ingredientSchema.shape);
 

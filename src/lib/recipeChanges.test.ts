@@ -336,6 +336,24 @@ it("every shared recipe is the same after being written and read again", () => {
 	}
 });
 
+it("steps keep their details when written and read again, and Claude can't write them yet", () => {
+	const steps = [
+		"Mix.",
+		{ text: "Fry.", uses: [{ ingredient: "egg", share: 0.5 }], time: { minutes: 5 } },
+	];
+	const { recipeById } = fixtureData([
+		recipeFile("eggs", 2, [{ ingredient: "egg", amount: 4 }], { steps }),
+	]);
+	const eggs = recipeById.get("eggs");
+	if (!eggs) throw new Error("no eggs");
+	const written = toWritten(eggs);
+	expect(written.steps).toEqual(steps);
+	expect(readVersion(JSON.parse(JSON.stringify(written)), "eggs", shared)).toEqual(eggs);
+	expect(writtenSchema.safeParse(written).success).toBe(false);
+	const slower = { ...eggs, steps: [{ text: "Mix." }, { ...eggs.steps[1], time: { minutes: 6 } }] };
+	expect(compareRecipes(eggs, slower as typeof eggs)).toEqual(["step 2 changed"]);
+});
+
 it("compareRecipes says each difference in a few words", () => {
 	const before = shared.recipeById.get("pasta");
 	if (!before) throw new Error("no pasta");
@@ -353,8 +371,8 @@ it("compareRecipes says each difference in a few words", () => {
 		"tags none → quick",
 	]);
 	expect(compare({ cookTime: 20 })).toEqual(["time none → 20 min cook"]);
-	expect(compare({ steps: ["Cook well."] })).toEqual(["step 1 changed"]);
-	expect(compare({ steps: ["Cook.", "Eat."] })).toEqual(["1 step → 2"]);
+	expect(compare({ steps: [{ text: "Cook well." }] })).toEqual(["step 1 changed"]);
+	expect(compare({ steps: [{ text: "Cook." }, { text: "Eat." }] })).toEqual(["1 step → 2"]);
 	expect(compare({ lines: [garlic, guanciale, egg, salt] })).toEqual([
 		"ingredients in another order",
 	]);

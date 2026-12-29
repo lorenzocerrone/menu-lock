@@ -17,6 +17,35 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Cooking mode, 1: steps with details (2026-12-29)
+
+`src/lib/schema.ts` has the fields and `src/lib/steps.ts` the rules. No recipe uses them yet.
+
+- **A share, not an amount** ("half the butter" is 0.5): it stays right when the amount or the servings
+  change. "All of it" may come more than once (broth is heated, then added), so only shares are added up.
+- **`preparation` says what can overlap** (the user's word), instead of steps that point at each other:
+  numbers would be wrong after an edit, and the name also helps whoever cooks. Its steps go in order; a
+  step without one waits for everything before it. It can't wait for only some of them: not needed so far.
+- **When to start a preparation is worked out**, not written: a written start is wrong as soon as a time
+  changes or a timer gets more minutes.
+- **`hold` says how long something can wait.** An agent asked to review the format as a cook (the user's
+  idea) wrote out eight dishes and a dinner of three. The burners and the oven were never short; the
+  cook's hands and the waiting were. So not everything should be done at once: fry the aubergine early,
+  because it can wait and the pasta can't.
+- **`note` on an ingredient in a step** ("yolks"), like the one in the list of ingredients.
+- **Oven temperatures are with the fan, and heating is not a step** (fan: the user). A heating step
+  without a preparation would hold up everything after it.
+- **From the same review, for later**: frying in batches, a grill setting, how far an oven temperature can
+  be off when two dishes share it, dishes served one after the other. Preparation and cooking time could
+  be added up from the steps once all recipes have times.
+- **Tools are a short fixed list**, so that two dishes can be seen to need the same one. The oven is not in
+  it: a step has its temperature, because two dishes can share an oven only at the same one.
+- **Only what can't be right fails the check** (the user): an ingredient that isn't in the recipe or is
+  twice in a step, shares over the whole, a range that ends before it starts. The rest is advice in the
+  `add-recipe` skill.
+- **Phones read a household's steps leniently**: a detail that can't be read is left out, not the recipe.
+- **`change_recipe` and `add_recipe` still take only text**, until every phone has this version.
+
 ## Roadmap step S: what F needs of it (2026-12-29)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided. `src/lib/readShared.ts` reads what the server has

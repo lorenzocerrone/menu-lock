@@ -12,7 +12,7 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. A, B, C, P, E, G, M and the names of D are
 done, and so is what S needed before F; the rest of S is parked until a later step needs it.
-**Now: cooking mode** (K, designed but not started), then F (the user, 2026-12-29). Several
+**Now: cooking mode** (K, started), then F (the user, 2026-12-29). Several
 households wait until someone
 wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
@@ -516,7 +516,7 @@ add, put back.
 
 ## K. Cooking mode
 
-Designed with the user on 2026-12-29, not started. The mock-up, which can be clicked through:
+Designed with the user on 2026-12-29. The first pull request, reading steps with details, is made. The mock-up, which can be clicked through:
 [Cooking mode for menu.lock](https://claude.ai/artifact/WvJDCUMCeEXVVHFiLr8Svj) (private to the user).
 
 **Decided by the user** (2026-12-29)
@@ -532,6 +532,11 @@ Designed with the user on 2026-12-29, not started. The mock-up, which can be cli
 - **A forgotten session ends** at the end of the next day, or when another dish is started.
 - **Steps and timers work offline**, like the plan. Claude needs a connection.
 - **It comes after M and before F.**
+- **The recipe format should be complete, consistent and elegant now**: changing it gets more painful
+  with every recipe. So tools and what can overlap are in it from the start.
+- **snake_case** for the names of fields.
+- **The checks are not strict about steps**: only what can't be right is refused. How to write a good one
+  is advice, in the `add-recipe` skill.
 
 **Proposed**, in the mock-up or beside it; to confirm when the step starts
 
@@ -539,13 +544,19 @@ Designed with the user on 2026-12-29, not started. The mock-up, which can be cli
   its servings and changes), the step, and the timers by name with the time they end. A tap and a tool
   make the same change, and every screen follows.
 - **It opens with everything to get out.** A tap on the progress bar shows all the steps, to jump to one.
-- **A step is plain text, as now, or text with details**: the ingredients it uses (all of it, or a share:
-  "half the butter"), minutes (a range is allowed) with a name for the timer, and what to look for ("until
-  the pumpkin breaks down"). Not now: equipment, and which steps can overlap.
 - **Plain-text steps work too**, without ingredients or a timer.
 - **Tools**: `start_cooking`, `get_cooking`, `go_to_step`, `set_timer`, `finish_cooking`. They name what
   it becomes ("step 5", "4 minutes left"), never "next" or "2 more", so that a repeated call does
   nothing. Answers can be read aloud: the step with its amounts, and the timers.
+
+**A step** is plain text, or text with details, all optional: the ingredients it uses (a share of one, not
+an amount), tools, the oven's temperature, time (with a range, whether it is hands-off, and a name for the
+timer), what to look for, how long the result can wait, and the preparation it is for (ragù, béchamel). Steps of one preparation go in order,
+and preparations can overlap; a step without one waits for everything before it, and what comes after
+waits for it. When to start each preparation is not written but worked out from the times and
+from how long each can wait ("the béchamel, in about an hour"). That belongs to the screen, and so does
+saying when to turn the oven on, about 15 minutes ahead. `src/lib/schema.ts` has the fields, the
+`add-recipe` skill how to use them.
 
 **To get right**
 
@@ -559,10 +570,11 @@ Designed with the user on 2026-12-29, not started. The mock-up, which can be cli
   Wake Lock works in home screen apps since iOS 18.4). Claude can't speak up when one ends.
 - **The recipes need editing, not only converting**: many steps hold several actions or two times, and
   some leave one out (the risottos add hot broth that no step heats). The user reviews each.
-- The `add-recipe` skill and the `add_recipe` tool must write the new steps.
+- The `add_recipe` tool must write the new steps. The `add-recipe` skill says how, with a note that it is too
+  early: a test refuses a shared recipe with details until `change_recipe` takes them. Remove the note then.
 
-**Pull requests**, as proposed: 1. reading steps with details; 2. the session and its screen; 3. the
-tools; 4. the recipes, a few at a time, with the skill and `add_recipe`.
+**Pull requests**, as proposed: 1. reading steps with details (made); 2. the session and its screen; 3. the
+tools, with `change_recipe` taking the new steps; 4. the recipes, a few at a time, with the skill and `add_recipe`.
 
 **Open questions**
 

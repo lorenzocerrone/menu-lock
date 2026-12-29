@@ -116,6 +116,36 @@ describe("withOwn", () => {
 		]);
 	});
 
+	it("reads a step without the details it can't read", () => {
+		const steps = [
+			"Mix.",
+			{
+				text: "Fry.",
+				uses: [
+					{ ingredient: "onion", share: 0.5, note: 4, cut: "thin" },
+					{ ingredient: 7 },
+					"salt",
+				],
+				tools: ["pan", "wok"],
+				oven: "hot",
+				time: { minutes: 5, max_minutes: "long", mood: "calm" },
+				hold: "long",
+				speed: 3,
+			},
+		];
+		const { data, problems } = withOwn(shared, own([entry("dal", raw("dal", "onion", { steps }))]));
+		expect(problems).toEqual([]);
+		expect(data.recipeById.get("dal")?.steps).toEqual([
+			{ text: "Mix." },
+			{
+				text: "Fry.",
+				uses: [{ ingredient: "onion", share: 0.5 }],
+				tools: ["pan"],
+				time: { minutes: 5 },
+			},
+		]);
+	});
+
 	it("reads what a newer app wrote, without what it doesn't know", () => {
 		const recipe = raw("dal", "onion", { rating: 5 }) as { ingredients: object[] };
 		recipe.ingredients = recipe.ingredients.map((line) => ({ ...line, brand: "x" }));

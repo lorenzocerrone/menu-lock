@@ -39,7 +39,9 @@ import {
 	type RawRecipeLine,
 	recipeLineSchema,
 	recipeSchema,
+	stepDetailsSchema,
 } from "./schema";
+import { type Step, writtenStep } from "./steps";
 
 /** A recipe as an AI app sends it: as in a recipe file, but without a picture. */
 export const writtenSchema = recipeSchema.omit({ image: true }).extend({
@@ -57,6 +59,8 @@ export const writtenSchema = recipeSchema.omit({ image: true }).extend({
 			}),
 		)
 		.min(1),
+	// Not yet with details: older apps would leave the recipe out (docs/ROADMAP.md, step K).
+	steps: z.array(stepDetailsSchema.shape.text).min(1),
 });
 export type WrittenRecipe = z.infer<typeof writtenSchema>;
 
@@ -488,7 +492,7 @@ export function toWritten(recipe: Recipe): RawRecipe {
 				...(line.optional ? { optional: true } : {}),
 			};
 		}),
-		steps: recipe.steps,
+		steps: recipe.steps.map(writtenStep),
 	};
 }
 
@@ -539,10 +543,10 @@ function compareLines(before: Recipe, after: Recipe): string[] {
 	return changes;
 }
 
-function compareSteps(before: readonly string[], after: readonly string[]): string[] {
+function compareSteps(before: readonly Step[], after: readonly Step[]): string[] {
 	if (before.length !== after.length)
 		return [`${formatCount(before.length, "step")} → ${after.length}`];
-	const changed = after.flatMap((step, i) => (step === before[i] ? [] : [i + 1]));
+	const changed = after.flatMap((step, i) => (sameJson(step, before[i]) ? [] : [i + 1]));
 	if (changed.length === 0) return [];
 	return [`${changed.length === 1 ? "step" : "steps"} ${changed.join(", ")} changed`];
 }

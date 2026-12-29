@@ -88,6 +88,63 @@ step per line. `npm run format` keeps it that way.
   amount.
 - Keep the recipe's own servings; don't rescale on add.
 
+## Steps
+
+A step is plain text, or text with details that cooking mode uses. Both are fine, also in one
+recipe; every detail is optional.
+
+> **Plain text only, for now.** `change_recipe` can't send details back yet, so a test refuses a
+> recipe that has them. Remove this note when it can (`docs/ROADMAP.md`, step K).
+
+```json
+{
+	"preparation": "Ragù",
+	"text": "Add the passata and simmer covered on low heat, adding water if it dries out.",
+	"uses": [{ "ingredient": "tomato_passata" }],
+	"tools": ["pot"],
+	"time": { "minutes": 90, "max_minutes": 120, "hands_off": true, "timer": "Ragù" },
+	"hold": 120
+}
+```
+
+- `text`: one thing to do, short enough to read from across the kitchen.
+- `uses`: the ingredients that go in or are worked on, by key. `share` for a part of one ("half the
+  butter" is `"share": 0.5`), never an amount: it stays right when the recipe changes. `note` says what of it, or how: the
+  tiramisù's eggs are `"yolks"` in one step and `"whites"` in another, both without a share.
+- `tools`: what is in use during the step, also when it was taken out earlier: `pot`, `saucepan`,
+  `pan`, `griddle`, `baking_dish`, `baking_tray`, `cake_tin`, `bowl`, `blender`, `mixer`. Twice when
+  it takes two. Leave out what isn't in the list (knives, spoons).
+- `oven`: °C with the fan, on the steps with something in it. A recipe for a conventional oven: take off
+  20. When it doesn't say, take it as fan. The time counts from a hot oven, and heating it is not a step:
+  cooking mode will say when to turn it on.
+- `time`: `minutes`, and `max_minutes` for a range. `hands_off` when nobody has to stay with it
+  (simmering, baking, chilling). `timer` is its name on the screen: a word or two.
+- `until`: how to see that it is done, read after "until": `"the pumpkin breaks down"`.
+- `hold`: for how many minutes what was made can wait and still be good. 0 for a risotto, 20 for a
+  roast, 1440 (a day) for a panna cotta. Only on the last step of each preparation and of the dish. Leave
+  it out when you don't know.
+- `preparation`: what the step is for, only when several things are made that can overlap (ragù and
+  béchamel; pasta and sauce). Steps of one preparation go in order. A step without one is where they
+  meet: it waits for everything before it, and what comes after waits for it. When to start each one is
+  not written: it follows from the times, and from how long each can wait.
+
+Recommended. `npm run check` doesn't look at these, so read the recipe through for them:
+
+- **One action per step.** Split a step with two times ("bake 35 minutes and rest for 10"), and a long
+  one with a job in the middle: roast 20, brush, roast 15.
+- **Chopping is a step**, inside its preparation, when it takes more than a minute or two. Forgotten
+  chopping is why dinner is late.
+- **No amounts in the text**: they would stay the same when the servings change. `uses` has them.
+- **Say each thing once.** What a detail says is left out of the text: "Bake.", with the minutes in
+  `time`. The recipe page shows both.
+- **Every ingredient is used by some step**, except perhaps salt and pepper. One that isn't is often
+  a step that was forgotten.
+- **Nothing is taken for granted**: hot broth and boiling water need a step too (water for pasta: hands-off,
+  about 10 minutes).
+- **Give every step a time**, a rough one for the quick hands-on ones ("whisk in the milk", 8 minutes):
+  when to start something is worked out from the times.
+- **Don't pass off a guess as the recipe's**: a time or a temperature you estimate goes under Guesses.
+
 ## Mapping to the dictionary
 
 - An entry answers to its key, its display name and its `aliases`, ignoring case,
@@ -145,7 +202,8 @@ it out when the dish has no clear one.
 
 Every file parses and has no unknown fields; ids are `snake_case`, equal their file
 names and are unique; title, author, servings ≥ 1, at least one ingredient and one
-non-empty step; every `ingredient` is a dictionary key; every amount is > 0; no
+non-empty step; a step uses only the recipe's ingredients, and shares of one add up to no more than
+all of it; `max_minutes` is more than `minutes`; every `ingredient` is a dictionary key; every amount is > 0; no
 `unit` without `amount`; no `vegetarian` tag; a named
 `image` exists in `public/images/`; dictionary units are `g`/`ml`/`pcs`, aisles are from
 the list, `perPiece` > 0, and no name or alias points at two entries.

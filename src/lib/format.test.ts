@@ -33,11 +33,13 @@ import {
 	formatShown,
 	formatShowRecipes,
 	formatSources,
+	formatStepDetails,
 	formatStepNumber,
 	formatSummary,
 	formatText,
 	formatTiming,
 	formatToBuyFor,
+	formatTools,
 	formatTotalTime,
 	formatUnknownRecipe,
 	formatWeekStart,
@@ -269,6 +271,34 @@ describe("format", () => {
 		expect(formatLeft(40, 43)).toBe("40 / 43");
 		expect(formatStepNumber(0)).toBe("1");
 		expect(formatUnknownRecipe("ghost")).toBe("Unknown recipe (ghost)");
+	});
+
+	it("says what a step has beside its text", () => {
+		const text = "Roast.";
+		expect(formatStepDetails({ text })).toBe("");
+		expect(
+			formatStepDetails({
+				text,
+				oven: 200,
+				preparation: "Potatoes",
+				time: { minutes: 35, max_minutes: 40 },
+				until: "golden",
+			}),
+		).toBe("Potatoes · oven 200 °C · 35–40 min · until golden");
+		expect(formatStepDetails({ text, hold: 0 })).toBe("can't wait");
+		expect(formatStepDetails({ text, until: "set", hold: 1440 })).toBe("until set · can wait 24 h");
+		expect(formatStepDetails({ text, time: { minutes: 1.5 } })).toBe("1.5 min");
+		expect(formatStepDetails({ text, time: { minutes: 240 } })).toBe("4 h");
+		expect(formatStepDetails({ text, time: { minutes: 60, max_minutes: 90 } })).toBe("60–90 min");
+		expect(formatStepDetails({ text, time: { minutes: 60, max_minutes: 120 } })).toBe("1–2 h");
+		expect(
+			formatTools(
+				new Map([
+					["pot", 1],
+					["baking_dish", 2],
+				]),
+			),
+		).toBe("pot, 2 baking dishes");
 	});
 
 	it("words the toasts", () => {

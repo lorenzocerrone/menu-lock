@@ -201,6 +201,14 @@ describe("one recipe, for an AI app", () => {
 		expect(showRecipe("fish PIE", undefined, dates, data).text).toContain("Ingredients for 4:");
 	});
 
+	it("has the tools, and what a step says beside its text", () => {
+		const steps = ["Mix.", { text: "Fry.", tools: ["pan"], time: { minutes: 5 }, until: "golden" }];
+		const eggs = fixtureData([recipeFile("eggs", 2, [{ ingredient: "egg" }], { steps })]);
+		expect(showRecipe("eggs", undefined, dates, eggs).text).toContain(
+			"Tools: pan\n\n1. Mix.\n2. Fry. (5 min · until golden)",
+		);
+	});
+
 	it("suggests the ids that are close to one it doesn't know", () => {
 		expect(showRecipe("salmon_pie", undefined, dates, data)).toMatchObject({ failed: true });
 		expect(noSuchRecipe("fish_soup", data)).toContain("Close to it: fish_pie.");

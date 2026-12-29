@@ -18,6 +18,7 @@ import {
 	recipeSchema,
 	VEGETARIAN_TAG,
 } from "./schema";
+import { resolveSteps, type Step } from "./steps";
 import { asideQuantity, resolveUnit, toShopping, type Unit } from "./units";
 
 /** The dictionary, with every name it answers to. */
@@ -66,7 +67,7 @@ export type Recipe = {
 	/** File name in public/images/ (the placeholder when the recipe has none). */
 	image: string;
 	lines: RecipeLine[];
-	steps: string[];
+	steps: Step[];
 	/** Computed: no ingredient from the Meat or Fish aisle. */
 	vegetarian: boolean;
 	/** Computed: prep + cook minutes, `null` when neither is set. */
@@ -234,8 +235,17 @@ function describePath(path: PropertyKey[]): string {
 	return parts.join(", ");
 }
 
+/** For something that can be written in several ways: what is wrong with the way that was tried. */
+function narrowed(issue: z.core.$ZodIssue): z.core.$ZodIssue[] {
+	if (issue.code !== "invalid_union") return [issue];
+	const tried = issue.errors.find((issues) => issues.some(({ path }) => path.length > 0));
+	return (tried ?? []).length === 0
+		? [issue]
+		: (tried ?? []).map((inner) => ({ ...inner, path: [...issue.path, ...inner.path] }));
+}
+
 function zodProblems(where: string, error: z.ZodError): string[] {
-	return error.issues.map((issue) => {
+	return error.issues.flatMap(narrowed).map((issue) => {
 		const at = describePath(issue.path);
 		const what =
 			issue.code === "unrecognized_keys"
@@ -333,7 +343,12 @@ export function resolveRecipe(
 		tags: raw.tags ?? [],
 		image: raw.image ?? PLACEHOLDER_IMAGE,
 		lines,
-		steps: raw.steps,
+		steps: resolveSteps(
+			raw.steps,
+			new Set(raw.ingredients.map(({ ingredient }) => ingredient)),
+			where,
+			problems,
+		),
 		vegetarian,
 		totalTime:
 			raw.prepTime === undefined && raw.cookTime === undefined

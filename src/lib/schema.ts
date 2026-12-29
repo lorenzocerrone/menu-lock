@@ -87,6 +87,88 @@ export const recipeLineSchema = z.strictObject({
 });
 export type RawRecipeLine = z.infer<typeof recipeLineSchema>;
 
+/**
+ * What a step can need that another dish may need at the same time. Not everything in a kitchen
+ * (no knives, no spoons), and not the oven, which a step has with its temperature. It may grow:
+ * an older app leaves out what it doesn't know.
+ */
+export const TOOLS = [
+	"pot",
+	"saucepan",
+	"pan",
+	"griddle",
+	"baking_dish",
+	"baking_tray",
+	"cake_tin",
+	"bowl",
+	"blender",
+	"mixer",
+] as const;
+export type Tool = (typeof TOOLS)[number];
+
+export const stepUseSchema = z.strictObject({
+	ingredient: key.describe("One of the recipe's ingredients."),
+	share: z
+		.number()
+		.gt(0)
+		.lt(1)
+		.optional()
+		.describe("How much of it: 0.5 is half. Absent means all of it."),
+	note: text.optional().describe('What of it, or how: "yolks", "for the top".'),
+});
+
+export const stepTimeSchema = z
+	.strictObject({
+		minutes: z.number().positive().describe("How long, or the least."),
+		max_minutes: z.number().positive().optional().describe('The most: "35 to 40 minutes".'),
+		hands_off: z
+			.literal(true)
+			.optional()
+			.describe("It needs nobody meanwhile, but a look now and then: simmering, baking, chilling."),
+		timer: text.optional().describe('What its timer is called: "Pumpkin".'),
+	})
+	.describe("How long the step takes, when that matters.");
+
+export const stepDetailsSchema = z.strictObject({
+	preparation: text
+		.optional()
+		.describe(
+			'What the step is for, when several things are made for the dish and that can overlap: "Béchamel". Steps of one preparation go in order. A step without one waits for everything before it, and what comes after waits for it.',
+		),
+	text: text.describe("What to do. Best without what the other fields say."),
+	uses: z.array(stepUseSchema).min(1).optional().describe("The ingredients this step needs."),
+	tools: z
+		.array(z.enum(TOOLS))
+		.min(1)
+		.optional()
+		.describe("What is in use during this step. Twice when it takes two."),
+	oven: z
+		.number()
+		.int()
+		.min(30)
+		.max(300)
+		.optional()
+		.describe(
+			"What is in the oven, at this many °C with the fan. The time counts from a hot oven.",
+		),
+	time: stepTimeSchema.optional(),
+	until: text
+		.optional()
+		.describe('How to see that it is done, to be read after "until": "the pumpkin breaks down".'),
+	hold: z
+		.number()
+		.int()
+		.min(0)
+		.optional()
+		.describe(
+			"For how many minutes what this step made can wait and still be good: 0 for a risotto, 1440 for a panna cotta. For the last step of a preparation or of the dish. Absent means not known.",
+		),
+});
+export type StepDetails = z.infer<typeof stepDetailsSchema>;
+
+export const stepSchema = z.union([text, stepDetailsSchema]);
+export type RawStep = z.infer<typeof stepSchema>;
+
 export const recipeSchema = z.strictObject({
 	id: key.describe("Equals the file name. Never changes once published."),
 	title: text,
@@ -99,7 +181,7 @@ export const recipeSchema = z.strictObject({
 	cookTime: z.number().int().min(0).optional().describe("Minutes."),
 	image: text.optional().describe("A file in public/images/. Absent means the shared placeholder."),
 	ingredients: z.array(recipeLineSchema).min(1),
-	steps: z.array(text).min(1),
+	steps: z.array(stepSchema).min(1),
 });
 export type RawRecipe = z.infer<typeof recipeSchema>;
 

@@ -90,8 +90,122 @@
       "minItems": 1,
       "type": "array",
       "items": {
-        "type": "string",
-        "minLength": 1
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "object",
+            "properties": {
+              "preparation": {
+                "description": "What the step is for, when several things are made for the dish and that can overlap: \"Béchamel\". Steps of one preparation go in order. A step without one waits for everything before it, and what comes after waits for it.",
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "description": "What to do. Best without what the other fields say."
+              },
+              "uses": {
+                "description": "The ingredients this step needs.",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "ingredient": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9]+(_[a-z0-9]+)*(-[a-z0-9]{4})?$",
+                      "description": "One of the recipe's ingredients."
+                    },
+                    "share": {
+                      "description": "How much of it: 0.5 is half. Absent means all of it.",
+                      "type": "number",
+                      "exclusiveMinimum": 0,
+                      "exclusiveMaximum": 1
+                    },
+                    "note": {
+                      "description": "What of it, or how: \"yolks\", \"for the top\".",
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": ["ingredient"],
+                  "additionalProperties": false
+                }
+              },
+              "tools": {
+                "description": "What is in use during this step. Twice when it takes two.",
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "pot",
+                    "saucepan",
+                    "pan",
+                    "griddle",
+                    "baking_dish",
+                    "baking_tray",
+                    "cake_tin",
+                    "bowl",
+                    "blender",
+                    "mixer"
+                  ]
+                }
+              },
+              "oven": {
+                "description": "What is in the oven, at this many °C with the fan. The time counts from a hot oven.",
+                "type": "integer",
+                "minimum": 30,
+                "maximum": 300
+              },
+              "time": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "description": "How long, or the least."
+                  },
+                  "max_minutes": {
+                    "description": "The most: \"35 to 40 minutes\".",
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "hands_off": {
+                    "description": "It needs nobody meanwhile, but a look now and then: simmering, baking, chilling.",
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "timer": {
+                    "description": "What its timer is called: \"Pumpkin\".",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["minutes"],
+                "additionalProperties": false,
+                "description": "How long the step takes, when that matters."
+              },
+              "until": {
+                "description": "How to see that it is done, to be read after \"until\": \"the pumpkin breaks down\".",
+                "type": "string",
+                "minLength": 1
+              },
+              "hold": {
+                "description": "For how many minutes what this step made can wait and still be good: 0 for a risotto, 1440 for a panna cotta. For the last step of a preparation or of the dish. Absent means not known.",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": ["text"],
+            "additionalProperties": false
+          }
+        ]
       }
     }
   },

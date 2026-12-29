@@ -59,7 +59,7 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  people (who belongs to the household),
                  readShared (what the server stored, leaving out only what can't be read),
                  own (the household's own recipes, laid over the shared ones), recipeChanges (changing
-                 one for good, its history, going back),
+                 one for good, its history, going back), steps (a recipe's steps and their details),
                  format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA). Only what starts the app or the
                  server reads it (src/state/app.ts, worker/handle.ts, worker/household.ts)
