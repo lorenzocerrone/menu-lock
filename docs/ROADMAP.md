@@ -12,8 +12,8 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
 the rest waits until a later step needs it. A, B, C, P, E and the names of D are done.
-**Now: G and M**, both built; then the small part of S that is left to do (see there), then F
-(the user, 2026-12-29). Several households wait until someone
+**Now: G and M**, both built; then the small part of S that is left to do (see there), cooking mode
+(K, designed but not started), then F (the user, 2026-12-29). Several households wait until someone
 wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
@@ -27,8 +27,9 @@ wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 | E. Household recipes   | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
 | G. Groceries by Claude | Tools to read the grocery list, and to add and remove items     | "Put milk on the list", said to Claude, shows on both phones            |
 | M. One meal by Claude  | A tool to change an ingredient in one planned meal              | "No onion on Thursday" changes that meal, and not the recipe            |
+| K. Cooking mode        | One step at a time on a big screen, run by hand or by Claude    | "Next step", said to Claude on a phone, moves the tablet                |
 | F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
-| Later                  | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
+| Later                  | Buying suggestions, prices and receipts, spending               |                                                                         |
 
 S came first because the steps after it store more, and can lose more; the user then found
 the rest of it not essential for now (2026-12-27). A is next because it
@@ -38,6 +39,7 @@ C needs none of the others. P came up when
 the user tried to plan through Claude (issue #26). Only the names of D come before E, because
 an edit records who made it. G and M came from comparing Claude's tools with what a person can do
 in the app (2026-12-29); they are small and change nothing stored, so they go before F.
+The user then put K between M and F (2026-12-29).
 
 ## Starting a step
 
@@ -503,6 +505,62 @@ add, put back.
   named it and nothing in the dictionary is the same thing.
 - **Amounts are for the servings planned**: "300 g on Thursday" is what is on the table on Thursday.
 
+## K. Cooking mode
+
+Designed with the user on 2026-12-29, not started. The mock-up, which can be clicked through:
+[Cooking mode for menu.lock](https://claude.ai/artifact/WvJDCUMCeEXVVHFiLr8Svj) (private to the user).
+
+**Decided by the user** (2026-12-29)
+
+- **The app is on a tablet or a computer, and Claude on the phone.** So the screen shows the step, and
+  is designed for that size first. It works on a phone too.
+- **One step fills the screen**, with only the ingredients of that step.
+- **One dish at a time.** Several at once is for later, and what is stored must leave room for it.
+- **A timer never starts by itself, and is quick to change**: a minute more or less with one tap, before
+  it starts, while it runs and when it is done.
+- **It opens from a "Cook" button on the recipe's page.** Opened from a planned meal, it has that meal's
+  servings and changes.
+- **A forgotten session ends** at the end of the next day, or when another dish is started.
+- **Steps and timers work offline**, like the plan. Claude needs a connection.
+- **It comes after M and before F.**
+
+**Proposed**, in the mock-up or beside it; to confirm when the step starts
+
+- **A cooking session is the household's**, like the plan: the recipe, the planned meal it is for (with
+  its servings and changes), the step, and the timers by name with the time they end. A tap and a tool
+  make the same change, and every screen follows.
+- **It opens with everything to get out.** A tap on the progress bar shows all the steps, to jump to one.
+- **A step is plain text, as now, or text with details**: the ingredients it uses (all of it, or a share:
+  "half the butter"), minutes (a range is allowed) with a name for the timer, and what to look for ("until
+  the pumpkin breaks down"). Not now: equipment, and which steps can overlap.
+- **Plain-text steps work too**, without ingredients or a timer.
+- **Tools**: `start_cooking`, `get_cooking`, `go_to_step`, `set_timer`, `finish_cooking`. They name what
+  it becomes ("step 5", "4 minutes left"), never "next" or "2 more", so that a repeated call does
+  nothing. Answers can be read aloud: the step with its amounts, and the timers.
+
+**To get right**
+
+- **An older app must not lose a recipe.** It takes only text for a step (`lenientRecipe` in
+  `src/lib/own.ts`), and leaves a household's recipe out otherwise. So reading the new steps goes live
+  first, and nothing writes one until later.
+- **`change_recipe` takes the whole recipe back**: the details of the steps must be in what it gives and
+  takes, and an ingredient that is swapped or left out must be so in the steps too.
+- **A recipe changed while it is cooked** may have other steps.
+- **Timers**: store when they end. A page rings only while it is open, so keep the screen on (the Screen
+  Wake Lock works in home screen apps since iOS 18.4). Claude can't speak up when one ends.
+- **The recipes need editing, not only converting**: many steps hold several actions or two times, and
+  some leave one out (the risottos add hot broth that no step heats). The user reviews each.
+- The `add-recipe` skill and the `add_recipe` tool must write the new steps.
+
+**Pull requests**, as proposed: 1. reading steps with details; 2. the session and its screen; 3. the
+tools; 4. the recipes, a few at a time, with the skill and `add_recipe`.
+
+**Open questions**
+
+- Does Claude's voice mode use these tools well enough? Try it first: have it read out a recipe with
+  `get_recipe`, step by step.
+- Do other screens say that something is cooking?
+
 ## F. Likes and sorting
 
 - **A heart, on or off, per person** (the user wants it very simple). Something finer can
@@ -605,20 +663,14 @@ reasons.
   go in the database, with date and shop.
 - **Spending view.** One screen. Per-item charts can follow.
 
-## Cooking track (on hold)
+## Cooking, later
 
-The user has no clear picture of it yet, and wants the app to feel like one thing first.
+Cooking mode itself is step K. After it:
 
-- **Simple cooking mode** works with today's plain-text steps: large text, tap or swipe.
-- **Richer steps.** A step is plain text or text with details: minutes (a range is
-  allowed), hands-on or waiting, equipment, and the step it follows if not the one before.
-  Some steps hold two times ("bake 35–40 minutes and rest for 10") and must be split.
-  Update the `add-recipe` skill, then convert the recipes with a review of each.
-- **Timers** need the richer steps. iPhones may pause a web page when locked, so save the
-  end time and show the right state on return; don't promise a sound while locked.
-- **Meal scheduler**, last: several recipes worked backward from the time to eat.
-  Hands-on steps can't overlap, two oven temperatures give a warning, and a late step
-  moves the rest.
+- **Several dishes at once**: each with its own step, timers together.
+- **Meal scheduler**, last: several recipes worked backward from the time to eat. It needs to know which
+  steps are hands-on and which only wait. Hands-on steps can't overlap, two oven temperatures give a
+  warning, and a late step moves the rest.
 
 ## Left out
 
