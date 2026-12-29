@@ -27,7 +27,7 @@ wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 | E. Household recipes   | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
 | G. Groceries by Claude | Tools to read the grocery list, and to add and remove items     | "Put milk on the list", said to Claude, shows on both phones            |
 | M. One meal by Claude  | A tool to change an ingredient in one planned meal              | "No onion on Thursday" changes that meal, and not the recipe            |
-| K. Cooking mode        | One step at a time on a big screen, run by hand or by Claude    | "Next step", said to Claude on a phone, moves the tablet                |
+| K. Cooking mode        | One step at a time on a big screen, run by hand or by Claude    | "Done", said to Claude on a phone, moves the tablet                     |
 | F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
 | Later                  | Buying suggestions, prices and receipts, spending               |                                                                         |
 
@@ -523,7 +523,9 @@ Designed with the user on 2026-12-29. Made: steps with details, Claude's recipe 
 
 - **The app is on a tablet or a computer, and Claude on the phone.** So the screen shows the step, and
   is designed for that size first. It works on a phone too.
-- **One step fills the screen**, with only the ingredients of that step.
+- **The steps are a tree** (the user, after trying it): cards for what can be done now on a phone, a map beside one
+  large step on a wide screen. Before that, one step filled the screen, with Next and Back.
+- **Done instead of Next**: each step is marked by itself, in any order the tree allows.
 - **One dish at a time.** Several at once is for later, and what is stored must leave room for it.
 - **A timer never starts by itself, and is quick to change**: a minute more or less with one tap, before
   it starts, while it runs and when it is done.
@@ -538,20 +540,20 @@ Designed with the user on 2026-12-29. Made: steps with details, Claude's recipe 
 - **The checks are not strict about steps**: only what can't be right is refused. How to write a good one
   is advice, in the `add-recipe` skill.
 - **A cooking session is the household's**, like the plan: the recipe, the planned meal it is for (with
-  its servings and changes), the step, and the timers by name with the time they end. A tap and a tool
+  its servings and changes), the steps that are done, and the timers by name with the time they end. A tap and a tool
   make the same change, and every screen follows.
-- **Other screens show a thin strip**, "Risotto · step 3 · 4:10 left", that leads back to it.
+- **Other screens show a thin strip**, "Risotto · 3 of 10 done · 4:10 left", that leads back to it.
 - **A finished timer rings until it is tapped**, only where the cooking screen is open. One tap mutes the
   sound there; the strip and the screen still show it.
-- **First the steps in their written order.** Saying when to start a preparation comes after the basics
+- **Saying when to start a preparation** comes after the basics
   work in the kitchen, and can be switched off with one tap.
 
 **Proposed**, in the mock-up or beside it
 
-- **It opens with everything to get out.** A tap on the progress bar shows all the steps, to jump to one.
+- **It opens with everything to get out**, and that list can be opened again.
 - **Plain-text steps work too**, without ingredients or a timer.
-- **Tools** (made): `start_cooking`, `get_cooking`, `go_to_step`, `set_timer`, `stop_timer`, `finish_cooking`. They name what
-  it becomes ("step 5", "4 minutes left"), never "next" or "2 more", so that a repeated call does
+- **Tools** (made): `start_cooking`, `get_cooking`, `mark_step`, `set_timer`, `stop_timer`, `finish_cooking`. They name what
+  it becomes ("step 5 is done", "4 minutes left"), never "next" or "2 more", so that a repeated call does
   nothing. Answers can be read aloud: the step with its amounts, and the timers.
 
 **A step** is plain text, or text with details, all optional: the ingredients it uses (a share of one, not

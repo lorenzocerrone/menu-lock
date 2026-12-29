@@ -49,7 +49,7 @@ const PLAN = JSON.stringify({
 	},
 });
 
-/** The lasagna is being cooked, at this step. The first timer is done, the other runs. */
+/** The lasagna is being cooked, from this step on; at the ragù, the béchamel is further. */
 const cooking = (step: number) =>
 	JSON.stringify({
 		...JSON.parse(PLAN),
@@ -59,13 +59,14 @@ const cooking = (step: number) =>
 			recipe: "lasagna",
 			servings: 6,
 			step,
+			...(step === 5 ? { ahead: [6] } : {}),
 			timers:
-				step === 0
-					? []
-					: [
-							{ name: "Ragù", ends: Date.now() + 200 * 60_000 },
-							{ name: "Broth", ends: Date.now() - 5_000 },
-						],
+				step === 5
+					? [
+							{ name: "Ragù", ends: Date.now() + 67 * 60_000 },
+							{ name: "Roux", ends: Date.now() - 5_000 },
+						]
+					: [],
 		},
 	});
 
@@ -138,9 +139,11 @@ const SCREENS = [
 	{ name: "grocery-empty", hash: "#/grocery" },
 	{ name: "cook-nothing", hash: "#/cook" },
 	{ name: "cook-get-out", hash: "#/cook", cooking: 0 },
-	{ name: "cook-step", hash: "#/cook", cooking: 8 },
-	{ name: "cook-steps", hash: "#/cook", cooking: 8, open: /^See all steps/ },
-	{ name: "cook-elsewhere", hash: "#/", cooking: 8 },
+	{ name: "cook-first", hash: "#/cook", cooking: 1 },
+	{ name: "cook-steps", hash: "#/cook", cooking: 5 },
+	{ name: "cook-later", hash: "#/cook", cooking: 5, open: /^Whisk in the warm milk/ },
+	{ name: "cook-meet", hash: "#/cook", cooking: 10 },
+	{ name: "cook-elsewhere", hash: "#/", cooking: 5 },
 	{ name: "not-found", hash: "#/shopping" },
 ];
 

@@ -526,7 +526,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "get_cooking",
 			title: "See what is being cooked",
 			description:
-				"Shows the dish the household is cooking right now in menu.lock: the step it is at with its ingredients and amounts, the timers with the time left, and the next step. Someone may also move on by tapping the screen in the kitchen, so look here before you go by where you think it is. Answer briefly: the person is cooking, and may be listening instead of reading. Give amounts and times as they are here; don't work them out from the recipe.",
+				'Shows the dish the household is cooking right now in menu.lock: the steps that can be done now, with their ingredients and amounts, the timers with the time left, and what comes later and what it waits for. Several steps may be possible at once: a sauce can simmer while something else is prepared. Use it for "what can I do now?", and before you go by where you think it is, as someone may also tap the screen in the kitchen. Answer briefly: the person is cooking, and may be listening instead of reading. When several steps are possible, name them in a few words each and suggest one. Give amounts and times as they are here; don\'t work them out from the recipe.',
 			input: z.strictObject({
 				all_steps: z
 					.boolean()
@@ -543,7 +543,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "start_cooking",
 			title: "Start cooking",
 			description:
-				"Opens a recipe in menu.lock's cooking mode, on every screen of the household, so that the person can follow it step by step with you and without touching anything. Do it straight away when the person wants to cook. It begins with what to get out; go_to_step 1 when they are ready. Give the planned meal's id from get_week when it is one, so that its servings and changed ingredients count; with only a recipe, today's meal of it is used if there is one. The household cooks one dish at a time.",
+				"Opens a recipe in menu.lock's cooking mode, on every screen of the household, so that the person can follow it step by step with you and without touching anything. Do it straight away when the person wants to cook. It begins with what to get out; mark_step 0 as done when they have it. Give the planned meal's id from get_week when it is one, so that its servings and changed ingredients count; with only a recipe, today's meal of it is used if there is one. The household cooks one dish at a time.",
 			input: z.strictObject({
 				meal: z.string().optional().describe("The planned meal's id, from get_week"),
 				recipe: z.string().optional().describe("Or the recipe's id, from search_recipes"),
@@ -557,21 +557,27 @@ function toolsFor(recipes: Recipes): Tool[] {
 			run: (wish, household, today) => household.cook({ do: "start", ...wish }, today),
 		}),
 		tool({
-			name: "go_to_step",
-			title: "Go to a step",
+			name: "mark_step",
+			title: "Mark a step as done",
 			description:
-				'Shows a step of the dish being cooked on every screen, and gives it to you to read out: what to do, with the amounts. For "next" give the number after the one it is at, and for "back" the one before; look with get_cooking if you aren\'t sure where it is. Read out what to do and the amounts in a sentence or two, and offer the timer if the step has one. It starts no timer.',
+				'Says that a step of the dish being cooked is done, on every screen, and with it that its timer is no longer needed. The answer has what can be done now, to read out in a sentence or two: what to do and the amounts, and offer the timer if the step has one. "Next" or "done" means the step the person is busy with: when several are going on or could be meant and you can\'t tell which, ask. Only mark what the person says is done, never because a timer ended. done: false opens a step again, and those that needed it.',
 			input: z.strictObject({
-				step: z.number().int().min(0).describe("The step's number; 0 is getting everything out"),
+				step: z
+					.number()
+					.int()
+					.min(0)
+					.max(1000)
+					.describe("The step's number, from get_cooking; 0 is getting everything out"),
+				done: z.boolean().default(true).describe("false: it isn't done after all"),
 			}),
 			annotations: ADDS,
-			run: ({ step }, household, today) => household.cook({ do: "goTo", step }, today),
+			run: ({ step, done }, household, today) => household.cook({ do: "mark", step, done }, today),
 		}),
 		tool({
 			name: "set_timer",
 			title: "Start or change a timer",
 			description:
-				"Starts a timer of the dish being cooked, or gives a running one another time. It shows on every screen and rings on the one in the kitchen; you can't tell the person when it ends. Only when the person asks for it or agrees: a timer never starts by itself. A step's timer waits for the steps it needs: when one of those is ready early, stop its timer first, if the person says it is ready. With nothing given it starts the timer of the current step. For \"2 more minutes\", look with get_cooking how much is left and give the new total.",
+				"Starts a timer of the dish being cooked, or gives a running one another time. It shows on every screen and rings on the one in the kitchen; you can't tell the person when it ends. Only when the person asks for it or agrees: a timer never starts by itself. A step's timer can only start when the steps it needs are done. With nothing given it starts the timer of the step that can be started, if there is only one. For \"2 more minutes\", look with get_cooking how much is left and give the new total.",
 			input: z.strictObject({
 				name: z
 					.string()
@@ -579,9 +585,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 					.min(1)
 					.max(60)
 					.optional()
-					.describe(
-						'Which one, such as "Rice" or "step 6"; the current step\'s if absent. A new name makes a new timer',
-					),
+					.describe('Which one, such as "Rice" or "step 6". A new name makes a new timer'),
 				minutes: z
 					.number()
 					.positive()
@@ -598,7 +602,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "stop_timer",
 			title: "Stop a timer",
 			description:
-				"Takes a timer of the dish being cooked away on every screen, and with it the ringing when it is done.",
+				"Takes a timer of the dish being cooked away on every screen, and with it the ringing when it is done. The step stays open: when it is done, mark_step does both.",
 			input: z.strictObject({
 				name: z.string().trim().min(1).max(60).describe("Its name, from get_cooking"),
 			}),
@@ -609,7 +613,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "finish_cooking",
 			title: "Finish cooking",
 			description:
-				"Ends cooking mode on every screen, with its timers. When the person says that the dish is ready or that they stop. If it isn't at the last step, or a timer is running, and they didn't clearly say so, ask first. The plan stays as it is.",
+				"Ends cooking mode on every screen, with its timers. When the person says that the dish is ready or that they stop. If steps are left, or a timer is running, and they didn't clearly say so, ask first. The plan stays as it is.",
 			input: z.strictObject({}),
 			annotations: CHANGES,
 			run: (_, household, today) => household.cook({ do: "finish" }, today),

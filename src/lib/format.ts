@@ -4,7 +4,7 @@
  */
 
 import type { PlannedLine } from "./changes";
-import { isDone, type StepLine, type Timer } from "./cooking";
+import { type CookingView, isDone, type StepLine, type StepNow, type Timer } from "./cooking";
 import type { Dictionary, Recipe, RecipeLine } from "./data";
 import { daysUntil, type IsoDate, MONTH_SHORT, WEEKDAY_SHORT, weekday, ymd } from "./dates";
 import type { GroceryAisle, GroceryLine } from "./grocery";
@@ -504,9 +504,22 @@ export function formatSpokenTime(ms: number): string {
 	return parts.filter(Boolean).join(" ") || "0 s";
 }
 
-/** In place of that button: "Waits for: Ragù, Warm the milk". */
-export function formatWaitsFor(timers: readonly Timer[]): string {
-	return `Waits for: ${timers.map(({ name }) => name).join(", ")}`;
+/** Of a step that can't be done yet: "Waits for: Add the passata, Warm the milk". */
+export function formatWaitsFor(names: readonly string[]): string {
+	return `Waits for: ${names.join(", ")}`;
+}
+
+/** How far a preparation or a dish is: "4 of 5 done". */
+export function formatDoneOf(steps: readonly Pick<StepNow, "state">[]): string {
+	return `${steps.filter(({ state }) => state === "done").length} of ${steps.length} done`;
+}
+
+/** Under a step in the tree: "✓", the time left, "Ready · 3 min", "10 min". */
+export function formatStepState({ state, step, timer }: StepNow, now: number): string {
+	if (state === "done") return "✓";
+	if (timer) return formatClock(timer.ends - now);
+	const time = step.time ? formatMinutes(step.time.minutes, step.time.max_minutes) : "";
+	return [state === "ready" ? "Ready" : "", time].filter(Boolean).join(" · ");
 }
 
 /** The button that starts a timer: "Start 18:00". */
@@ -530,9 +543,18 @@ export function formatStepSetup({ oven, time, tools = [] }: Step): string {
 		.join(" · ");
 }
 
-/** The dish being cooked, on other screens: "Lasagna · step 3". */
-export function formatCookingAt(title: string, step: number): string {
-	return `${title} · ${step === 0 ? "getting ready" : `step ${step}`}`;
+/** The same on a card, with its number: "Step 7 · 3 min · saucepan". */
+export function formatStepCard(number: number, step: Step): string {
+	return [`Step ${number}`, formatStepSetup(step)].filter(Boolean).join(" · ");
+}
+
+/** The dish being cooked, on other screens: "Lasagna · 4 of 12 done". */
+export function formatCookingAt({
+	recipe,
+	gettingOut,
+	steps,
+}: Pick<CookingView, "recipe" | "gettingOut" | "steps">): string {
+	return `${recipe.title} · ${gettingOut ? "getting ready" : formatDoneOf(steps)}`;
 }
 
 /** With it, the timer that matters most: one that is done, or else the first that will be. */

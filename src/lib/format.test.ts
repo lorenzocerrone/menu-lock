@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { StepNow } from "./cooking";
 import { addDays } from "./dates";
 import { fixtureData, recipeFile } from "./fixtures";
 import {
@@ -38,10 +39,12 @@ import {
 	formatShowRecipes,
 	formatSources,
 	formatStartTimer,
+	formatStepCard,
 	formatStepDetails,
 	formatStepNumber,
 	formatStepOf,
 	formatStepSetup,
+	formatStepState,
 	formatSummary,
 	formatText,
 	formatTiming,
@@ -452,22 +455,39 @@ describe("cooking", () => {
 		expect(formatStartTimer(18)).toBe("Start 18:00");
 	});
 
-	it("other screens show the dish, its step and the timer that is first", () => {
+	const step = (state: StepNow["state"]): StepNow => ({
+		number: 1,
+		step: { text: "x", time: { minutes: 5 } },
+		name: "x",
+		state,
+		waitsFor: [],
+	});
+
+	it("other screens show the dish, how far it is and the timer that is first", () => {
 		const timers = [
 			{ name: "Broth", ends: 10 * min },
 			{ name: "Rice", ends: 5 * min },
 		];
-		expect(formatCookingAt("Risotto", 0)).toBe("Risotto · getting ready");
-		expect(formatCookingAt("Risotto", 3)).toBe("Risotto · step 3");
+		const view = { recipe: { title: "Risotto" }, steps: [step("done"), step("ready")] };
+		const at = (gettingOut: boolean) =>
+			formatCookingAt({ ...view, gettingOut } as unknown as Parameters<typeof formatCookingAt>[0]);
+		expect(at(true)).toBe("Risotto · getting ready");
+		expect(at(false)).toBe("Risotto · 1 of 2 done");
 		expect(formatNextTimer([], 0)).toBeNull();
 		expect(formatNextTimer(timers, min)).toEqual({ name: "Rice", left: "4:00 left" });
 		expect(formatNextTimer(timers, 6 * min)).toEqual({ name: "Rice", left: "is done" });
 	});
 
-	it("a step says which timers it waits for", () => {
-		const timers = ["Ragù", "Warm the milk"].map((name) => ({ name, ends: 0 }));
-		expect(formatWaitsFor(timers.slice(0, 1))).toBe("Waits for: Ragù");
-		expect(formatWaitsFor(timers)).toBe("Waits for: Ragù, Warm the milk");
+	it("a step in the tree says how it is", () => {
+		expect(formatWaitsFor(["Simmer", "Warm the milk"])).toBe("Waits for: Simmer, Warm the milk");
+		expect(formatStepState(step("done"), 0)).toBe("✓");
+		expect(formatStepState(step("ready"), 0)).toBe("Ready · 5 min");
+		expect(formatStepState(step("waits"), 0)).toBe("5 min");
+		const timer = { name: "Rice", ends: 4 * min };
+		expect(formatStepState({ ...step("going"), timer }, 0)).toBe("4:00");
+		expect(formatStepCard(7, { text: "x", time: { minutes: 3 }, tools: ["saucepan"] })).toBe(
+			"Step 7 · 3 min · saucepan",
+		);
 	});
 
 	it("a step says where it is and what it takes", () => {

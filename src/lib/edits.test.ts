@@ -61,6 +61,7 @@ const EVERY: { [K in Edit["do"]]: Extract<Edit, { do: K }> } = {
 	unbuy: { do: "unbuy", ids: ["p1"] },
 	cook: { do: "cook", cooking: { ...cooking, id: "c2", recipe: "soup" } },
 	goToStep: { do: "goToStep", id: "c1", step: 3 },
+	markStep: { do: "markStep", id: "c1", step: 4, done: true },
 	setTimer: { do: "setTimer", id: "c1", timer: { name: "Rice", ends: 2000 } },
 	clearTimer: { do: "clearTimer", id: "c1", name: "Rice" },
 	finishCooking: { do: "finishCooking", id: "c1" },

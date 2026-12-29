@@ -73,3 +73,26 @@ export function neededFor(steps: readonly Step[], number: number): number[] {
 			!preparation || !step.preparation || step.preparation === preparation ? [i + 1] : [],
 		);
 }
+
+/** Steps in order, one after the other. `preparation`: what they make; without one, where all meet. */
+export type Lane = { preparation?: string; steps: number[] };
+
+/**
+ * The steps, by number, as they are drawn: stages one after the other, each with the preparations
+ * that can overlap side by side. It says the same as `neededFor`: a stage waits for all before it.
+ */
+export function treeOf(steps: readonly Step[]): Lane[][] {
+	const stages: Lane[][] = [];
+	steps.forEach(({ preparation }, i) => {
+		const lanes = stages.at(-1);
+		const meet = lanes?.[0]?.preparation === undefined;
+		if (!lanes || meet !== (preparation === undefined)) {
+			stages.push([{ ...(preparation === undefined ? {} : { preparation }), steps: [i + 1] }]);
+			return;
+		}
+		const lane = lanes.find((one) => one.preparation === preparation);
+		if (lane) lane.steps.push(i + 1);
+		else lanes.push({ preparation: preparation as string, steps: [i + 1] });
+	});
+	return stages;
+}

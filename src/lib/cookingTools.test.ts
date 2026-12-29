@@ -68,13 +68,16 @@ describe("cooking with an AI app", () => {
 			expect(text).toBe(
 				[
 					"Started. It has the changes of the planned meal.\n",
-					"SOUP, serves 4\n",
-					"Not at the first step yet: getting everything out.",
+					"SOUP, serves 4. 0 of 3 done.\n",
+					"Not started yet: getting everything out.",
 					"Have ready: pot",
 					"- Milk 800 ml",
 					"Left out: Onion\n",
 					"No timers.\n",
-					"Next is step 1: Fry.",
+					"Can be started first: step 1, Fry\n",
+					"Later:",
+					"- step 2, Pour it. Waits for: Fry",
+					"- step 3, Serve. Waits for: Pour it",
 				].join("\n"),
 			);
 		}
@@ -83,7 +86,7 @@ describe("cooking with an AI app", () => {
 	it("starts nothing twice, and another dish only when told to", () => {
 		const k = kitchen();
 		k.ask({ do: "start", recipe: "soup" });
-		k.ask({ do: "goTo", step: 2 });
+		k.ask({ do: "mark", step: 1, done: true });
 		expect(k.ask({ do: "start", recipe: "soup", replace: true })).toMatchObject({ edits: 0 });
 		const other = k.ask({ do: "start", recipe: "cake" });
 		expect(other).toMatchObject({ edits: 0, failed: true });
@@ -98,70 +101,80 @@ describe("cooking with an AI app", () => {
 			expect(k.ask({ do: "start", ...wish })).toMatchObject({ edits: 0, failed: true });
 	});
 
-	it("goes to a step and gives it to read out, with its amounts", () => {
+	it("marks a step, and gives what can be done now to read out, with its amounts", () => {
 		const k = kitchen();
 		k.ask({ do: "start", recipe: "soup", servings: 4 });
-		expect(k.ask({ do: "goTo", step: 2 }).text).toBe(
+		expect(k.ask({ do: "mark", step: 0, done: true }).text).toContain(
+			"Now, in any order:\n\nStep 1 of 3. Fry.\nUses Onion, chopped: 4",
+		);
+		expect(k.ask({ do: "mark", step: 0, done: true })).toMatchObject({ edits: 0 });
+		expect(k.ask({ do: "mark", step: 1, done: true }).text).toBe(
 			[
-				"Moved from getting everything out.\n",
-				"SOUP, serves 4\n",
+				"Done: step 1, Fry.\n",
+				"SOUP, serves 4. 1 of 3 done.\n",
+				"No timers.\n",
+				"Now, in any order:\n",
 				"Step 2 of 3 · Broth. Pour it in and simmer.",
 				"Until it is thick.",
 				"Uses Milk: 400 ml",
-				"20–25 min",
-				'Its timer is called "Soup".\n',
-				"No timers.\n",
-				"Next is step 3: Serve.",
+				"20–25 min\n",
+				"Later:",
+				"- step 3, Serve. Waits for: Pour it",
 			].join("\n"),
 		);
-		expect(k.ask({ do: "goTo", step: 2 })).toMatchObject({ edits: 0 });
-		expect(k.ask({ do: "goTo", step: 4 })).toMatchObject({ edits: 0, failed: true });
-		expect(k.ask({ do: "goTo", step: 3 }).text).toContain("This is the last step.");
-		expect(k.see(true)).toContain("Step 1 of 3. Fry.\nUses Onion, chopped: 4");
+		expect(k.ask({ do: "mark", step: 1, done: true })).toMatchObject({ edits: 0 });
+		expect(k.ask({ do: "mark", step: 4, done: true })).toMatchObject({ edits: 0, failed: true });
+		const early = k.ask({ do: "mark", step: 3, done: true });
+		expect(early).toMatchObject({ edits: 0, failed: true });
+		expect(early.text).toContain("Waits for: Pour it");
+		expect(k.see(true)).toContain("Step 1 of 3. Fry.\nUses Onion, chopped: 4\n5 min · pot\nDone.");
+		k.ask({ do: "mark", step: 2, done: true });
+		expect(k.ask({ do: "mark", step: 3, done: true }).text).toContain("Every step is done.");
+		expect(k.ask({ do: "mark", step: 1, done: false }).text).toContain("Not done after all");
+		expect(k.cooking()).toMatchObject({ step: 1 });
+		expect(k.cooking()?.ahead).toBeUndefined();
 	});
 
 	it("starts the step's own timer, changes it, and stops it", () => {
 		const k = kitchen();
 		k.ask({ do: "start", recipe: "soup" });
+		// Straight away: then everything is out.
+		expect(k.ask({ do: "setTimer" }).text).toBe("Started: Fry. Timers: Fry, 5 min left");
+		expect(k.cooking()).toMatchObject({ step: 1 });
+		k.ask({ do: "mark", step: 1, done: true });
+		expect(k.cooking()?.timers).toEqual([]);
+		expect(k.ask({ do: "setTimer", name: "pour it" }).text).toBe(
+			"Started: Soup. Timers: Soup, 20 min left",
+		);
+		expect(k.ask({ do: "setTimer", name: "Step 2" }).text).toContain("Already running.");
 		expect(k.ask({ do: "setTimer" })).toMatchObject({ edits: 0, failed: true });
-		k.ask({ do: "goTo", step: 2 });
-		expect(k.ask({ do: "setTimer" }).text).toBe("Started: Soup. Timers: Soup, 20 min left");
-		expect(k.ask({ do: "setTimer" }).text).toBe("Already running. Timers: Soup, 20 min left");
 		k.at.now += 5 * MIN;
-		expect(k.ask({ do: "setTimer", name: "soup", minutes: 17.5 }).text).toBe(
+		expect(k.ask({ do: "setTimer", minutes: 17.5 }).text).toBe(
 			"Changed: Soup. Timers: Soup, 17 min 30 s left",
 		);
-		k.ask({ do: "setTimer", name: "step 1" });
 		expect(k.ask({ do: "setTimer", name: "Pasta" })).toMatchObject({ edits: 0, failed: true });
-		k.ask({ do: "setTimer", name: "Pasta", minutes: 9 });
+		k.ask({ do: "setTimer", name: "Pasta", minutes: 5 });
 		k.at.now += 6 * MIN;
-		expect(k.see()).toContain(
-			"Timers: Soup, 11 min 30 s left; Fry is done, 1 min ago; Pasta, 3 min left",
-		);
-		expect(k.ask({ do: "stopTimer", name: "STEP 1" }).text).toContain("Stopped: Fry.");
-		expect(k.ask({ do: "stopTimer", name: "Step 1" })).toMatchObject({ edits: 0 });
+		expect(k.see()).toContain("Timers: Soup, 11 min 30 s left; Pasta is done, 1 min ago");
+		expect(k.see()).toContain('Going on, with the timer "Soup".');
+		expect(k.ask({ do: "stopTimer", name: "STEP 2" }).text).toContain("Stopped: Soup.");
+		expect(k.ask({ do: "stopTimer", name: "Step 2" })).toMatchObject({ edits: 0 });
 	});
 
-	it("starts no timer before the steps it needs are done", () => {
+	it("starts no timer of a step that can't be done yet, or is done", () => {
 		const k = kitchen();
 		k.ask({ do: "start", recipe: "soup" });
-		k.ask({ do: "goTo", step: 1 });
 		const early = k.ask({ do: "setTimer", name: "Soup" });
 		expect(early).toMatchObject({ edits: 0, failed: true });
-		expect(early.text).toContain("step 2 needs step 1 first, and the cooking is at step 1");
-		k.ask({ do: "setTimer" });
-		expect(k.ask({ do: "goTo", step: 2 }).text).toContain(
-			"Waits for: Fry. Not to be started before.",
-		);
-		expect(k.ask({ do: "setTimer" })).toMatchObject({ edits: 0, failed: true });
-		k.ask({ do: "stopTimer", name: "Step 1" });
-		expect(k.ask({ do: "setTimer" }).text).toContain("Started: Soup");
+		expect(early.text).toContain("step 2, Pour it, can't be done yet. Waits for: Fry");
+		k.ask({ do: "mark", step: 1, done: true });
+		expect(k.ask({ do: "setTimer", name: "step 1" })).toMatchObject({ edits: 0, failed: true });
 	});
 
 	it("finishes, and then nothing is being cooked", () => {
 		const k = kitchen();
 		expect(k.see()).toContain("Nothing is being cooked");
-		expect(k.ask({ do: "goTo", step: 1 })).toMatchObject({ edits: 0, failed: true });
+		expect(k.ask({ do: "mark", step: 1, done: true })).toMatchObject({ edits: 0, failed: true });
 		k.ask({ do: "start", recipe: "soup" });
 		expect(k.ask({ do: "finish" }).text).toContain("Finished: SOUP");
 		expect(k.cooking()).toBeUndefined();

@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 import { withChange, withoutChange } from "./changes";
-import { type Cooking, type Timer, withoutTimer, withTimer } from "./cooking";
+import { type Cooking, type Timer, withMarked, withoutTimer, withStep, withTimer } from "./cooking";
 import { type IsoDate, isIsoDate } from "./dates";
 import {
 	addExtra,
@@ -72,8 +72,9 @@ export type Edit =
 	| { do: "unbuy"; ids: string[] }
 	/** Cook this, in place of anything else that is being cooked. */
 	| { do: "cook"; cooking: Cooking }
-	/** Of what is being cooked, if it is still the one with this id: the step it is at, a timer, the end. */
+	/** Of what is being cooked, if it is still the one with this id: the step it is at, one that is done or isn't, a timer, the end. */
 	| { do: "goToStep"; id: EntryId; step: number }
+	| { do: "markStep"; id: EntryId; step: number; done: boolean }
 	| { do: "setTimer"; id: EntryId; timer: Timer }
 	| { do: "clearTimer"; id: EntryId; name: string }
 	| { do: "finishCooking"; id: EntryId };
@@ -143,6 +144,7 @@ export const cookingSchema = z.object({
 	meal: id.exactOptional(),
 	servings,
 	step,
+	ahead: z.array(step).max(1000).exactOptional(),
 	timers: z.array(timer).max(100),
 }) satisfies z.ZodType<Cooking>;
 
@@ -185,6 +187,7 @@ export const editSchema = z.discriminatedUnion("do", [
 	z.object({ do: z.literal("unbuy"), ids: z.array(id) }),
 	z.object({ do: z.literal("cook"), cooking: cookingSchema }),
 	z.object({ do: z.literal("goToStep"), id, step }),
+	z.object({ do: z.literal("markStep"), id, step: step.min(1).max(1000), done: z.boolean() }),
 	z.object({ do: z.literal("setTimer"), id, timer }),
 	z.object({ do: z.literal("clearTimer"), id, name: text }),
 	z.object({ do: z.literal("finishCooking"), id }),
@@ -207,7 +210,9 @@ function editCooking(cooking: Cooking | undefined, edit: Edit): Cooking | undefi
 	if (!cooking || !("id" in edit) || edit.id !== cooking.id) return cooking;
 	switch (edit.do) {
 		case "goToStep":
-			return edit.step === cooking.step ? cooking : { ...cooking, step: edit.step };
+			return withStep(cooking, edit.step);
+		case "markStep":
+			return withMarked(cooking, edit.step, edit.done);
 		case "setTimer":
 			return withTimer(cooking, edit.timer);
 		case "clearTimer":
@@ -257,6 +262,7 @@ function editPlan(plan: Plan, edit: Edit): Plan {
 		case "unbuy":
 		case "cook":
 		case "goToStep":
+		case "markStep":
 		case "setTimer":
 		case "clearTimer":
 		case "finishCooking":

@@ -75,19 +75,30 @@ the steps (the user). In the code a resolved recipe keeps `prepTime`, like all o
 - **Every step with a time offers a timer**, also a short one. Without a name of its own it is called
   by the first words of its step ("Warm the milk"), as "Step 6" said little (the user, 2026-12-29); not
   by the preparation's name, which would clash with its long timer.
-- **A step's timer starts only when the steps it needs are done** (the user, issue #61): those before it of
-  its preparation, and those of none. Done means moved on from, with no timer running; stopping a timer
-  says that it is ready early. Next still turns the page, to read ahead. Claude's `set_timer` keeps to
-  the same rule. The server doesn't check it, as phones that were offline may know better.
-- **"Stop cooking" is in the list of steps**, away from Next. It and Done can be undone for a few seconds.
+- **The steps are shown as the tree they are** (the user, 2026-12-29, from a mock-up): with one step on the
+  screen, finding out what could be started took many taps on Next and Back. **On a phone**, each step that
+  can be done now is a card with all it needs, under a small tree of numbers. **From 1024 px** (a computer, a
+  tablet on its side), the tree is a map beside one large step.
+- **Done replaces Next and Back.** Each step is marked by itself, in any order the tree allows; what waits
+  can be read but not started. Done takes the step's timer away. "Not done yet" also opens again what
+  needed the step.
+- **What is stored stays readable by an older app**: `step` is the first that isn't done, and `ahead` the
+  later ones that are. An older app shows `step`, and its Next marks everything before as done. A step
+  whose timer still runs counts as not done, as an older app moves on from it.
+- **The server doesn't check what a step needs**, as phones that were offline may know better.
+- **Which step is large is each screen's own**, no longer the household's. Without a choice it is the most
+  urgent: a timer that is done, then what needs hands, then what only simmers.
+- **"Stop cooking" is always in sight** (the user didn't find it in the list of steps). It and the last Done
+  can be undone for a few seconds.
 
 ### Cooking with Claude
 
 `src/lib/cookingTools.ts` turns what is asked for into the same edits as a tap.
 
-- **`go_to_step` answers with the step**, amounts included, so "next" is one call and not two: that is
-  what makes it quick enough to talk to.
-- **Every tool says what it becomes** ("step 5", "7 minutes from now"). So Claude has to know where the
+- **`mark_step` answers with what can be done now**, amounts included, so "done" is one call and not two:
+  that is what makes it quick enough to talk to. It took the place of `go_to_step` when the steps became a
+  tree: "next" can mean two things then, and Claude asks if it can't tell which.
+- **Every tool says what it becomes** ("step 5 is done", "7 minutes from now"). So Claude has to know where the
   cooking is: `get_cooking` says so, and someone may have tapped in between.
 - **`set_timer` with nothing given starts the step's own timer**, and does nothing when that runs already.
 - **Naming only the recipe means today's planned meal of it**, if there is one: its changes would
