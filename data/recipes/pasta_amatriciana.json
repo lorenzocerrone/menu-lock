@@ -44,9 +44,163 @@
     }
   ],
   "steps": [
-    "Render the guanciale in a dry pan over medium heat until golden. Lift it out and keep the fat in the pan.",
-    "Deglaze with the wine, then add the tomatoes, crushed by hand, and the chili. Simmer for 15 minutes.",
-    "Boil the bucatini in salted water until al dente.",
-    "Put the guanciale back in the sauce, toss in the pasta with a splash of its water, and finish with the pecorino."
+    {
+      "preparation": "Sauce",
+      "text": "Cut the guanciale into strips.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Crush the tomatoes by hand.",
+      "uses": [
+        {
+          "ingredient": "peeled_tomatoes"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Cook the guanciale in a dry pan over medium heat.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 8
+      },
+      "until": "golden"
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Lift the guanciale out, keeping the fat in the pan.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Pour in the wine and scrape the pan.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Add the tomatoes and chili flakes and simmer.",
+      "uses": [
+        {
+          "ingredient": "peeled_tomatoes"
+        },
+        {
+          "ingredient": "chili_flakes"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 15,
+        "hands_off": true,
+        "timer": "Sauce"
+      },
+      "hold": 60
+    },
+    {
+      "preparation": "Pecorino",
+      "text": "Grate the pecorino.",
+      "uses": [
+        {
+          "ingredient": "pecorino"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the bucatini. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "bucatini"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 9,
+        "max_minutes": 11,
+        "hands_off": true,
+        "timer": "Bucatini"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Put the guanciale back in the sauce, and toss in the pasta with a splash of its water.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        },
+        {
+          "ingredient": "bucatini"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Finish with the pecorino.",
+      "uses": [
+        {
+          "ingredient": "pecorino"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

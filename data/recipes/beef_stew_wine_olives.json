@@ -80,9 +80,139 @@
     }
   ],
   "steps": [
-    "Toss the beef in the flour and brown it in batches in the oil; set aside.",
-    "Soften the onion, carrot, celery and garlic in the same pot, then stir in the tomato paste.",
-    "Pour in the wine and scrape the bottom, then return the beef with the broth and rosemary.",
-    "Cover and simmer on low heat for 1½ hours, add the olives and cook for 30 minutes more, until tender."
+    {
+      "text": "Chop the onion, carrot and celery.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "carrot"
+        },
+        {
+          "ingredient": "celery"
+        }
+      ],
+      "time": {
+        "minutes": 8
+      }
+    },
+    {
+      "text": "Toss the beef in the flour.",
+      "uses": [
+        {
+          "ingredient": "stewing_beef"
+        },
+        {
+          "ingredient": "flour"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Brown the beef in the oil, in batches, and set it aside.",
+      "uses": [
+        {
+          "ingredient": "stewing_beef"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 12
+      }
+    },
+    {
+      "text": "Soften the onion, carrot, celery and garlic in the same pot.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "carrot"
+        },
+        {
+          "ingredient": "celery"
+        },
+        {
+          "ingredient": "garlic"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 8
+      }
+    },
+    {
+      "text": "Stir in the tomato paste.",
+      "uses": [
+        {
+          "ingredient": "tomato_paste"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Pour in the wine and scrape the bottom.",
+      "uses": [
+        {
+          "ingredient": "red_wine"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Return the beef with the broth and rosemary, season with salt and pepper, and simmer covered on low heat.",
+      "uses": [
+        {
+          "ingredient": "stewing_beef"
+        },
+        {
+          "ingredient": "vegetable_broth"
+        },
+        {
+          "ingredient": "rosemary"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 90,
+        "hands_off": true,
+        "timer": "Stew"
+      }
+    },
+    {
+      "text": "Add the olives and simmer again.",
+      "uses": [
+        {
+          "ingredient": "olives"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 30,
+        "hands_off": true,
+        "timer": "Stew"
+      },
+      "until": "the beef is tender",
+      "hold": 1440
+    }
   ]
 }

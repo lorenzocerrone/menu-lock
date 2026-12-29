@@ -60,6 +60,18 @@ the steps (the user). In the code a resolved recipe keeps `prepTime`, like all o
 - **The recipe page says what to have ready** above the steps (oven, pots, dishes), as heating the oven is
   no step.
 
+### The other recipes
+
+All 39 shared recipes have steps with details (the user, 2026-12-29: all of them at once).
+
+- **Ingredients, servings and the total times are as they were.** Only the steps changed.
+- **What the old steps took for granted is a step now**: chopping, boiling the water, heating the broth,
+  making the coffee for the tiramisù.
+- **Times the old steps didn't give, and how long things can wait, are estimates.** Correct them after
+  cooking.
+- **Long chilling is a preparation of its own** ("Chilling"), so that its last step can say how long the dish
+  keeps, although a finishing touch comes after it.
+
 ### The cooking screen
 
 `src/lib/cooking.ts` has the session, `src/routes/cook.tsx` the screen.

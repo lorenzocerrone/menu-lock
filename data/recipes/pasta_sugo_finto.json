@@ -62,8 +62,152 @@
     }
   ],
   "steps": [
-    "Soften the onion, carrot and celery in the oil over low heat for 10 minutes.",
-    "Add the wine and let it evaporate, then the passata and a pinch of salt. Simmer gently for 30 minutes.",
-    "Boil the pasta in salted water, toss it with the sauce and serve with parmesan and basil."
+    {
+      "preparation": "Sauce",
+      "text": "Finely chop the onion, carrot and celery.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "carrot"
+        },
+        {
+          "ingredient": "celery"
+        }
+      ],
+      "time": {
+        "minutes": 8
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Soften the vegetables in the oil over low heat.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "carrot"
+        },
+        {
+          "ingredient": "celery"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 10,
+        "timer": "Vegetables"
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Pour in the wine.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 3
+      },
+      "until": "it has evaporated"
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Add the passata and a pinch of salt and simmer gently.",
+      "uses": [
+        {
+          "ingredient": "tomato_passata"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 30,
+        "hands_off": true,
+        "timer": "Sauce"
+      },
+      "hold": 120
+    },
+    {
+      "preparation": "Parmesan",
+      "text": "Grate the parmesan.",
+      "uses": [
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the pasta. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "max_minutes": 12,
+        "hands_off": true,
+        "timer": "Pasta"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Toss the pasta with the sauce.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Serve with the parmesan and basil.",
+      "uses": [
+        {
+          "ingredient": "parmesan"
+        },
+        {
+          "ingredient": "basil"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

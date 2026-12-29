@@ -41,7 +41,78 @@
     }
   ],
   "steps": [
-    "Grill the zucchini slices in a hot griddle pan until marked on both sides.",
-    "Lay them on a plate and dress with the oil, garlic, mint, salt and lemon. Rest for 10 minutes before serving."
+    {
+      "text": "Slice the zucchini lengthways.",
+      "uses": [
+        {
+          "ingredient": "zucchini"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Slice the garlic thinly and juice the lemon.",
+      "uses": [
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Grill the zucchini in a hot griddle pan, in batches.",
+      "uses": [
+        {
+          "ingredient": "zucchini"
+        }
+      ],
+      "tools": ["griddle"],
+      "time": {
+        "minutes": 10
+      },
+      "until": "marked on both sides"
+    },
+    {
+      "text": "Lay the slices on a plate and dress them with the oil, garlic, mint, salt and lemon.",
+      "uses": [
+        {
+          "ingredient": "zucchini"
+        },
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "mint"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Leave them to rest before serving.",
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Rest"
+      },
+      "hold": 60
+    }
   ]
 }

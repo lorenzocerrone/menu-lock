@@ -46,8 +46,128 @@
     }
   ],
   "steps": [
-    "Warm the oil with the garlic, add the tomatoes and a pinch of salt and cook for 8–10 minutes, until they soften.",
-    "Boil the pasta in salted water until al dente.",
-    "Toss the pasta with the tomatoes off the heat, then add the mozzarella and torn basil and serve at once."
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Mozzarella",
+      "text": "Dice the mozzarella and leave it to drain.",
+      "uses": [
+        {
+          "ingredient": "mozzarella"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      },
+      "hold": 30
+    },
+    {
+      "preparation": "Tomatoes",
+      "text": "Halve the cherry tomatoes.",
+      "uses": [
+        {
+          "ingredient": "cherry_tomatoes"
+        }
+      ],
+      "time": {
+        "minutes": 4
+      }
+    },
+    {
+      "preparation": "Tomatoes",
+      "text": "Warm the oil with the garlic.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "garlic"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Tomatoes",
+      "text": "Add the tomatoes and a pinch of salt and cook.",
+      "uses": [
+        {
+          "ingredient": "cherry_tomatoes"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 8,
+        "max_minutes": 10,
+        "timer": "Tomatoes"
+      },
+      "until": "they soften",
+      "hold": 15
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the pasta. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "max_minutes": 12,
+        "hands_off": true,
+        "timer": "Pasta"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Toss the pasta with the tomatoes off the heat.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Add the mozzarella and the basil, torn, and serve at once.",
+      "uses": [
+        {
+          "ingredient": "mozzarella"
+        },
+        {
+          "ingredient": "basil"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

@@ -55,7 +55,7 @@ test("2. a recipe rescales with its servings and is added to the week at them", 
 	await page.getByRole("button", { name: "Fewer servings" }).click();
 	await expect(garlic).toContainText("2.5 cloves");
 
-	const step = page.getByRole("button", { name: /Cover and simmer/ });
+	const step = page.getByRole("button", { name: /Stir in the tomato paste/ });
 	await step.click();
 	await expect(step).toHaveAttribute("aria-pressed", "true");
 
@@ -612,7 +612,7 @@ test.describe("with reduced motion", () => {
 		await page.getByRole("link", { name: /Beef Stew with Wine and Olives/ }).click();
 		await page.getByRole("button", { name: "More servings" }).click();
 		await expect(page.getByRole("list", { name: "Ingredients" })).toContainText("2.5 cloves");
-		await page.getByRole("button", { name: /Cover and simmer/ }).click();
+		await page.getByRole("button", { name: /Stir in the tomato paste/ }).click();
 		await page.getByRole("button", { name: "‹ Back" }).click();
 		await expect(page.getByText("39 of 39")).toBeVisible();
 	});

@@ -37,9 +37,85 @@
     }
   ],
   "steps": [
-    "Soak the gelatin in cold water for 10 minutes.",
-    "Warm the cream with the sugar and vanilla until steaming; do not boil.",
-    "Off the heat, squeeze the gelatin and stir it in until dissolved.",
-    "Pour into 4 glasses and chill for at least 4 hours. Serve with the berries."
+    {
+      "preparation": "Gelatin",
+      "text": "Soak the gelatin in cold water.",
+      "uses": [
+        {
+          "ingredient": "gelatin"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Gelatin"
+      },
+      "hold": 10
+    },
+    {
+      "preparation": "Cream",
+      "text": "Warm the cream with the sugar and vanilla. Do not let it boil.",
+      "uses": [
+        {
+          "ingredient": "cream"
+        },
+        {
+          "ingredient": "sugar"
+        },
+        {
+          "ingredient": "vanilla_extract"
+        }
+      ],
+      "tools": ["saucepan"],
+      "time": {
+        "minutes": 5
+      },
+      "until": "steaming",
+      "hold": 5
+    },
+    {
+      "text": "Squeeze the gelatin and stir it into the cream off the heat.",
+      "uses": [
+        {
+          "ingredient": "gelatin"
+        }
+      ],
+      "tools": ["saucepan", "bowl"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "dissolved"
+    },
+    {
+      "text": "Pour into glasses.",
+      "tools": ["saucepan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Chilling",
+      "text": "Chill, longer if you like.",
+      "time": {
+        "minutes": 240,
+        "hands_off": true,
+        "timer": "Panna cotta"
+      },
+      "until": "set",
+      "hold": 1440
+    },
+    {
+      "text": "Serve with the berries.",
+      "uses": [
+        {
+          "ingredient": "mixed_berries"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 30
+    }
   ]
 }

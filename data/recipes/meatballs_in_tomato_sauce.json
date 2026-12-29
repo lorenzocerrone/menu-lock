@@ -80,9 +80,172 @@
     }
   ],
   "steps": [
-    "Soak the breadcrumbs in the milk, then mix with the meat, egg, parmesan, garlic, parsley, salt and pepper.",
-    "Roll into walnut-sized balls.",
-    "Soften the onion in the oil, add the passata and a pinch of salt and bring to a simmer.",
-    "Lower the meatballs into the sauce, cover and simmer gently for 30 minutes, turning them once. Finish with basil."
+    {
+      "preparation": "Meatballs",
+      "text": "Soak the breadcrumbs in the milk.",
+      "uses": [
+        {
+          "ingredient": "breadcrumbs"
+        },
+        {
+          "ingredient": "milk"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 5,
+        "hands_off": true,
+        "timer": "Breadcrumbs"
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Finely chop the onion.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Meatballs",
+      "text": "Grate the parmesan, crush the garlic and chop the parsley.",
+      "uses": [
+        {
+          "ingredient": "parmesan"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "parsley"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Meatballs",
+      "text": "Mix the breadcrumbs with the meat, egg, parmesan, garlic, parsley, salt and pepper.",
+      "uses": [
+        {
+          "ingredient": "breadcrumbs"
+        },
+        {
+          "ingredient": "ground_beef"
+        },
+        {
+          "ingredient": "ground_pork"
+        },
+        {
+          "ingredient": "egg"
+        },
+        {
+          "ingredient": "parmesan"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "parsley"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Meatballs",
+      "text": "Roll into walnut-sized balls.",
+      "time": {
+        "minutes": 10
+      },
+      "hold": 30
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Soften the onion in the oil.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 5
+      },
+      "until": "translucent"
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Add the passata and a pinch of salt.",
+      "uses": [
+        {
+          "ingredient": "tomato_passata"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 5
+      },
+      "until": "it simmers",
+      "hold": 30
+    },
+    {
+      "text": "Lower the meatballs into the sauce and simmer gently, covered.",
+      "tools": ["pot"],
+      "time": {
+        "minutes": 15,
+        "hands_off": true,
+        "timer": "Meatballs"
+      }
+    },
+    {
+      "text": "Turn the meatballs.",
+      "tools": ["pot"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Simmer again, covered.",
+      "tools": ["pot"],
+      "time": {
+        "minutes": 15,
+        "hands_off": true,
+        "timer": "Meatballs"
+      },
+      "until": "cooked through"
+    },
+    {
+      "text": "Finish with the basil.",
+      "uses": [
+        {
+          "ingredient": "basil"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 60
+    }
   ]
 }

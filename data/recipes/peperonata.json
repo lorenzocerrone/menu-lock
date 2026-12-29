@@ -40,8 +40,78 @@
     }
   ],
   "steps": [
-    "Soften the onion in the oil, then add the peppers and a pinch of salt.",
-    "Cook covered for 10 minutes, add the tomatoes and simmer uncovered for 20 minutes, until soft and sweet.",
-    "Finish with basil."
+    {
+      "text": "Cut the peppers into strips and slice the onion.",
+      "uses": [
+        {
+          "ingredient": "bell_pepper"
+        },
+        {
+          "ingredient": "onion"
+        }
+      ],
+      "time": {
+        "minutes": 7
+      }
+    },
+    {
+      "text": "Soften the onion in the oil.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Add the peppers and a pinch of salt and cook covered.",
+      "uses": [
+        {
+          "ingredient": "bell_pepper"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Peppers"
+      }
+    },
+    {
+      "text": "Add the tomatoes and simmer uncovered.",
+      "uses": [
+        {
+          "ingredient": "peeled_tomatoes"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 20,
+        "hands_off": true,
+        "timer": "Peperonata"
+      },
+      "until": "soft and sweet"
+    },
+    {
+      "text": "Finish with the basil.",
+      "uses": [
+        {
+          "ingredient": "basil"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 1440
+    }
   ]
 }

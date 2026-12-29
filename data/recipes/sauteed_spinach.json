@@ -40,7 +40,67 @@
     }
   ],
   "steps": [
-    "Warm the oil with the garlic and chili until the garlic just colours.",
-    "Add the spinach by handfuls, stirring until it wilts, and season with salt and a squeeze of lemon."
+    {
+      "text": "Slice the garlic and juice the lemon.",
+      "uses": [
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Warm the oil with the garlic and chili flakes.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "chili_flakes"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "the garlic just colours"
+    },
+    {
+      "text": "Add the spinach by handfuls, stirring.",
+      "uses": [
+        {
+          "ingredient": "spinach"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 4
+      },
+      "until": "it wilts"
+    },
+    {
+      "text": "Season with salt and a squeeze of lemon.",
+      "uses": [
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 5
+    }
   ]
 }

@@ -48,8 +48,74 @@
     }
   ],
   "steps": [
-    "Toss the tomatoes and onion with the oil, oregano and a pinch of salt.",
-    "Warm the tortillas for a few seconds in a dry pan.",
-    "Fill each with lettuce, the tomato mix and feta, and roll up tightly."
+    {
+      "text": "Quarter the cherry tomatoes and slice the onion thinly.",
+      "uses": [
+        {
+          "ingredient": "cherry_tomatoes"
+        },
+        {
+          "ingredient": "red_onion"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Toss the tomatoes and onion with the oil, oregano and a pinch of salt.",
+      "uses": [
+        {
+          "ingredient": "cherry_tomatoes"
+        },
+        {
+          "ingredient": "red_onion"
+        },
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "oregano"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Warm the tortillas in a dry pan, a few seconds each.",
+      "uses": [
+        {
+          "ingredient": "tortilla"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Fill each with the lettuce, the tomato mix and the feta, crumbled, and roll up tightly.",
+      "uses": [
+        {
+          "ingredient": "tortilla"
+        },
+        {
+          "ingredient": "lettuce"
+        },
+        {
+          "ingredient": "feta"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 4
+      },
+      "hold": 15
+    }
   ]
 }

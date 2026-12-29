@@ -44,7 +44,58 @@
     }
   ],
   "steps": [
-    "Toss the rocket and pear with the oil, vinegar and a pinch of salt.",
-    "Top with the parmesan and walnuts."
+    {
+      "text": "Slice the pears thinly and shave the parmesan.",
+      "uses": [
+        {
+          "ingredient": "pear"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Toss the rocket and pears with the oil, vinegar and a pinch of salt.",
+      "uses": [
+        {
+          "ingredient": "rocket"
+        },
+        {
+          "ingredient": "pear"
+        },
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "balsamic_vinegar"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Top with the parmesan and walnuts.",
+      "uses": [
+        {
+          "ingredient": "parmesan"
+        },
+        {
+          "ingredient": "walnuts"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

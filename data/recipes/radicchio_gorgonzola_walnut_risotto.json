@@ -63,9 +63,171 @@
     }
   ],
   "steps": [
-    "Toast the walnuts in a dry pan and set aside.",
-    "Soften the onion in the butter, add the rice and toast for 2 minutes, then the wine.",
-    "Add the radicchio, then the hot broth a ladle at a time, stirring, for 16–18 minutes.",
-    "Off the heat, stir in the gorgonzola and parmesan. Rest for 2 minutes and serve with the walnuts and pepper."
+    {
+      "preparation": "Walnuts",
+      "text": "Roughly chop the walnuts.",
+      "uses": [
+        {
+          "ingredient": "walnuts"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "preparation": "Walnuts",
+      "text": "Toast the walnuts in a dry pan and set them aside.",
+      "uses": [
+        {
+          "ingredient": "walnuts"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 3
+      },
+      "hold": 120
+    },
+    {
+      "preparation": "Base",
+      "text": "Finely chop the onion, shred the radicchio and grate the parmesan.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "radicchio"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "time": {
+        "minutes": 6
+      }
+    },
+    {
+      "preparation": "Broth",
+      "text": "Heat the broth, and keep it hot.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth"
+        }
+      ],
+      "tools": ["saucepan"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Broth"
+      },
+      "hold": 60
+    },
+    {
+      "preparation": "Base",
+      "text": "Soften the onion in the butter.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "butter"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5
+      },
+      "until": "translucent"
+    },
+    {
+      "preparation": "Base",
+      "text": "Add the rice and toast it, stirring.",
+      "uses": [
+        {
+          "ingredient": "arborio_rice"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Pour in the wine and stir.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "it has evaporated"
+    },
+    {
+      "preparation": "Base",
+      "text": "Stir in the radicchio.",
+      "uses": [
+        {
+          "ingredient": "radicchio"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    },
+    {
+      "text": "Add the hot broth a ladle at a time, stirring.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth"
+        }
+      ],
+      "tools": ["pan", "saucepan"],
+      "time": {
+        "minutes": 16,
+        "max_minutes": 18,
+        "timer": "Rice"
+      },
+      "until": "the rice is al dente"
+    },
+    {
+      "text": "Take it off the heat and stir in the gorgonzola and parmesan.",
+      "uses": [
+        {
+          "ingredient": "gorgonzola"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Leave it to rest, then serve with the walnuts and pepper.",
+      "uses": [
+        {
+          "ingredient": "walnuts"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2,
+        "hands_off": true,
+        "timer": "Rest"
+      },
+      "hold": 0
+    }
   ]
 }

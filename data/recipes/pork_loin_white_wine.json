@@ -54,9 +54,83 @@
     }
   ],
   "steps": [
-    "Flour the pork slices lightly.",
-    "Warm the oil with the garlic and rosemary, then brown the slices on both sides.",
-    "Pour in the wine, season, cover and simmer for 10 minutes, turning once.",
-    "Uncover, add the butter and reduce until the sauce coats the meat."
+    {
+      "text": "Flour the pork slices lightly.",
+      "uses": [
+        {
+          "ingredient": "pork_loin"
+        },
+        {
+          "ingredient": "flour"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Warm the oil with the garlic and rosemary.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "rosemary"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Brown the pork.",
+      "uses": [
+        {
+          "ingredient": "pork_loin"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5
+      },
+      "until": "browned on both sides"
+    },
+    {
+      "text": "Pour in the wine, season with salt and pepper and simmer covered, turning the slices once.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 10,
+        "timer": "Pork"
+      }
+    },
+    {
+      "text": "Uncover, add the butter and let the sauce reduce.",
+      "uses": [
+        {
+          "ingredient": "butter"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 3
+      },
+      "until": "it coats the meat",
+      "hold": 5
+    }
   ]
 }

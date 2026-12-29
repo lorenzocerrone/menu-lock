@@ -21,6 +21,31 @@
     }
   ],
   "steps": [
-    "Halve the prosciutto slices lengthways and wrap each around the top of a breadstick. Serve standing in a glass."
+    {
+      "text": "Halve the prosciutto slices lengthways.",
+      "uses": [
+        {
+          "ingredient": "prosciutto"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Wrap each piece around the top of a breadstick, and serve them standing in a glass.",
+      "uses": [
+        {
+          "ingredient": "prosciutto"
+        },
+        {
+          "ingredient": "breadsticks"
+        }
+      ],
+      "time": {
+        "minutes": 8
+      },
+      "hold": 30
+    }
   ]
 }

@@ -40,9 +40,124 @@
     }
   ],
   "steps": [
-    "Boil the spaghetti in salted water.",
-    "Crisp the guanciale in a dry pan; take it off the heat.",
-    "Whisk the yolks and the whole egg with the pecorino and lots of pepper into a thick cream.",
-    "Toss the drained pasta in the pan with the guanciale, then, off the heat, stir in the egg cream with a splash of pasta water until glossy."
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Guanciale",
+      "text": "Cut the guanciale into strips.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Egg cream",
+      "text": "Grate the pecorino.",
+      "uses": [
+        {
+          "ingredient": "pecorino"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Egg cream",
+      "text": "Whisk the yolks and the whole egg with the pecorino and lots of pepper.",
+      "uses": [
+        {
+          "ingredient": "egg",
+          "note": "the yolks and one whole"
+        },
+        {
+          "ingredient": "pecorino"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 3
+      },
+      "until": "it is a thick cream",
+      "hold": 30
+    },
+    {
+      "preparation": "Guanciale",
+      "text": "Cook the guanciale in a dry pan.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 8
+      },
+      "until": "crisp, then take it off the heat",
+      "hold": 15
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the spaghetti. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "spaghetti"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 9,
+        "max_minutes": 11,
+        "hands_off": true,
+        "timer": "Spaghetti"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Toss the pasta in the pan with the guanciale.",
+      "uses": [
+        {
+          "ingredient": "spaghetti"
+        },
+        {
+          "ingredient": "guanciale"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Stir in the egg cream off the heat, with a splash of the pasta water.",
+      "tools": ["pan", "bowl"],
+      "time": {
+        "minutes": 1
+      },
+      "until": "glossy",
+      "hold": 0
+    }
   ]
 }

@@ -46,7 +46,73 @@
     }
   ],
   "steps": [
-    "Grate the cucumber, salt it and squeeze out the water in a towel.",
-    "Stir it into the yogurt with the garlic, oil, mint and lemon. Chill for 30 minutes."
+    {
+      "text": "Grate the cucumber, salt it and squeeze out the water in a towel.",
+      "uses": [
+        {
+          "ingredient": "cucumber"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Grate the garlic, chop the mint and juice the lemon.",
+      "uses": [
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "mint"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Stir the cucumber into the yogurt with the garlic, oil, mint and lemon.",
+      "uses": [
+        {
+          "ingredient": "greek_yogurt"
+        },
+        {
+          "ingredient": "cucumber"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "mint"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Chill.",
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 30,
+        "hands_off": true,
+        "timer": "Tzatziki"
+      },
+      "hold": 1440
+    }
   ]
 }

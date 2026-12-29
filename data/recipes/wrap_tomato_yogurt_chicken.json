@@ -60,8 +60,128 @@
     }
   ],
   "steps": [
-    "Season the chicken with paprika and salt and cook it in the oil for 6–8 minutes.",
-    "Stir the yogurt with the garlic, lemon juice and a pinch of salt.",
-    "Spread the yogurt on warm tortillas, add lettuce, tomatoes and chicken, and roll up."
+    {
+      "preparation": "Chicken",
+      "text": "Cut the chicken into strips and season it with the paprika and salt.",
+      "uses": [
+        {
+          "ingredient": "chicken_breast"
+        },
+        {
+          "ingredient": "paprika"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "time": {
+        "minutes": 4
+      }
+    },
+    {
+      "preparation": "Tomatoes",
+      "text": "Quarter the cherry tomatoes.",
+      "uses": [
+        {
+          "ingredient": "cherry_tomatoes"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      },
+      "hold": 30
+    },
+    {
+      "preparation": "Yogurt",
+      "text": "Grate the garlic and juice the lemon.",
+      "uses": [
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Yogurt",
+      "text": "Stir the yogurt with the garlic, lemon juice and a pinch of salt.",
+      "uses": [
+        {
+          "ingredient": "greek_yogurt"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "lemon"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 60
+    },
+    {
+      "preparation": "Chicken",
+      "text": "Cook the chicken in the oil.",
+      "uses": [
+        {
+          "ingredient": "chicken_breast"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 6,
+        "max_minutes": 8,
+        "timer": "Chicken"
+      },
+      "until": "cooked through",
+      "hold": 10
+    },
+    {
+      "text": "Warm the tortillas in a dry pan, a few seconds each.",
+      "uses": [
+        {
+          "ingredient": "tortilla"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Spread the yogurt on the tortillas, add the lettuce, tomatoes and chicken, and roll up.",
+      "uses": [
+        {
+          "ingredient": "tortilla"
+        },
+        {
+          "ingredient": "lettuce"
+        },
+        {
+          "ingredient": "cherry_tomatoes"
+        },
+        {
+          "ingredient": "chicken_breast"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 4
+      },
+      "hold": 10
+    }
   ]
 }

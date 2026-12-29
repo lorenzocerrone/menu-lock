@@ -51,9 +51,178 @@
     }
   ],
   "steps": [
-    "Fry the eggplant in batches in most of the oil until golden; drain on paper and salt.",
-    "Warm the rest of the oil with the garlic, add the tomatoes, crushed, and simmer for 15 minutes.",
-    "Boil the pasta in salted water, toss it with the sauce, half the eggplant and the basil.",
-    "Serve topped with the rest of the eggplant and the ricotta salata."
+    {
+      "preparation": "Eggplant",
+      "text": "Dice the eggplant.",
+      "uses": [
+        {
+          "ingredient": "eggplant"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Eggplant",
+      "text": "Fry the eggplant in most of the oil, in batches.",
+      "uses": [
+        {
+          "ingredient": "eggplant"
+        },
+        {
+          "ingredient": "olive_oil",
+          "share": 0.7
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 15
+      },
+      "until": "golden"
+    },
+    {
+      "preparation": "Eggplant",
+      "text": "Drain the eggplant on paper and salt it.",
+      "uses": [
+        {
+          "ingredient": "eggplant"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 60
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Crush the tomatoes.",
+      "uses": [
+        {
+          "ingredient": "peeled_tomatoes"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Warm the rest of the oil with the garlic.",
+      "uses": [
+        {
+          "ingredient": "olive_oil",
+          "share": 0.3
+        },
+        {
+          "ingredient": "garlic"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Sauce",
+      "text": "Add the tomatoes and simmer.",
+      "uses": [
+        {
+          "ingredient": "peeled_tomatoes"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 15,
+        "hands_off": true,
+        "timer": "Sauce"
+      },
+      "hold": 60
+    },
+    {
+      "preparation": "Ricotta salata",
+      "text": "Grate the ricotta salata.",
+      "uses": [
+        {
+          "ingredient": "ricotta_salata"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the pasta. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "max_minutes": 12,
+        "hands_off": true,
+        "timer": "Pasta"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Toss the pasta with the sauce, half of the eggplant and the basil.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        },
+        {
+          "ingredient": "eggplant",
+          "share": 0.5
+        },
+        {
+          "ingredient": "basil"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Serve topped with the rest of the eggplant and the ricotta salata.",
+      "uses": [
+        {
+          "ingredient": "eggplant",
+          "share": 0.5
+        },
+        {
+          "ingredient": "ricotta_salata"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

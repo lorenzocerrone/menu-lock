@@ -58,10 +58,180 @@
     }
   ],
   "steps": [
-    "Crisp half the speck in a dry pan and set aside for the top.",
-    "Soften the onion in half the butter with the rest of the speck, add the rice and toast for 2 minutes.",
-    "Pour in the wine and let it evaporate, then add the radicchio and stir until it wilts.",
-    "Add the hot broth a ladle at a time, stirring, for 16–18 minutes.",
-    "Off the heat, stir in the rest of the butter and the parmesan. Rest for 2 minutes and serve with the crisp speck."
+    {
+      "preparation": "Base",
+      "text": "Cut the speck into strips.",
+      "uses": [
+        {
+          "ingredient": "speck"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Finely chop the onion, shred the radicchio and grate the parmesan.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "radicchio"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "time": {
+        "minutes": 6
+      }
+    },
+    {
+      "preparation": "Broth",
+      "text": "Heat the broth, and keep it hot.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth"
+        }
+      ],
+      "tools": ["saucepan"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Broth"
+      },
+      "hold": 60
+    },
+    {
+      "preparation": "Base",
+      "text": "Cook half of the speck in a dry pan, and set it aside for the top.",
+      "uses": [
+        {
+          "ingredient": "speck",
+          "share": 0.5
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 4
+      },
+      "until": "crisp"
+    },
+    {
+      "preparation": "Base",
+      "text": "Soften the onion in half of the butter with the rest of the speck.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "butter",
+          "share": 0.5
+        },
+        {
+          "ingredient": "speck",
+          "share": 0.5
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5
+      },
+      "until": "translucent"
+    },
+    {
+      "preparation": "Base",
+      "text": "Add the rice and toast it, stirring.",
+      "uses": [
+        {
+          "ingredient": "arborio_rice"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Pour in the wine and stir.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "it has evaporated"
+    },
+    {
+      "preparation": "Base",
+      "text": "Add the radicchio and stir.",
+      "uses": [
+        {
+          "ingredient": "radicchio"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "it wilts",
+      "hold": 0
+    },
+    {
+      "text": "Add the hot broth a ladle at a time, stirring.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth"
+        }
+      ],
+      "tools": ["pan", "saucepan"],
+      "time": {
+        "minutes": 16,
+        "max_minutes": 18,
+        "timer": "Rice"
+      },
+      "until": "the rice is al dente"
+    },
+    {
+      "text": "Take it off the heat and stir in the rest of the butter and the parmesan.",
+      "uses": [
+        {
+          "ingredient": "butter",
+          "share": 0.5
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Leave it to rest, then serve with the crisp speck and pepper.",
+      "uses": [
+        {
+          "ingredient": "speck",
+          "note": "the crisp half"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2,
+        "hands_off": true,
+        "timer": "Rest"
+      },
+      "hold": 0
+    }
   ]
 }
