@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadData } from "./data";
 import { DICTIONARY, recipeFile } from "./fixtures";
-import { neededFor, toolsOf, writtenStep } from "./steps";
+import { neededFor, toolsOf, treeOf, writtenStep } from "./steps";
 
 const INGREDIENTS = [{ ingredient: "milk", amount: 1, unit: "l" }, { ingredient: "flour" }];
 const load = (steps: unknown[]) =>
@@ -95,4 +95,29 @@ it("a step needs those before it of its preparation, and those of none", () => {
 		[1, 2, 3, 4], // layering: everything
 		[5], // and what comes after waits for it
 	]);
+});
+
+it("the tree has overlapping preparations side by side, and says what neededFor does", () => {
+	const steps = [undefined, "Ragù", "Béchamel", "Ragù", undefined, undefined, "Salad"].map(
+		(preparation) => (preparation ? { text: "x", preparation } : { text: "x" }),
+	);
+	const tree = treeOf(steps);
+	expect(tree).toEqual([
+		[{ steps: [1] }],
+		[
+			{ preparation: "Ragù", steps: [2, 4] },
+			{ preparation: "Béchamel", steps: [3] },
+		],
+		[{ steps: [5, 6] }],
+		[{ preparation: "Salad", steps: [7] }],
+	]);
+	expect(treeOf([])).toEqual([]);
+	tree.forEach((lanes, i) => {
+		const before = tree.slice(0, i).flatMap((stage) => stage.flatMap((lane) => lane.steps));
+		for (const lane of lanes)
+			lane.steps.forEach((number, k) => {
+				const drawn = new Set([...before, ...lane.steps.slice(0, k)]);
+				for (const need of neededFor(steps, number)) expect(drawn).toContain(need);
+			});
+	});
 });

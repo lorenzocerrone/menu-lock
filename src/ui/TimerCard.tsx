@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { isDone, type Timer } from "../lib/cooking";
-import { formatClock, formatStartTimer, formatWaitsFor } from "../lib/format";
+import { formatClock } from "../lib/format";
 import { useApp } from "../state/app";
 
 const button =
@@ -8,7 +7,7 @@ const button =
 const paper = `${button} border-rule bg-inset text-ink`;
 const onSienna = `${button} border-on-sienna/50 text-on-sienna`;
 
-/** A timer that runs, or is done: a minute more or less with one tap, and a way to be rid of it. */
+/** A timer that is of no step (Claude starts one when asked), running or done: a minute more or less with one tap, and a way to be rid of it. */
 export function TimerCard({ timer, now }: { timer: Timer; now: number }) {
 	const moveTimer = useApp((s) => s.moveTimer);
 	const clearTimer = useApp((s) => s.clearTimer);
@@ -57,58 +56,5 @@ export function TimerCard({ timer, now }: { timer: Timer; now: number }) {
 				</button>
 			</div>
 		</li>
-	);
-}
-
-/** The timer of a step, before it runs. It never starts by itself. */
-export function TimerStart({ name, minutes }: { name: string; minutes: number }) {
-	const startTimer = useApp((s) => s.startTimer);
-	const [wanted, setWanted] = useState(minutes);
-	return (
-		<section
-			aria-label="Timer"
-			className="rounded-card border border-rule-soft bg-inset px-4 pt-2 pb-3 shadow-card"
-		>
-			<p className="text-muted">{name}, not started</p>
-			<div className="mt-2 flex gap-2">
-				<button
-					type="button"
-					aria-label="One minute less"
-					disabled={wanted <= 1}
-					onClick={() => setWanted(Math.max(1, wanted - 1))}
-					className={`${paper} w-14 disabled:opacity-40`}
-				>
-					−1
-				</button>
-				<button
-					type="button"
-					onClick={() => startTimer(name, wanted, Date.now())}
-					className={`${paper} flex-1`}
-				>
-					{formatStartTimer(wanted)}
-				</button>
-				<button
-					type="button"
-					aria-label="One minute more"
-					onClick={() => setWanted(wanted + 1)}
-					className={`${paper} w-14`}
-				>
-					+1
-				</button>
-			</div>
-		</section>
-	);
-}
-
-/** In its place while a step it needs is still going. */
-export function TimerWaits({ timers }: { timers: readonly Timer[] }) {
-	return (
-		<section
-			aria-label="Timer"
-			className="rounded-card border border-rule-soft bg-inset px-4 py-3 shadow-card"
-		>
-			<p className="font-medium text-lg leading-tight">{formatWaitsFor(timers)}</p>
-			<p className="mt-1 text-muted">Ready early? Stop its timer.</p>
-		</section>
 	);
 }

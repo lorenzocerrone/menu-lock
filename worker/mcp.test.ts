@@ -269,7 +269,7 @@ describe("the MCP address", () => {
 			["remove_grocery", false, true, true],
 			["get_cooking", true, false, undefined],
 			["start_cooking", false, true, true],
-			["go_to_step", false, false, true],
+			["mark_step", false, false, true],
 			["set_timer", false, false, true],
 			["stop_timer", false, true, true],
 			["finish_cooking", false, true, true],
@@ -283,8 +283,14 @@ describe("the MCP address", () => {
 
 	it("cooks a recipe step by step", async () => {
 		expect((await use("start_cooking", { recipe: "lasagna" })).text).toContain("oven 180 °C");
-		expect((await use("go_to_step", { step: 5 })).text).toContain("Step 5 of 12 · Ragù");
-		expect((await use("set_timer")).text).toMatch(/^Started: Ragù\. Timers: Ragù, 1 h 30 min left/);
+		for (const step of [0, 1, 2, 3]) await use("mark_step", { step });
+		const { text } = await use("mark_step", { step: 4 });
+		for (const now of ["Step 5 of 12 · Ragù", "Step 6 of 12 · Béchamel"])
+			expect(text).toContain(now);
+		expect(await use("set_timer")).toMatchObject({ isError: true }); // which one?
+		expect((await use("set_timer", { name: "Ragù" })).text).toMatch(
+			/^Started: Ragù\. Timers: Ragù, 1 h 30 min left/,
+		);
 		expect((await use("get_cooking", { all_steps: true })).text).toContain("Step 12 of 12");
 		expect(await use("set_timer", { minutes: 0 })).toMatchObject({ isError: true });
 		expect((await use("stop_timer", { name: "Ragù" })).text).toContain("No timers.");

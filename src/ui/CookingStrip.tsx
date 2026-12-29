@@ -20,9 +20,7 @@ export function CookingStrip() {
 			onClick={wakeSound}
 			className={`sticky top-2 z-10 mt-3 flex min-h-11 items-center justify-between gap-3 rounded-card border border-rule-soft px-4 font-mono text-sm shadow-lift ${done ? "bg-sienna text-on-sienna" : "bg-inset text-ink"}`}
 		>
-			<span className="min-w-0 truncate">
-				{formatCookingAt(view?.recipe.title ?? cooking.recipe, view?.step ?? cooking.step)}
-			</span>
+			<span className="min-w-0 truncate">{view ? formatCookingAt(view) : cooking.recipe}</span>
 			{timer ? (
 				// Of a long name only the start; never less than the time left.
 				<span className="flex min-w-0 max-w-[60%] shrink-0 gap-[1ch] font-bold">

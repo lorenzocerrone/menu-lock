@@ -248,12 +248,15 @@ test("what is cooked on one phone is followed on the other, also after a break",
 	await open(b.page, "/");
 	await b.page.getByRole("link", { name: /^Lasagna · getting ready/ }).click();
 	await b.page.getByRole("button", { name: "Start cooking" }).click();
-	await expect(a.page.getByText("Step 1 of 12 · Ragù")).toBeVisible();
+	await expect(a.page.getByText(/^Step 1 ·/)).toBeVisible();
 	await a.cut();
-	await a.page.getByRole("button", { name: "Next" }).click();
-	await a.page.getByRole("button", { name: "Start 10:00" }).click();
-	await expect(b.page.getByText("Step 1 of 12 · Ragù")).toBeVisible();
+	await a.page.getByRole("button", { name: "Finely chop the onion: done" }).click();
+	await a.page.getByRole("button", { name: "Soften the vegetables: Start 10:00" }).click();
+	await b.page.getByRole("button", { name: "Grate the parmesan: done" }).click();
+	await expect(b.page.getByText(/^Step 1 ·/)).toBeVisible();
 	await a.restore();
-	await expect(b.page.getByText("Step 2 of 12 · Ragù")).toBeVisible();
-	await expect(b.page.getByRole("list", { name: "Timers" })).toContainText("Soften the vegetables");
+	for (const { page } of [a, b]) {
+		await expect(page.getByRole("img", { name: "2 of 12 done" })).toBeVisible();
+		await expect(page.getByRole("timer", { name: /^Soften the vegetables/ })).toBeVisible();
+	}
 });

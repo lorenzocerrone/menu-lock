@@ -1,7 +1,7 @@
 /**
  * Cooking mode for an AI app (docs/ROADMAP.md, step K): what it asks for becomes the same edits as
  * a tap on the screen, and the answer can be read aloud. Everything asked for says what it becomes
- * ("step 5", "4 minutes from now"), so asking twice does no harm.
+ * ("step 5 is done", "4 minutes from now"), so asking twice does no harm.
  */
 import { type Answer, findRecipe, noSuchRecipe } from "./assistant";
 import { applyChanges } from "./changes";
@@ -11,15 +11,18 @@ import {
 	endAfter,
 	isDone,
 	isOver,
+	markStep,
+	nowToDo,
+	type StepNow,
 	stepLines,
 	timerName,
 	viewCooking,
-	waitsFor,
 } from "./cooking";
 import type { Data } from "./data";
 import type { IsoDate } from "./dates";
 import { applyEdit, type Edit, type Shared } from "./edits";
 import {
+	formatDoneOf,
 	formatEquipment,
 	formatPlannedAmount,
 	formatServes,
@@ -30,7 +33,6 @@ import {
 	formatWaitsFor,
 } from "./format";
 import { day, type EntryId, findMeal, isItem, type RecipeMeal } from "./plan";
-import { neededFor, type Step } from "./steps";
 
 export type CookingWish =
 	| {
@@ -41,8 +43,12 @@ export type CookingWish =
 			/** Also when another dish is being cooked. */
 			replace?: boolean | undefined;
 	  }
-	| { do: "goTo"; step: number }
-	/** Without a name it is the current step's timer; without minutes, as long as that step takes. */
+	/** Step 0 is getting everything out. */
+	| { do: "mark"; step: number; done: boolean }
+	/**
+	 * Without a name it is the timer of the one step that can be started; without minutes, as long as
+	 * that step takes.
+	 */
 	| { do: "setTimer"; name?: string | undefined; minutes?: number | undefined }
 	| { do: "stopTimer"; name: string }
 	| { do: "finish" };
@@ -67,23 +73,31 @@ export function describeCooking(shared: Shared, { today, now, data }: At, whole 
 	if (!cooking) return { text: NOTHING };
 	const view = viewCooking(cooking, [shared.plan], data);
 	if (!view) return { text: `The recipe being cooked, "${cooking.recipe}", isn't known.` };
-	const { recipe, step } = view;
-	const { steps } = recipe;
-	const next = steps[step];
-	const waits = waitsFor(steps, step, cooking.timers, now);
+	const { recipe, steps, gettingOut } = view;
+	const open = nowToDo(steps, now);
+	const full = (one: StepNow) => describeStep(cooking, view, one);
+	const later = steps.filter(({ state }) => state === "waits");
 	const parts = [
-		`${recipe.title}, ${formatServes(cooking.servings)}`,
-		step === 0 ? describeStart(cooking, view) : describeStep(cooking, view, step),
-		waits.length > 0 ? `${formatWaitsFor(waits)}. Not to be started before.` : "",
+		`${recipe.title}, ${formatServes(cooking.servings)}. ${formatDoneOf(steps)}.`,
+		gettingOut ? describeStart(cooking, view) : "",
 		describeTimers(cooking, now),
 		whole
-			? steps.map((_, i) => describeStep(cooking, view, i + 1)).join("\n\n")
-			: next
-				? `Next is step ${step + 1}: ${next.text}`
-				: "This is the last step.",
+			? steps.map(full).join("\n\n")
+			: gettingOut
+				? `Can be started first: ${open.map(short).join("; ")}`
+				: open.length > 0
+					? ["Now, in any order:", ...open.map(full)].join("\n\n")
+					: "Every step is done.",
+		!whole && later.length > 0
+			? ["Later:", ...later.map((one) => `- ${short(one)}. ${formatWaitsFor(one.waitsFor)}`)].join(
+					"\n",
+				)
+			: "",
 	];
 	return { text: parts.filter(Boolean).join("\n\n") };
 }
+
+const short = ({ number, name }: StepNow) => `step ${number}, ${name}`;
 
 function describeStart({ servings }: Cooking, { recipe, lines, skipped }: CookingView): string {
 	const equipment = formatEquipment(recipe.steps);
@@ -92,16 +106,16 @@ function describeStart({ servings }: Cooking, { recipe, lines, skipped }: Cookin
 		return [`- ${line.name} ${amount}`.trim(), line.note].filter(Boolean).join(", ");
 	});
 	return [
-		"Not at the first step yet: getting everything out.",
+		"Not started yet: getting everything out.",
 		...(equipment ? [`Have ready: ${equipment}`] : []),
 		...all,
 		...(skipped.length > 0 ? [`Left out: ${skipped.map(({ name }) => name).join(", ")}`] : []),
 	].join("\n");
 }
 
-function describeStep({ servings }: Cooking, view: CookingView, number: number): string {
+function describeStep({ servings }: Cooking, view: CookingView, now: StepNow): string {
 	const { recipe } = view;
-	const step = recipe.steps[number - 1] as Step;
+	const { step, number, state, timer } = now;
 	const uses = stepLines(step, view).map((used) => {
 		const what = [used.line.name, used.note].filter(Boolean).join(", ");
 		return used.leftOut
@@ -109,12 +123,18 @@ function describeStep({ servings }: Cooking, view: CookingView, number: number):
 			: `${what}: ${formatStepAmount(used, servings, recipe.servings)}`;
 	});
 	const setup = formatStepSetup(step);
+	const about = {
+		done: "Done.",
+		ready: "",
+		going: `Going on, with the timer "${timer?.name}".`,
+		waits: `${formatWaitsFor(now.waitsFor)}.`,
+	}[state];
 	return [
 		`${formatStepOf(number, recipe.steps.length, step.preparation)}. ${step.text}`,
 		...(step.until ? [`Until ${step.until}.`] : []),
 		...(uses.length > 0 ? [`Uses ${uses.join("; ")}`] : []),
 		...(setup ? [setup] : []),
-		...(step.time ? [`Its timer is called "${timerName(recipe.steps, number)}".`] : []),
+		...(about ? [about] : []),
 	].join("\n");
 }
 
@@ -129,10 +149,20 @@ function describeTimers({ timers }: Cooking, now: number): string {
 	return `Timers: ${each.join("; ")}`;
 }
 
-/** A timer may also be asked for by its step: "step 6". */
-function named(name: string, steps: readonly Step[]): string {
+/** The step a timer is asked for by: "step 6", its timer's name, or the step's own. */
+function stepCalled(name: string, { recipe, steps }: CookingView): StepNow | undefined {
 	const [, number] = /^step (\d+)$/i.exec(name.trim()) ?? [];
-	return (number && timerName(steps, Number(number))) || name;
+	if (number) return steps[Number(number) - 1];
+	const called = steps.filter(
+		(one) => same(timerName(recipe.steps, one.number), name) || same(one.name, name),
+	);
+	// Two steps may share a timer: the one it is for now.
+	return (
+		called.find(({ state }) => state === "going") ??
+		called.find(({ state }) => state === "ready") ??
+		called.find(({ state }) => state === "waits") ??
+		called[0]
+	);
 }
 
 /** `newId` names what is started. */
@@ -148,73 +178,91 @@ export function planCooking(
 	if (!cooking) return wish.do === "finish" ? said(NOTHING) : refused(NOTHING);
 	const { id } = cooking;
 	const view = viewCooking(cooking, [shared.plan], data);
-	const after = (first: string, edit: Edit) =>
-		said(`${first}\n\n${describeCooking(applyEdit(shared, edit), at).text}`, [edit]);
+	if (wish.do === "finish")
+		return said(`Finished: ${view?.recipe.title ?? cooking.recipe}. Its timers are gone.`, [
+			{ do: "finishCooking", id },
+		]);
+	if (!view) return refused(`Nothing was changed. ${describeCooking(shared, at).text}`);
+	/** Whoever does something with a step has got everything out. */
+	const begin: Edit[] = view.gettingOut ? [{ do: "goToStep", id, step: 1 }] : [];
 
 	switch (wish.do) {
-		case "finish":
-			return said(`Finished: ${view?.recipe.title ?? cooking.recipe}. Its timers are gone.`, [
-				{ do: "finishCooking", id },
+		case "mark": {
+			const after = (first: string, edits: Edit[]) =>
+				said(`${first}\n\n${describeCooking(edits.reduce(applyEdit, shared), at).text}`, edits);
+			if (wish.step === 0) {
+				if (!wish.done) return refused("Nothing was changed: only a step can be opened again.");
+				return after(begin.length > 0 ? "Everything is out." : "That was done already.", begin);
+			}
+			const one = view.steps[wish.step - 1];
+			if (!one)
+				return refused(`Nothing was changed: the recipe has ${view.steps.length} steps, from 1.`);
+			if (wish.done && one.state === "waits")
+				return refused(
+					`Nothing was changed: ${short(one)}, can't be done yet. ${formatWaitsFor(one.waitsFor)}. Mark those first, if the person says they are done.`,
+				);
+			if (wish.done === (one.state === "done"))
+				return after(`${wish.done ? "It was done already" : "It wasn't done"}: ${short(one)}.`, []);
+			return after(`${wish.done ? "Done" : "Not done after all"}: ${short(one)}.`, [
+				...begin,
+				...markStep(cooking, view, one.number, wish.done),
 			]);
-		case "goTo": {
-			const last = view?.recipe.steps.length ?? 0;
-			if (wish.step > last)
-				return refused(`Nothing was changed: there are ${last} steps, and it is at ${view?.step}.`);
-			if (wish.step === view?.step)
-				return said(`Already there.\n\n${describeCooking(shared, at).text}`);
-			const from = view?.step === 0 ? "getting everything out" : `step ${view?.step}`;
-			return after(`Moved from ${from}.`, { do: "goToStep", id, step: wish.step });
 		}
 		case "setTimer": {
-			const number = view?.step ?? 0;
-			const step = view?.recipe.steps[number - 1];
-			const steps = view?.recipe.steps ?? [];
-			const name = wish.name ? named(wish.name, steps) : step?.time && timerName(steps, number);
-			if (!name)
-				return refused("No timer was set: this step has no time. Give a name and the minutes.");
-			// As it is called already: the steps say how long theirs take.
+			let of = wish.name === undefined ? undefined : stepCalled(wish.name, view);
+			if (wish.name === undefined) {
+				// Asked with new minutes, one that runs may be meant as well.
+				const timed = nowToDo(view.steps, now).filter(
+					({ step, state }) => step.time && (state === "ready" || wish.minutes !== undefined),
+				);
+				if (timed.length !== 1)
+					return refused(
+						timed.length === 0
+							? `No timer was set: no step that can be started has a time. Give a name and the minutes. ${describeTimers(cooking, now)}`
+							: `No timer was set: say which one, ${timed.map(short).join(", or ")}.`,
+					);
+				of = timed[0];
+			}
+			const ofStep = of && timerName(view.recipe.steps, of.number);
+			const name = ofStep ?? wish.name ?? "";
 			const known = cooking.timers.find((timer) => same(timer.name, name));
-			const index = [number - 1, ...steps.keys()].find((i) => {
-				const one = steps[i];
-				return one?.time && same(timerName(steps, i + 1), name);
-			});
-			const of = index === undefined ? undefined : steps[index];
-			const minutes = wish.minutes ?? of?.time?.minutes;
+			const minutes = wish.minutes ?? of?.step.time?.minutes;
 			if (minutes === undefined)
 				return refused(`No timer was set: say how many minutes "${name}" should have.`);
 			if (known && wish.minutes === undefined && !isDone(known, now))
 				return said(`Already running. ${describeTimers(cooking, now)}`);
-			if (of && index !== undefined && (!known || isDone(known, now))) {
-				const waits = waitsFor(steps, index + 1, cooking.timers, now);
-				if (waits.length > 0)
-					return refused(
-						`No timer was started. ${formatWaitsFor(waits)}. If that is ready early, stop its timer first. ${describeTimers(cooking, now)}`,
-					);
-				const missing = neededFor(steps, index + 1).filter((n) => n >= number && n !== index + 1);
-				if (missing.length > 0)
-					return refused(
-						`No timer was started: step ${index + 1} needs step ${missing[0]} first, and the cooking is at ${number === 0 ? "getting everything out" : `step ${number}`}.`,
-					);
-			}
-			const called = known?.name ?? (of ? timerName(steps, (index ?? 0) + 1) : name.trim());
-			const edit: Edit = {
-				do: "setTimer",
-				id,
-				timer: { name: called, ends: Math.round(endAfter(minutes, now)) },
-			};
-			const changed = applyEdit(shared, edit).cooking ?? cooking;
-			return said(`${known ? "Changed" : "Started"}: ${called}. ${describeTimers(changed, now)}`, [
-				edit,
-			]);
+			if (of && !known && of.state === "waits")
+				return refused(
+					`No timer was started: ${short(of)}, can't be done yet. ${formatWaitsFor(of.waitsFor)}. Mark those as done first, if the person says they are. ${describeTimers(cooking, now)}`,
+				);
+			if (of && !known && of.state === "done")
+				return refused(
+					`No timer was started: ${short(of)}, is done. If it isn't, mark it as not done first.`,
+				);
+			const called = known?.name ?? name.trim();
+			const edits: Edit[] = [
+				...(of ? begin : []),
+				{
+					do: "setTimer",
+					id,
+					timer: { name: called, ends: Math.round(endAfter(minutes, now)) },
+				},
+			];
+			const changed = edits.reduce(applyEdit, shared).cooking ?? cooking;
+			return said(
+				`${known ? "Changed" : "Started"}: ${called}. ${describeTimers(changed, now)}`,
+				edits,
+			);
 		}
 		case "stopTimer": {
-			const wanted = named(wish.name, view?.recipe.steps ?? []);
-			const timer = cooking.timers.find(({ name }) => same(name, wanted));
-			if (!timer)
+			const wanted =
+				cooking.timers.find(({ name }) => same(name, wish.name)) ??
+				stepCalled(wish.name, view)?.timer;
+			if (!wanted)
 				return said(`There is no timer called "${wish.name}". ${describeTimers(cooking, now)}`);
-			const edit: Edit = { do: "clearTimer", id, name: timer.name };
+			const edit: Edit = { do: "clearTimer", id, name: wanted.name };
 			const changed = applyEdit(shared, edit).cooking ?? cooking;
-			return said(`Stopped: ${timer.name}. ${describeTimers(changed, now)}`, [edit]);
+			return said(`Stopped: ${wanted.name}. ${describeTimers(changed, now)}`, [edit]);
 		}
 	}
 }

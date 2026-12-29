@@ -143,7 +143,8 @@ function run(seed: number, gap = 1): void {
 		const s = store.getState();
 		const what = chance();
 		if (what < 0.3) s.startCooking(pick(["dal", "tacos"]) ?? "dal", 1 + upTo(8));
-		else if (what < 0.6) s.goToStep(upTo(5));
+		else if (what < 0.4) s.goToStep(upTo(5));
+		else if (what < 0.6) s.markStep(1 + upTo(4), chance() < 0.7);
 		else if (what < 0.8) s.startTimer(pick(["Rice", "Oven"]) ?? "Rice", upTo(9), 0);
 		else if (what < 0.9) s.clearTimer("Rice");
 		else s.finishCooking();

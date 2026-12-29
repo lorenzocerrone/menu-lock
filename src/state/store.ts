@@ -10,7 +10,14 @@
  */
 import { createStore } from "zustand/vanilla";
 import { withServings } from "../lib/changes";
-import { type Cooking, endAfter, movedEnd, type Timer } from "../lib/cooking";
+import {
+	type Cooking,
+	endAfter,
+	markStep,
+	movedEnd,
+	type Timer,
+	viewCooking,
+} from "../lib/cooking";
 import type { Data } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
 import type { Edit, Shared } from "../lib/edits";
@@ -103,6 +110,8 @@ export type AppState = {
 	resumeCooking: (cooking: Cooking) => void;
 	/** 0 is getting everything out. */
 	goToStep: (step: number) => void;
+	/** Say that a step is done, or isn't after all. */
+	markStep: (step: number, done: boolean) => void;
 	/** Start a timer for so many minutes from `now`, in place of one with that name. */
 	startTimer: (name: string, minutes: number, now: number) => void;
 	/** So many minutes more, or fewer. */
@@ -306,6 +315,11 @@ export function createAppStore(
 				}),
 			resumeCooking: (cooking) => edit({ do: "cook", cooking }),
 			goToStep: (step) => cook(({ id }) => ({ do: "goToStep", id, step })),
+			markStep: (step, done) => {
+				const { cooking, data } = get();
+				const view = cooking && viewCooking(cooking, [], data);
+				if (view) edit(...markStep(cooking, view, step, done));
+			},
 			startTimer: (name, minutes, now) =>
 				cook(({ id }) => ({ do: "setTimer", id, timer: { name, ends: endAfter(minutes, now) } })),
 			moveTimer: (timer, minutes, now) =>

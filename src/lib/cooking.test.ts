@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
 	type Cooking,
+	type CookingView,
 	isOver,
 	isRinging,
+	markStep,
 	movedEnd,
+	nowToDo,
 	stepLines,
 	timerName,
 	viewCooking,
-	waitsFor,
+	withMarked,
 	withoutTimer,
+	withStep,
 	withTimer,
 } from "./cooking";
+import { applyEdit, type Shared } from "./edits";
 import { fixtureData, recipeFile } from "./fixtures";
 import { formatStepAmount } from "./format";
 import { settle } from "./household";
@@ -96,7 +101,8 @@ describe("a step's ingredients", () => {
 
 describe("what is being cooked", () => {
 	it("stays within the recipe when that got shorter, and is unknown without one", () => {
-		expect(view(EMPTY_PLAN, { ...cooking, step: 9 }).step).toBe(2);
+		const { steps } = view(EMPTY_PLAN, { ...cooking, step: 9, ahead: [12] });
+		expect(steps.map(({ state }) => state)).toEqual(["done", "done"]);
 		expect(viewCooking({ ...cooking, recipe: "cake" }, [], data)).toBeNull();
 	});
 
@@ -153,6 +159,7 @@ describe("timers", () => {
 			"Whisk in the warm milk",
 		);
 		expect(name("Crisp the guanciale in a dry pan.")).toBe("Crisp the guanciale");
+		expect(name("Leave it to rest before cutting.")).toBe("Leave it to rest");
 		expect(name("Toss them on a tray with the oil.")).toBe("Toss them on a tray");
 		expect(name("Turn them.", "Bake.", "Turn them.")).toBe("Turn them (step 1)");
 		expect(name("...")).toBe("(step 1)");
@@ -163,24 +170,98 @@ describe("timers", () => {
 		const steps = [{ text: "Roast.", time }, { text: "Turn." }, { text: "Roast again.", time }];
 		expect([1, 2, 3].map((n) => timerName(steps, n))).toEqual(["Potatoes", "Turn", "Potatoes"]);
 	});
+});
 
-	it("wait for those still running of the steps they need", () => {
-		const step = (preparation: string, timer: string) => ({
-			text: "x",
-			preparation,
-			time: { minutes: 5, timer },
-		});
-		const steps = [step("Ragù", "Ragù"), step("Béchamel", "Milk"), step("Béchamel", "Roux")];
+describe("steps", () => {
+	const step = (text: string, preparation?: string, timer?: string, hands_off = false) => ({
+		text,
+		...(preparation ? { preparation } : {}),
+		time: { minutes: 5, ...(timer ? { timer } : {}), ...(hands_off ? { hands_off } : {}) },
+	});
+	const dish = fixtureData([
+		recipeFile("lasagna", 4, [{ ingredient: "salt" }], {
+			steps: [
+				step("Fry.", "Ragù"),
+				step("Simmer.", "Ragù", "Ragù", true),
+				step("Warm the milk.", "Béchamel"),
+				step("Whisk.", "Béchamel"),
+				step("Layer."),
+				step("Bake.", undefined, "Oven"),
+				step("Turn."),
+				step("Bake again.", undefined, "Oven"),
+			],
+		}),
+	]);
+	const base: Cooking = {
+		id: "c",
+		date: "2026-12-29",
+		recipe: "lasagna",
+		servings: 4,
+		step: 1,
+		timers: [],
+	};
+	const see = (cooking: Cooking) => viewCooking(cooking, [], dish) as CookingView;
+	const states = (cooking: Cooking) =>
+		see(cooking)
+			.steps.map(({ state }) => state[0])
+			.join("");
+	const mark = (cooking: Cooking, number: number, done: boolean) =>
+		markStep(cooking, see(cooking), number, done).reduce(
+			(shared, edit) => applyEdit(shared, edit),
+			{ plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [], cooking } as Shared,
+		).cooking as Cooking;
+
+	it("can be done once those they need are", () => {
+		expect(states(base)).toBe("rwrwwwww");
+		expect(see(base).steps[4]?.waitsFor).toEqual(["Simmer", "Whisk"]);
+		const milk = mark(base, 3, true);
+		expect(milk).toEqual({ ...base, ahead: [3] });
+		expect(states(milk)).toBe("rwdrwwww");
+		const both = mark(mark(milk, 1, true), 2, true);
+		expect(both).toEqual({ ...base, step: 4 }); // nothing is ahead of it any more
+		expect(states(mark(both, 4, true))).toBe("ddddrwww");
+		expect(markStep(both, see(both), 6, true)).toEqual([]);
+	});
+
+	it("done takes their timer away, and not done those that needed them", () => {
+		const going = { ...base, step: 2, ahead: [3, 4], timers: [{ name: "Ragù", ends: 9 }] };
+		expect(states(going)).toBe("dgddwwww");
+		const all = mark(going, 2, true);
+		expect(all).toEqual({ ...base, step: 5 });
+		expect(mark(mark(all, 5, true), 3, false)).toEqual({ ...base, step: 3 });
+		expect(mark(all, 1, false)).toEqual({ ...base, step: 1, ahead: [3, 4] });
+	});
+
+	it("aren't done while their timer runs, also when an older app moved on", () => {
+		const moved = { ...base, step: 3, timers: [{ name: "Ragù", ends: 9 }] };
+		expect(states(moved)).toBe("dgrwwwww");
+		expect(mark(moved, 2, true)).toEqual({ ...base, step: 3 });
+	});
+
+	it("that share a timer have it one after the other, and others are of no step", () => {
 		const timers = [
-			{ name: "Ragù", ends: 90 * MIN },
-			{ name: "Milk", ends: 5 * MIN },
-			{ name: "Eggs", ends: 90 * MIN }, // of no step
+			{ name: "Oven", ends: 9 },
+			{ name: "Eggs", ends: 9 },
 		];
-		const names = (number: number, now: number) =>
-			waitsFor([...steps, { text: "Layer." }], number, timers, now).map(({ name }) => name);
-		expect(names(2, 0)).toEqual([]);
-		expect(names(3, 0)).toEqual(["Milk"]);
-		expect(names(3, 5 * MIN)).toEqual([]);
-		expect(names(4, 0)).toEqual(["Ragù", "Milk"]);
+		expect(states({ ...base, step: 6, timers })).toBe("dddddgww");
+		expect(states({ ...base, step: 8, timers })).toBe("dddddddg");
+		expect(see({ ...base, step: 6, timers }).timers).toEqual([timers[1]]);
+	});
+
+	it("come with the most urgent first", () => {
+		const at = (ends: number) =>
+			nowToDo(see({ ...base, step: 2, timers: [{ name: "Ragù", ends }] }).steps, 100).map(
+				({ number }) => number,
+			);
+		expect(at(200)).toEqual([3, 2]); // simmering needs no hands
+		expect(at(50)).toEqual([2, 3]); // it is done
+	});
+
+	it("survive whatever is stored", () => {
+		const odd = { ...base, step: 1e9 };
+		expect(withMarked(odd, 1, false).ahead).toHaveLength(998);
+		expect(withMarked({ ...base, step: 0 }, 3, true)).toEqual({ ...base, ahead: [3] });
+		expect(withMarked(base, 2, false)).toBe(base);
+		expect(withStep({ ...base, ahead: [3, 5] }, 4)).toEqual({ ...base, step: 4, ahead: [5] });
 	});
 });

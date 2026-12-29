@@ -5,27 +5,33 @@ import {
 	type CookingView,
 	isDone,
 	isRinging,
+	nowToDo,
 	type StepLine,
+	type StepNow,
 	stepLines,
 	timerName,
-	waitsFor,
 } from "../lib/cooking";
 import {
+	formatDoneOf,
 	formatEquipment,
 	formatLineChange,
 	formatServes,
 	formatStepAmount,
-	formatStepNumber,
+	formatStepCard,
 	formatStepOf,
 	formatStepSetup,
+	formatStepState,
 } from "../lib/format";
 import { useApp, useCookingView } from "../state/app";
 import { setMuted, useSound } from "../state/sound";
+import { StepActions, StepClock } from "../ui/StepActions";
+import { MiniTree, StepMap } from "../ui/StepTree";
 import { buttonDanger, buttonPaper, buttonPrimary } from "../ui/styles";
-import { TimerCard, TimerStart, TimerWaits } from "../ui/TimerCard";
+import { TimerCard } from "../ui/TimerCard";
 import { toast } from "../ui/toast";
 import { useNow } from "../ui/useNow";
 import { useScreenOn } from "../ui/useScreenOn";
+import { useWide } from "../ui/useWide";
 
 const SOUND = { on: "Sound on", off: "Sound off", blocked: "Tap for sound" } as const;
 
@@ -101,11 +107,18 @@ function GetOut({ cooking, view }: { cooking: Cooking; view: CookingView }) {
 	);
 }
 
-function OneStep({ cooking, view }: { cooking: Cooking; view: CookingView }) {
-	const { recipe, step: number } = view;
-	const step = recipe.steps[number - 1];
-	if (!step) return null;
-	const next = recipe.steps[number];
+/** What every way of showing a step needs. */
+type Shown = {
+	cooking: Cooking;
+	view: CookingView;
+	now: number;
+	onMark: (one: StepNow, done: boolean) => void;
+};
+
+/** One step, as large as the screen allows. */
+function BigStep({ one, cooking, view, now, onMark }: Shown & { one: StepNow }) {
+	const { recipe } = view;
+	const { step, number, timer } = one;
 	const setup = formatStepSetup(step);
 	return (
 		<>
@@ -113,7 +126,7 @@ function OneStep({ cooking, view }: { cooking: Cooking; view: CookingView }) {
 				<p className="font-bold font-mono text-sienna text-sm wide:text-lg">
 					{formatStepOf(number, recipe.steps.length, step.preparation)}
 				</p>
-				<h2 className="font-bold text-[1.7rem] leading-tight wide:text-4xl lg:text-5xl lg:leading-[1.12]">
+				<h2 className="font-bold text-[1.9rem] leading-tight wide:text-[2.6rem] wide:leading-[1.14]">
 					{step.text}
 				</h2>
 				{step.until ? (
@@ -127,191 +140,267 @@ function OneStep({ cooking, view }: { cooking: Cooking; view: CookingView }) {
 				recipeServings={recipe.servings}
 				big
 			/>
-			{next ? (
-				<p className="mt-auto text-muted wide:text-lg">
-					<span className="font-mono text-sm">Next: </span>
-					{next.text}
-				</p>
-			) : null}
-		</>
-	);
-}
-
-/** Every step, to jump to one, and the way to stop. */
-function AllSteps({
-	view,
-	onPick,
-	onStop,
-}: {
-	view: CookingView;
-	onPick: (step: number) => void;
-	onStop: () => void;
-}) {
-	return (
-		<>
-			<h2 className="font-bold text-2xl">{view.recipe.title}</h2>
-			<ol>
-				{view.recipe.steps.map(({ text }, i) => {
-					const [done, current] = [i + 1 < view.step, i + 1 === view.step];
-					return (
-						<li key={i} className="border-rule-soft border-b">
-							<button
-								type="button"
-								aria-current={current ? "step" : undefined}
-								onClick={() => onPick(i + 1)}
-								className={`flex min-h-12 w-full items-baseline gap-3 py-3 text-left wide:text-lg ${current ? "font-bold" : ""} ${done ? "text-faint" : ""}`}
-							>
-								<span className="font-bold font-mono text-sienna">{formatStepNumber(i)}</span>
-								<span className={done ? "line-through" : ""}>{text}</span>
-							</button>
-						</li>
-					);
-				})}
-			</ol>
-			<div className="flex flex-wrap gap-3">
-				<button type="button" onClick={() => onPick(0)} className={buttonPaper}>
-					What to get out
-				</button>
-				<button type="button" onClick={onStop} className={buttonDanger}>
-					Stop cooking
-				</button>
+			<div className="mt-auto space-y-4">
+				{timer ? <StepClock timer={timer} now={now} big /> : null}
+				<StepActions
+					// The minutes asked for are this step's.
+					key={`${cooking.id}.${number}`}
+					one={one}
+					timerName={timerName(recipe.steps, number)}
+					now={now}
+					onMark={onMark}
+				/>
 			</div>
 		</>
 	);
 }
 
+/** One that can be done now, on a phone: everything it needs is on it. */
+function StepCard({
+	one,
+	cooking,
+	view,
+	now,
+	onMark,
+	onOpen,
+}: Shown & { one: StepNow; onOpen: () => void }) {
+	const { recipe } = view;
+	const { step, number, timer } = one;
+	const over = timer && isDone(timer, now);
+	const lines = stepLines(step, view);
+	return (
+		<li
+			className={`space-y-2.5 rounded-card border-2 border-sienna px-4 py-3.5 shadow-lift ${over ? "bg-sienna text-on-sienna" : "bg-inset"}`}
+		>
+			<div className="flex items-end justify-between gap-3">
+				<p className={`font-mono text-sm ${over ? "" : "text-muted"}`}>
+					{formatStepCard(number, step)}
+				</p>
+				{timer ? <StepClock timer={timer} now={now} /> : null}
+			</div>
+			<button
+				type="button"
+				onClick={onOpen}
+				className="block w-full text-left font-bold text-[1.4rem] leading-tight"
+			>
+				{step.text}
+			</button>
+			{timer || lines.length === 0 ? null : (
+				<Lines lines={lines} servings={cooking.servings} recipeServings={recipe.servings} />
+			)}
+			<StepActions
+				one={one}
+				timerName={timerName(recipe.steps, number)}
+				now={now}
+				onMark={onMark}
+			/>
+		</li>
+	);
+}
+
+/** Steps for which it is too early, or that are done: tap one to read it. */
+function MoreSteps({
+	title,
+	steps,
+	now,
+	onOpen,
+}: {
+	title: string;
+	steps: readonly StepNow[];
+	now: number;
+	onOpen: (number: number) => void;
+}) {
+	if (steps.length === 0) return null;
+	return (
+		<section className="space-y-2">
+			<h3 className="font-bold text-lg">{title}</h3>
+			<ul className="space-y-2">
+				{steps.map((one) => {
+					const done = one.state === "done";
+					return (
+						<li key={one.number}>
+							<button
+								type="button"
+								onClick={() => onOpen(one.number)}
+								className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-card px-3.5 text-left text-muted ${done ? "" : "border border-rule border-dashed"}`}
+							>
+								<span className={done ? "line-through" : ""}>{one.name}</span>
+								<span className="shrink-0 font-mono text-sm">{formatStepState(one, now)}</span>
+							</button>
+						</li>
+					);
+				})}
+			</ul>
+		</section>
+	);
+}
+
+/** Three of them fit side by side on a small phone. */
+const headButton = "whitespace-nowrap px-2.5! text-xs! wide:px-4! wide:text-sm!";
+const sheet =
+	"relative flex flex-col gap-4 border border-rule-soft bg-inset px-5 pt-7 pb-5 shadow-lift wide:gap-5 wide:px-8 wide:pt-9 wide:pb-7";
+
 function CookingScreen({ cooking, view }: { cooking: Cooking; view: CookingView }) {
-	const { goToStep, finishCooking, resumeCooking } = useApp((s) => s);
+	const { goToStep, markStep, finishCooking, resumeCooking } = useApp((s) => s);
 	const navigate = useNavigate();
 	const router = useRouter();
-	const [listing, setListing] = useState(false);
-	const { recipe, step: number } = view;
-	const { timers } = cooking;
-	const now = useNow(timers.length > 0);
-	const sound = useSound(isRinging(timers, now));
+	const wide = useWide();
+	/** The step someone wants to see on this screen. Without one, what is to be done now. */
+	const [picked, setPicked] = useState<number | null>(null);
+	const [gettingOut, setGettingOut] = useState(false);
+	const { recipe, steps } = view;
+	const now = useNow(cooking.timers.length > 0);
+	const sound = useSound(isRinging(cooking.timers, now));
 	useScreenOn(true);
 
-	const last = recipe.steps.length;
-	const step = recipe.steps[number - 1];
-	const name = step ? timerName(recipe.steps, number) : "";
-	const done = timers.filter((timer) => isDone(timer, now));
-	const going = timers.filter((timer) => !isDone(timer, now));
-	const running = going.some((timer) => timer.name === name);
-	const waits = waitsFor(recipe.steps, number, timers, now);
-	const go = (to: number) => {
-		setListing(false);
-		goToStep(to);
-	};
+	const open = nowToDo(steps, now);
+	const allDone = steps.every(({ state }) => state === "done");
+	const start = view.gettingOut;
+	const one = picked === null ? undefined : steps[picked - 1];
 	const end = (message: string) => {
 		finishCooking();
 		navigate({ to: "/", replace: true });
 		toast(message, { label: "Undo", run: () => resumeCooking(cooking) });
 	};
+	const mark = ({ number }: StepNow, done: boolean) => {
+		if (done && steps.every((other) => other.state === "done" || other.number === number))
+			return end("Enjoy your meal");
+		markStep(number, done);
+		setPicked(done ? null : number);
+		scrollTo({ top: 0 });
+	};
+	const shown: Shown = { cooking, view, now, onMark: mark };
+	const pick = (number: number | null) => {
+		setPicked(number);
+		setGettingOut(false);
+		if (!wide) scrollTo({ top: 0 });
+	};
+	const others =
+		view.timers.length > 0 ? (
+			<ul aria-label="Timers" className="space-y-3">
+				{view.timers.map((timer) => (
+					<TimerCard key={timer.name} timer={timer} now={now} />
+				))}
+			</ul>
+		) : null;
+	const getOut = (
+		<button type="button" onClick={() => setGettingOut(true)} className={buttonPaper}>
+			What to get out
+		</button>
+	);
+	const finished = (
+		<>
+			<h2 className="font-bold text-2xl wide:text-4xl">Every step is done</h2>
+			<button
+				type="button"
+				onClick={() => end("Enjoy your meal")}
+				className={`${buttonPrimary} min-h-14 text-lg!`}
+			>
+				Finish
+			</button>
+		</>
+	);
 
 	return (
-		<div className="flex flex-1 flex-col gap-3 pt-1">
-			<div className="flex items-center justify-between gap-3">
+		<div className="flex flex-1 flex-col gap-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+			<div className="flex items-center justify-between gap-2 wide:gap-3">
 				<button
 					type="button"
 					onClick={() =>
 						router.history.canGoBack() ? router.history.back() : navigate({ to: "/" })
 					}
-					className={buttonPaper}
+					className={`${buttonPaper} ${headButton}`}
 				>
 					‹ Close
 				</button>
-				<p className="min-w-0 flex-1 truncate text-right font-mono text-muted text-xs wide:text-base">
-					{number > 0 ? <span className="hidden wide:inline">{recipe.title} · </span> : null}
-					{formatServes(cooking.servings)}
+				<p className="hidden min-w-0 flex-1 truncate font-mono text-muted wide:block">
+					{recipe.title} · {formatServes(cooking.servings)}
 				</p>
-				<button type="button" onClick={() => setMuted(sound === "on")} className={buttonPaper}>
+				<button
+					type="button"
+					onClick={() => setMuted(sound === "on")}
+					className={`${buttonPaper} ${headButton}`}
+				>
 					{SOUND[sound]}
+				</button>
+				<button
+					type="button"
+					onClick={() => end("Stopped cooking")}
+					className={`${buttonDanger} ${headButton}`}
+				>
+					Stop cooking
 				</button>
 			</div>
 
-			<button
-				type="button"
-				aria-expanded={listing}
-				aria-label={listing ? "Close the list of steps" : "See all steps"}
-				onClick={() => setListing(!listing)}
-				className="flex min-h-11 items-center gap-1"
-			>
-				{recipe.steps.map((_, i) => (
-					<span
-						key={i}
-						className={`h-1.5 flex-1 rounded-sm ${i < number ? "bg-sienna" : "bg-rule-mid"}`}
-					/>
-				))}
-			</button>
-
-			{/* On a phone a timer that is done comes first, above the step; on a wider screen, beside it. */}
-			<div className="flex flex-1 flex-col gap-4 wide:grid wide:grid-cols-[1.8fr_1fr] wide:grid-rows-[auto_1fr] wide:gap-x-6 wide:gap-y-3 wide:pb-6">
-				{done.length > 0 ? (
-					<ul aria-label="Timers that are done" className="space-y-3 wide:col-start-2">
-						{done.map((timer) => (
-							<TimerCard key={timer.name} timer={timer} now={now} />
+			{start || gettingOut ? (
+				<article className={`${sheet} mx-auto w-full max-w-4xl`}>
+					<span className="tape -top-2 left-1/2 -translate-x-1/2 -rotate-2" />
+					<GetOut cooking={cooking} view={view} />
+					<button
+						type="button"
+						onClick={() => (start ? goToStep(1) : setGettingOut(false))}
+						className={`${buttonPrimary} min-h-16 text-lg!`}
+					>
+						{start ? "Start cooking" : "Back to the steps"}
+					</button>
+				</article>
+			) : wide ? (
+				<div className="grid flex-1 grid-cols-[5fr_7fr] items-start gap-7">
+					<div className="space-y-5">
+						{others}
+						<StepMap steps={steps} now={now} shown={(one ?? open[0])?.number} onPick={pick} />
+						{getOut}
+					</div>
+					<article className={`${sheet} sticky top-4 min-h-[min(44rem,calc(100dvh-7rem))]`}>
+						<span className="tape -top-2 left-1/2 -translate-x-1/2 -rotate-2" />
+						{one || open[0] ? <BigStep one={(one ?? open[0]) as StepNow} {...shown} /> : finished}
+					</article>
+				</div>
+			) : one ? (
+				<>
+					<button type="button" onClick={() => pick(null)} className={`${buttonPaper} self-start`}>
+						‹ All steps
+					</button>
+					<article className={`${sheet} flex-1`}>
+						<BigStep one={one} {...shown} />
+					</article>
+				</>
+			) : (
+				<>
+					<p className="truncate font-mono text-muted text-sm">
+						{recipe.title} · {formatDoneOf(steps)}
+					</p>
+					<MiniTree steps={steps} />
+					{others}
+					{allDone ? finished : null}
+					<ul aria-label="Now" className="space-y-3">
+						{open.map((one) => (
+							<StepCard key={one.number} one={one} {...shown} onOpen={() => pick(one.number)} />
 						))}
 					</ul>
-				) : null}
-				<article className="relative flex flex-1 flex-col gap-4 border border-rule-soft bg-inset px-5 pt-7 pb-5 shadow-lift wide:col-start-1 wide:row-span-2 wide:row-start-1 wide:gap-5 wide:px-8 wide:pt-9">
-					<span className="tape -top-2 left-1/2 -translate-x-1/2 -rotate-2" />
-					{listing ? (
-						<AllSteps view={view} onPick={go} onStop={() => end("Stopped cooking")} />
-					) : number === 0 ? (
-						<GetOut cooking={cooking} view={view} />
-					) : (
-						<OneStep cooking={cooking} view={view} />
-					)}
-				</article>
-
-				<div
-					className={`flex flex-col gap-3 wide:col-start-2 ${done.length > 0 ? "wide:row-start-2" : "wide:row-span-2 wide:row-start-1"}`}
-				>
-					{step?.time && !running && !listing && waits.length > 0 ? (
-						<TimerWaits timers={waits} />
-					) : step?.time && !running && !listing ? (
-						<TimerStart
-							// The minutes asked for are this step's.
-							key={`${cooking.id}.${number}`}
-							name={name}
-							minutes={step.time.minutes}
-						/>
-					) : null}
-					{going.length > 0 ? (
-						<ul aria-label="Timers" className="space-y-3">
-							{going.map((timer) => (
-								<TimerCard key={timer.name} timer={timer} now={now} />
-							))}
-						</ul>
-					) : null}
-					<div
-						data-fixed
-						className="sticky bottom-0 mt-auto flex gap-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] wide:bottom-6 wide:pb-0"
-					>
-						{number > 0 ? (
-							<button
-								type="button"
-								onClick={() => go(number - 1)}
-								className={`${buttonPaper} min-h-16 flex-1 text-base! shadow-lift`}
-							>
-								Back
-							</button>
-						) : null}
-						<button
-							type="button"
-							onClick={() => (number < last ? go(number + 1) : end("Enjoy your meal"))}
-							className={`${buttonPrimary} min-h-16 flex-[2] text-lg! shadow-lift`}
-						>
-							{number === 0 ? "Start cooking" : number < last ? "Next" : "Done"}
-						</button>
-					</div>
-				</div>
-			</div>
+					<MoreSteps
+						title="Later"
+						steps={steps.filter(({ state }) => state === "waits")}
+						now={now}
+						onOpen={pick}
+					/>
+					<MoreSteps
+						title="Done"
+						steps={steps.filter(({ state }) => state === "done")}
+						now={now}
+						onOpen={pick}
+					/>
+					{getOut}
+				</>
+			)}
 		</div>
 	);
 }
 
-/** The dish the household is cooking, on the tablet in the kitchen: one step fills the screen. */
+/**
+ * The dish the household is cooking. On a phone, a card for each step that can be done now; on a
+ * wider screen the tree of all steps, with one of them large beside it.
+ */
 export function CookPage() {
 	const cooking = useApp((s) => s.cooking);
 	const view = useCookingView();
