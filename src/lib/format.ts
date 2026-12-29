@@ -469,6 +469,18 @@ export function formatOffline(waiting: number): string {
 	return waiting === 0 ? "offline" : `offline · ${waiting} to send`;
 }
 
+/** Told by the server, in the app, while it leaves what is stored alone (worker/household.ts). */
+export const STOPPED = "The shared plan can't be read right now.";
+
+/** The same, to an AI app. */
+export const STOPPED_ANSWER = `${STOPPED} Nothing was read or changed, and trying again won't help until it is repaired. Tell the person to let whoever runs menu.lock know. Each phone still has the plan and keeps what is changed on it.`;
+
+/** Told to an AI app when something stored can't be read (readShared.ts); nothing when all can. */
+export function formatMissing(missing: readonly string[]): string {
+	if (missing.length === 0) return "";
+	return `Tell the person that something stored couldn't be read and was left out: ${missing.join("; ")}. Unless it is there again by now, ask whether to put it back.`;
+}
+
 /**
  * Told to someone who is signed in but gets nothing, in the app and by an AI app.
  * `mistakes`: the entries of the list that have one, for whoever keeps it.

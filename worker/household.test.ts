@@ -15,8 +15,10 @@ const phone = (attached: unknown) => ({
 });
 
 /** The household wakes up with these phones connected and this list. */
-function wake(phones: ReturnType<typeof phone>[], PEOPLE?: string) {
-	const exec = vi.fn(() => ({ toArray: () => [] }));
+function wake(phones: ReturnType<typeof phone>[], PEOPLE?: string, state?: object) {
+	const exec = vi.fn((query: string) => ({
+		toArray: () => (state && query.endsWith("FROM state") ? [state] : []),
+	}));
 	const ctx = {
 		storage: { sql: { exec }, transactionSync: (work: () => void) => work() },
 		getWebSockets: () => phones,
@@ -55,6 +57,24 @@ it("closes the phones of whoever left the list when it wakes, and takes nothing 
 	expect(exec).not.toHaveBeenCalled();
 	await household.webSocketMessage(ada as unknown as WebSocket, "not json");
 	expect(ada.send).toHaveBeenCalledOnce();
+});
+
+it.each([
+	["is from a newer version", { shape: 3, rev: 9, json: '{"plan":{"dates":{},"extras":[]}}' }],
+	["can't be read", { shape: 2, rev: 9, json: "{ broken" }],
+])("closes every phone when what is stored %s, and refuses no change", async (_, state) => {
+	const log = vi.spyOn(console, "error").mockImplementation(() => {});
+	const ada = phone({ person: "ada" });
+	const { household, exec } = wake([ada], LIST, state);
+	expect(ada.close).toHaveBeenCalledOnce();
+	// An answer, also "refused", would make the phone forget its change.
+	for (const sent of ["not json", '{"id":"b","today":"2026-12-28","edits":[{"do":"new"}]}'])
+		await household.webSocketMessage(ada as unknown as WebSocket, sent);
+	expect(ada.close).toHaveBeenCalledTimes(3);
+	expect(ada.send).not.toHaveBeenCalled();
+	expect(exec.mock.calls.every(([query]) => query.startsWith("SELECT"))).toBe(true);
+	expect(log).toHaveBeenCalledOnce();
+	log.mockRestore();
 });
 
 it("closes every phone when the list is gone", () => {

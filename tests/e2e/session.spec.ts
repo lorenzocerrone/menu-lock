@@ -42,3 +42,22 @@ test("someone who isn't on the list is told so, keeps what they have, and is let
 	await page.evaluate(() => window.dispatchEvent(new Event("online")));
 	await expect(notice).toHaveCount(0);
 });
+
+test("everyone is told when the server can't read the plan, and keeps what they have", async ({
+	page,
+}) => {
+	const stopped = "The shared plan can't be read right now.";
+	let json: object = { id: "ada", name: "Ada", stopped };
+	await page.route("**/api/me", (route) => route.fulfill({ json }));
+	await open(page, "/", { dates: { [iso(0)]: ["carbonara"] } });
+	const notice = page.getByRole("alert");
+	await expect(notice).toContainText(stopped);
+	await expect(notice.getByRole("link")).toHaveCount(0);
+	await expect(
+		page.getByRole("button", { name: "Spaghetti Carbonara", exact: true }),
+	).toBeVisible();
+
+	json = { id: "ada", name: "Ada" };
+	await page.evaluate(() => window.dispatchEvent(new Event("online")));
+	await expect(notice).toHaveCount(0);
+});

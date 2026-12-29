@@ -25,6 +25,7 @@ import type { Data } from "../src/lib/data";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { facets } from "../src/lib/filters";
+import { formatMissing } from "../src/lib/format";
 import { type CookedMeal, cookedBefore } from "../src/lib/history";
 import { NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { MAX_SERVINGS } from "../src/lib/planCodec";
@@ -54,12 +55,19 @@ const ORIGINS = ["https://claude.ai", "https://claude.com"];
 export const TIME_ZONE = "Europe/Zurich";
 
 /** The household as a tool sees it: what it shares, and the meals that are no longer in the plan. */
-export type Look = { shared: Shared; recorded: CookedMeal[] };
+export type Look = {
+	shared: Shared;
+	recorded: CookedMeal[];
+	/** What was stored and couldn't be read, lately. A household that runs older code doesn't say. */
+	missing?: string[];
+};
+/** Why there is nothing to see: what is stored can't be read, or is from a newer version. */
+export type Stopped = { stopped: string };
 /** What the tools need of the household (household.ts). */
 export type HouseholdTools = {
 	/** Its own recipes and ingredients. */
 	recipes(): Promise<Own>;
-	look(): Promise<Look>;
+	look(): Promise<Look | Stopped>;
 	change(wanted: Wanted, today: IsoDate): Promise<Answer>;
 	/** The stored versions of a recipe, oldest first. */
 	versions(id: string): Promise<Version[]>;
@@ -128,6 +136,20 @@ const newIngredients = z
 		"Ingredients the recipe uses that find_ingredients doesn't know. They are saved with the recipe and can't be changed later, so get the unit and the size of a piece right.",
 	);
 
+class CantLook extends Error {}
+
+/** What a tool goes by; when there is nothing to go by, the answer is why (`call`). */
+async function lookAt(household: HouseholdTools): Promise<Look> {
+	const look = await household.look();
+	if ("stopped" in look) throw new CantLook(look.stopped);
+	return look;
+}
+
+/** The answer, and what can't be read of what it is about. */
+function withMissing({ text }: Answer, { missing = [] }: Look): Answer {
+	return { text: [text, formatMissing([...new Set(missing)])].filter(Boolean).join("\n\n") };
+}
+
 /** When each recipe was last cooked, and what is planned. */
 function datesIn({ shared, recorded }: Look, today: IsoDate, data: Data) {
 	const { plan } = shared;
@@ -175,8 +197,10 @@ function toolsFor(recipes: Recipes): Tool[] {
 				"Shows the household's meal plan in menu.lock from today on: every planned meal with its day, servings, id and what is still to buy for it, and which of the next 7 days are free. It ends with the groceries that are for no day and still to buy, if there are any. For what there is to buy altogether, use get_groceries, which adds it up. Also says what day today is.",
 			input: z.strictObject({}),
 			annotations: READS,
-			run: async (_, household, today) =>
-				describeWeek((await household.look()).shared, today, data),
+			run: async (_, household, today) => {
+				const look = await lookAt(household);
+				return withMissing(describeWeek(look.shared, today, data), look);
+			},
 		}),
 		tool({
 			name: "get_groceries",
@@ -195,13 +219,11 @@ function toolsFor(recipes: Recipes): Tool[] {
 					),
 			}),
 			annotations: READS,
-			run: async ({ days }, household, today) =>
-				describeGroceries(
-					(await household.look()).shared,
-					days === undefined ? "all" : { days },
-					today,
-					data,
-				),
+			run: async ({ days }, household, today) => {
+				const look = await lookAt(household);
+				const range = days === undefined ? "all" : { days };
+				return withMissing(describeGroceries(look.shared, range, today, data), look);
+			},
 		}),
 		tool({
 			name: "search_recipes",
@@ -231,7 +253,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			}),
 			annotations: READS,
 			run: async (search, household, today) => {
-				const dates = datesIn(await household.look(), today, data);
+				const dates = datesIn(await lookAt(household), today, data);
 				const { text } = searchRecipes(search, dates, data);
 				if (recipes.problems.length === 0) return { text };
 				return {
@@ -253,7 +275,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			run: async ({ recipe: name, servings, to_change }, household, today) => {
 				const recipe = findRecipe(name, data);
 				const { version, about } = versionOf(recipe?.id ?? "", recipes);
-				const dates = datesIn(await household.look(), today, data);
+				const dates = datesIn(await lookAt(household), today, data);
 				const answer = showRecipe(name, servings, dates, data, about);
 				if (!recipe || !to_change) return answer;
 				return { text: `${answer.text}\n\n${asWritten(recipe, version, recipes)}` };
@@ -557,8 +579,12 @@ async function recipesOf(caller: Caller, shared: Data): Promise<Recipes> {
 	}
 }
 
-/** Most likely the household still runs the code from before a tool, for some minutes after a deploy. */
+/**
+ * What to say when a tool failed. Unless there was nothing to look at, most likely the household still
+ * runs the code from before a tool, for some minutes after a deploy.
+ */
 function unsure(error: unknown): Answer {
+	if (error instanceof CantLook) return { text: error.message, failed: true };
 	console.error("A tool failed", error);
 	return {
 		text: "Something went wrong in menu.lock, and it may not have been done. Wait a minute, look whether it was, and try again if not.",

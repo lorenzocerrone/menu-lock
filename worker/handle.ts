@@ -9,7 +9,11 @@ import { type HouseholdTools, handleMcp } from "./mcp";
 
 export type Env = {
 	HOUSEHOLD: {
-		getByName(name: string): { fetch(request: Request): Promise<Response> } & HouseholdTools;
+		getByName(name: string): {
+			fetch(request: Request): Promise<Response>;
+			/** Why phones get nothing now, if so. */
+			stopped(): Promise<string | null>;
+		} & HouseholdTools;
 	};
 	ACCESS_TEAM: string;
 	ACCESS_AUD: string;
@@ -25,7 +29,7 @@ export const PURCHASES = "/api/purchases";
 export const HISTORY = "/api/history";
 /** What was changed in the recipe `id`, by whom and when. */
 export const CHANGES = "/api/recipe-changes";
-/** Who is signed in, or why they get nothing. */
+/** Who is signed in, or why they get nothing; and whether the shared plan is `stopped`. */
 const ME = "/api/me";
 /** For AI apps (mcp.ts). */
 const MCP = "/api/mcp";
@@ -57,11 +61,16 @@ export async function handle(
 	}
 
 	if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
-	if (refused || url.pathname === ME)
-		return Response.json(refused ? who : { id: who.id, name: who.name }, {
-			status: refused ? 403 : 200,
-			headers: { "Cache-Control": "no-store" },
-		});
+	const headers = { "Cache-Control": "no-store" };
+	if (refused) return Response.json(who, { status: 403, headers });
+	if (url.pathname === ME) {
+		const { id, name } = who;
+		// It may still run the code from before this question, for some minutes after a deploy.
+		const stopped = await env.HOUSEHOLD.getByName(who.household)
+			.stopped()
+			.catch(() => null);
+		return Response.json(stopped === null ? { id, name } : { id, name, stopped }, { headers });
+	}
 	// Browsers let any site open a WebSocket here with the visitor's login; only ours may.
 	if (
 		request.headers.get("Upgrade") === "websocket" &&

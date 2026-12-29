@@ -9,8 +9,9 @@ import { DATA } from "../src/dataset";
 import type { Answer } from "../src/lib/assistant";
 import type { Data } from "../src/lib/data";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
-import type { Shared } from "../src/lib/edits";
-import { type CookedMeal, cookedBefore } from "../src/lib/history";
+import { purchaseSchema } from "../src/lib/edits";
+import { STOPPED, STOPPED_ANSWER } from "../src/lib/format";
+import { type CookedMeal, cookedBefore, cookedSchema } from "../src/lib/history";
 import {
 	applyBatch,
 	batchSchema,
@@ -27,18 +28,27 @@ import { isListed, nameOf, type People, readPeople } from "../src/lib/people";
 import { EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
+import { type ReadShared, readRows, readShared } from "../src/lib/readShared";
 import { planVersion, type RecipeWish, type Version } from "../src/lib/recipeChanges";
 import { NO_TICKS } from "../src/lib/ticks";
 import { newId } from "../src/state/newId";
 import { CHANGES, type Env, HISTORY, PERSON, PURCHASES } from "./handle";
-import { type Look, TIME_ZONE } from "./mcp";
+import { type Look, type Stopped, TIME_ZONE } from "./mcp";
 
 /** Far more than any plan; a stored row may be 2 MB. */
 const MAX_STATE = 1_000_000;
+const DAY_MS = 24 * 60 * 60_000;
 /** How long a batch is remembered, so that sending it again does nothing. */
-const REMEMBER_MS = 90 * 24 * 60 * 60_000;
+const REMEMBER_MS = 90 * DAY_MS;
+/** How long a state that couldn't all be read is kept as it was, and how long Claude tells of it. */
+const KEEP_ASIDE_MS = 90 * DAY_MS;
+const TELL_MS = 14 * DAY_MS;
 
-/** 2: with today's purchases, and extras leave when they are bought. */
+/**
+ * 2: with today's purchases, and extras leave when they are bought. Goes up only when this
+ * version would read the new state wrongly or lose some of it: an older server then stops,
+ * and with it the shared list. Something new in a table of its own doesn't need it.
+ */
 const SHAPE = 2;
 
 /** Goes up when what is sent of a recipe changes, so that every phone gets them again. */
@@ -46,17 +56,19 @@ const RECIPES_SHAPE = 2;
 
 /** What is kept with a connection: whose phone it is. */
 type Attached = { person: string };
-type Stored = { rev: number; shared: Shared };
+type Stored = ReadShared & { rev: number };
 
 export class Household extends DurableObject<Env> {
 	private readonly people: People;
 	/** Its own recipes and ingredients, and all there are with them: what its plan is about. */
 	private own: Own = NO_OWN;
 	private data: Data = DATA;
+	/** What the log was told since this object woke up, so that it is told once. */
+	private readonly reported = new Set<string>();
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
-		// `shape` is for reading old rows, should the state ever change shape.
+		// `shape` says how to read the state, and that it is from a newer version than this.
 		ctx.storage.sql.exec(`
 			CREATE TABLE IF NOT EXISTS state (
 				id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -65,6 +77,15 @@ export class Household extends DurableObject<Env> {
 				json TEXT NOT NULL
 			);
 			CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+			CREATE INDEX IF NOT EXISTS batches_at ON batches (at);
+			-- States that couldn't all be read, as they were before a change replaced them, and what was left out.
+			CREATE TABLE IF NOT EXISTS set_aside (
+				at INTEGER NOT NULL,
+				shape INTEGER NOT NULL,
+				rev INTEGER NOT NULL,
+				json TEXT NOT NULL,
+				missing TEXT NOT NULL
+			);
 			CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS meals (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 			-- Every version of the household's own recipes; only ever added to. No json: the shared recipe.
@@ -89,13 +110,22 @@ export class Household extends DurableObject<Env> {
 		// changes meanwhile. So each time it wakes, before it sends or takes anything, it
 		// closes the phones of any person who is gone, and any from before connections had one. A
 		// phone connects again by itself, is checked at the door, and sends again.
+		const stopped = this.read() === null;
 		for (const phone of ctx.getWebSockets())
-			if (!this.knows(phone)) phone.close(4003, "Connect again");
+			if (stopped || !this.knows(phone)) phone.close(4003, "Connect again");
 	}
 
 	override async fetch(request: Request): Promise<Response> {
+		const { pathname, searchParams } = new URL(request.url);
+		const message = this.message();
+		// A phone that isn't let in keeps its plan and its changes, whatever its version, and tries
+		// again. An empty plan would take the place of its own.
+		if (!message && pathname !== PURCHASES && pathname !== CHANGES)
+			return Response.json(
+				{ stopped: STOPPED },
+				{ status: 503, headers: { "Cache-Control": "no-store" } },
+			);
 		if (request.headers.get("Upgrade") !== "websocket") {
-			const { pathname, searchParams } = new URL(request.url);
 			const body =
 				pathname === PURCHASES
 					? this.purchases()
@@ -103,20 +133,24 @@ export class Household extends DurableObject<Env> {
 						? this.history()
 						: pathname === CHANGES
 							? { changes: this.changes(searchParams.get("id") ?? "") }
-							: { ...this.message(), ...this.unless("") };
+							: { ...message, ...this.unless("") };
 			return Response.json(body, { headers: { "Cache-Control": "no-store" } });
 		}
 		const { 0: phone, 1: server } = new WebSocketPair();
 		this.ctx.acceptWebSocket(server);
 		const person = request.headers.get(PERSON) ?? "";
 		server.serializeAttachment({ person } satisfies Attached);
-		const has = new URL(request.url).searchParams.get(RECIPES) ?? "";
-		server.send(JSON.stringify({ ...this.message(), ...this.unless(has) }));
+		const has = searchParams.get(RECIPES) ?? "";
+		server.send(JSON.stringify({ ...message, ...this.unless(has) }));
 		return new Response(null, { status: 101, webSocket: phone });
 	}
 
 	override async webSocketMessage(phone: WebSocket, raw: string | ArrayBuffer): Promise<void> {
 		if (!this.knows(phone)) return; // closed when this object woke up for this message
+		const stored = this.read();
+		// Before looking at what was sent, and without an answer: a phone forgets a change that is
+		// refused, but sends one again that it never heard about.
+		if (!stored) return phone.close(4003, "Connect again");
 		const sent = parse(raw);
 		const batch = batchSchema.safeParse(sent);
 		if (!batch.success) {
@@ -126,7 +160,7 @@ export class Household extends DurableObject<Env> {
 		}
 		const { id, first } = batch.data;
 
-		const { rev } = this.read();
+		const { rev } = stored;
 		const seen =
 			this.ctx.storage.sql.exec("SELECT 1 FROM batches WHERE id = ?", id).toArray().length > 0;
 		if (seen || (first && rev > 0)) {
@@ -140,7 +174,9 @@ export class Household extends DurableObject<Env> {
 
 	/** What a tool for AI apps changes (mcp.ts): decided and done in one step, so nothing comes between. */
 	change(wanted: Wanted, today: IsoDate): Answer {
-		const { rev, shared } = this.read();
+		const stored = this.read();
+		if (!stored) return { text: STOPPED_ANSWER, failed: true };
+		const { rev, shared } = stored;
 		if (rev === 0) return NOTHING_SHARED;
 		const { edits, ...answer } = planChange(wanted, shared, today, this.data, newId);
 		if (edits.length > 0 && !this.apply({ id: newId(), edits }, today))
@@ -153,8 +189,10 @@ export class Household extends DurableObject<Env> {
 	 * it on the plan, are saved together or not at all, and sent together.
 	 */
 	changeRecipe(wish: RecipeWish, person: string, today: IsoDate): Answer {
+		const stored = this.read();
+		if (!stored) return { text: STOPPED_ANSWER, failed: true };
 		const { data } = this;
-		const { plan } = this.read().shared;
+		const { plan } = stored.shared;
 		const versionsOf = (id: string) => this.versions(id);
 		const planned = planVersion(wish, {
 			shared: DATA,
@@ -195,7 +233,8 @@ export class Household extends DurableObject<Env> {
 			this.readRecipes(); // as they were
 			throw error;
 		}
-		this.tell({ ...this.message(), recipes: this.own });
+		const message = this.message();
+		this.tell(message && { ...message, recipes: this.own });
 		return answer;
 	}
 
@@ -242,13 +281,22 @@ export class Household extends DurableObject<Env> {
 		const { id } = batch;
 		const now = Date.now();
 		const { sql } = this.ctx.storage;
-		const { rev, shared } = this.read();
+		const stored = this.read();
+		if (!stored) throw new Error("the stored plan can't be read"); // whoever calls this has looked
+		const { rev, shared, missing } = stored;
 		const edits = notLater(batch.edits, today);
 		const json = JSON.stringify(applyBatch(shared, { id, edits }, today, this.data));
 		const cooked = passed(shared, { id, edits }, today, this.data);
 		if (json.length > MAX_STATE) return false;
 
 		this.ctx.storage.transactionSync(() => {
+			sql.exec("DELETE FROM set_aside WHERE at < ?", now - KEEP_ASIDE_MS);
+			if (missing.length > 0)
+				sql.exec(
+					"INSERT INTO set_aside (at, shape, rev, json, missing) SELECT ?, shape, rev, json, ? FROM state",
+					now,
+					JSON.stringify(missing),
+				);
 			sql.exec(
 				"INSERT OR REPLACE INTO state (id, shape, rev, json) VALUES (1, ?, ?, ?)",
 				SHAPE,
@@ -280,7 +328,8 @@ export class Household extends DurableObject<Env> {
 	}
 
 	/** Sends a message to every phone. */
-	private tell(message: ServerMessage): void {
+	private tell(message: ServerMessage | null): void {
+		if (!message) return;
 		const text = JSON.stringify(message);
 		for (const socket of this.ctx.getWebSockets()) {
 			try {
@@ -300,18 +349,51 @@ export class Household extends DurableObject<Env> {
 		phone.send(JSON.stringify({ type: "refused", id } satisfies ServerMessage));
 	}
 
-	private read(): Stored {
+	/**
+	 * What is stored. `null` when it is from a newer version than this, or can't be read at all:
+	 * then nothing may be changed, or sent to a phone.
+	 */
+	private read(): Stored | null {
 		const [row] = this.ctx.storage.sql
 			.exec<{ shape: number; rev: number; json: string }>("SELECT shape, rev, json FROM state")
 			.toArray();
 		if (!row)
-			return { rev: 0, shared: { plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: NO_PURCHASES } };
-		const shared = { purchases: NO_PURCHASES, ...JSON.parse(row.json) } as Shared;
-		const { rev } = row;
-		if (row.shape >= SHAPE) return { rev, shared };
+			return {
+				rev: 0,
+				shared: { plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: NO_PURCHASES },
+				missing: [],
+			};
+		const { rev, shape, json } = row;
+		if (shape > SHAPE) {
+			this.report(`Stopped: the stored plan has shape ${shape}, and this version knows ${SHAPE}`);
+			return null;
+		}
+		const stored = readShared(json, this.data);
+		if (!stored) {
+			this.report("Stopped: the stored plan can't be read");
+			return null;
+		}
+		const { shared, missing } = stored;
+		if (missing.length > 0)
+			this.report(
+				`Left out of the stored plan: ${missing.length}. The next change puts the original in set_aside`,
+			);
+		if (shape === SHAPE) return { rev, shared, missing };
 		// The day before, so no phone's own day is dropped early.
-		const day = utcDate(Date.now() - 24 * 60 * 60_000);
-		return { rev, shared: withoutTickedExtras(shared, day, this.data) };
+		const day = utcDate(Date.now() - DAY_MS);
+		return { rev, shared: withoutTickedExtras(shared, day, this.data), missing };
+	}
+
+	/** Tells the log, once. Without what anyone wrote: the original has that. */
+	private report(problem: string): void {
+		if (this.reported.has(problem)) return;
+		this.reported.add(problem);
+		console.error(problem);
+	}
+
+	/** Why phones get nothing now, or `null` when they do. */
+	stopped(): string | null {
+		return this.read() ? null : STOPPED;
 	}
 
 	/** Reads the household's own recipes: when it wakes, and when one changes. */
@@ -376,34 +458,55 @@ export class Household extends DurableObject<Env> {
 	}
 
 	/** What the tools for AI apps go by (mcp.ts). */
-	look(): Look {
-		return { shared: this.read().shared, recorded: this.recorded() };
+	look(): Look | Stopped {
+		const stored = this.read();
+		if (!stored) return { stopped: STOPPED_ANSWER };
+		const { shared, missing } = stored;
+		return { shared, recorded: this.recorded(), missing: [...this.missed(), ...missing] };
+	}
+
+	/** What was left out lately, before a change replaced it. */
+	private missed(): string[] {
+		return this.ctx.storage.sql
+			.exec<{ missing: string }>(
+				"SELECT missing FROM set_aside WHERE at > ? ORDER BY at",
+				Date.now() - TELL_MS,
+			)
+			.toArray()
+			.flatMap(({ missing }) => JSON.parse(missing) as string[]);
 	}
 
 	/** Every purchase, oldest first. */
 	private purchases(): Purchase[] {
-		return this.ctx.storage.sql
-			.exec<{ json: string }>("SELECT json FROM purchases ORDER BY date, rowid")
-			.toArray()
-			.map(({ json }) => JSON.parse(json));
+		return this.rows<Purchase>("purchases", purchaseSchema);
 	}
 
 	/** Every meal cooked, oldest first: the records, then the past days the plan still has. */
 	private history(): CookedMeal[] {
-		const { plan } = this.read().shared;
+		const plan = this.read()?.shared.plan ?? EMPTY_PLAN;
 		return [...this.recorded(), ...cookedBefore(plan, utcDate(Date.now()), this.data)];
 	}
 
 	/** The meals that are no longer in the plan, oldest first. */
 	private recorded(): CookedMeal[] {
-		return this.ctx.storage.sql
-			.exec<{ json: string }>("SELECT json FROM meals ORDER BY date, rowid")
-			.toArray()
-			.map(({ json }) => JSON.parse(json));
+		return this.rows<CookedMeal>("meals", cookedSchema);
 	}
 
-	private message(done?: string): Extract<ServerMessage, { type: "state" }> {
-		const { rev, shared } = this.read();
+	/** The records that can be read, oldest first. The others stay where they are. */
+	private rows<T>(table: "purchases" | "meals", schema: Parameters<typeof readRows>[1]): T[] {
+		const rows = this.ctx.storage.sql
+			.exec<{ json: string }>(`SELECT json FROM ${table} ORDER BY date, rowid`)
+			.toArray();
+		const { read, unreadable } = readRows<T>(rows, schema);
+		if (unreadable > 0) this.report(`Rows of ${table} that can't be read: ${unreadable}`);
+		return read;
+	}
+
+	/** What a phone is told, or `null` when it can't be told anything (`read`). */
+	private message(done?: string): Extract<ServerMessage, { type: "state" }> | null {
+		const stored = this.read();
+		if (!stored) return null;
+		const { rev, shared } = stored;
 		return { type: "state", rev, ...shared, ...(done === undefined ? {} : { done }) };
 	}
 }

@@ -103,6 +103,19 @@ describe("the MCP address", () => {
 		expect(await send(ready)).toEqual({ status: 202, answer: "" });
 	});
 
+	it("says what is missing from the plan, once, and nothing when it can't be read", async () => {
+		const missing = ["Tiramisu on Thu 31 Dec", "Tiramisu on Thu 31 Dec"];
+		household = { ...household, missing };
+		for (const name of ["get_week", "get_groceries"])
+			expect((await use(name)).text).toMatch(/left out: Tiramisu on Thu 31 Dec\. Unless/);
+
+		const { look } = tools;
+		tools.look = async () => ({ stopped: "Not right now" });
+		for (const name of ["get_week", "get_groceries", "search_recipes"])
+			expect(await use(name)).toEqual({ text: "Not right now", isError: true });
+		tools.look = look;
+	});
+
 	it("answers from the recipes it is given", async () => {
 		const only = DATA.recipeById.get("tiramisu");
 		if (!only) throw new Error("no tiramisu to test with");

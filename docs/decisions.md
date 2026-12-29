@@ -36,6 +36,31 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **Phones read a household's steps leniently**: a detail that can't be read is left out, not the recipe.
 - **`change_recipe` and `add_recipe` still take only text**, until every phone has this version.
 
+## Roadmap step S: what F needs of it (2026-12-29)
+
+[`ROADMAP.md`](ROADMAP.md) has what the user decided. `src/lib/readShared.ts` reads what the server has
+stored; `worker/household.ts` keeps the rest.
+
+- **The checks are those of the edits** (`src/lib/edits.ts`): everything stored came in through them. So
+  none of them may ever get stricter. The simulation checks that all it stores can be read again.
+- **What can be read stays exactly as stored**, with anything a newer app wrote beside it. A meal with a
+  bad servings number or a bad change keeps its place without it.
+- **The original is set aside by the change that replaces it** (table `set_aside`), in one step with it.
+  Reading never writes, and the server's log is told once each time the household wakes. The log says
+  how much was left out, not what: the original has that. Cloudflare's dashboard can show the table.
+- **The server stops** when the state is newer (`shape`), is no plan at all, or had something on the plan
+  of which nothing can be read. It then refuses connections (503) and closes the open ones without an
+  answer. Every version of the app takes that for being offline and keeps its changes; "refused" would
+  make it forget them, so this comes before looking at what a phone sent.
+- **`/api/me` says so** (`stopped`), which is where the app's note comes from. Older apps say "offline".
+- **`SHAPE` goes up only when an older server would misread the state**, because it stops the shared list
+  there. A new table doesn't need it.
+- **Records that can't be read** (meals cooked, purchases) are skipped and stay in their tables; only the
+  log says so. One bad row used to break most of Claude's tools.
+- **To repair a stopped household**: put the right version of the server back, or fix the check that is
+  too strict. If the stored data itself is broken, it takes a hand: the dashboard, or a restore point,
+  which only code can bring back.
+
 ## Cooking mode is step K (2026-12-29)
 
 Off hold, after M and before F (the user, from a mock-up). Nothing is built. The app is on a tablet or a
