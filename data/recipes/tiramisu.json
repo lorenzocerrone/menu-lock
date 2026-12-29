@@ -6,7 +6,7 @@
   "description": "Coffee-soaked ladyfingers layered with mascarpone cream and cocoa.",
   "cuisine": "Italian",
   "tags": ["dessert", "make-ahead", "classic"],
-  "prepTime": 30,
+  "prep_time": 30,
   "ingredients": [
     {
       "ingredient": "ladyfingers",

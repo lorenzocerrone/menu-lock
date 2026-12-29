@@ -6,8 +6,8 @@
   "description": "Soft beef and pork meatballs simmered slowly in tomato sauce.",
   "cuisine": "Italian",
   "tags": ["main", "comfort", "make-ahead"],
-  "prepTime": 25,
-  "cookTime": 40,
+  "prep_time": 25,
+  "cook_time": 40,
   "ingredients": [
     {
       "ingredient": "ground_beef",

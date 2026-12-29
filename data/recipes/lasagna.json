@@ -6,8 +6,8 @@
   "description": "Layers of egg pasta, slow meat ragù and béchamel, baked until bubbling.",
   "cuisine": "Italian",
   "tags": ["pasta", "comfort", "make-ahead", "classic"],
-  "prepTime": 40,
-  "cookTime": 150,
+  "prep_time": 40,
+  "cook_time": 150,
   "ingredients": [
     {
       "ingredient": "lasagna_sheets",

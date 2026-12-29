@@ -6,7 +6,7 @@
   "description": "Tuscan bread salad: stale bread soaking up ripe tomatoes, cucumber and basil.",
   "cuisine": "Italian",
   "tags": ["salad", "no-cook"],
-  "prepTime": 20,
+  "prep_time": 20,
   "ingredients": [
     {
       "ingredient": "rustic_bread",

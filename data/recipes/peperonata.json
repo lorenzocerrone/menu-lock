@@ -6,8 +6,8 @@
   "description": "Sweet peppers and onion stewed with a little tomato. Good hot or cold.",
   "cuisine": "Italian",
   "tags": ["side", "make-ahead"],
-  "prepTime": 10,
-  "cookTime": 35,
+  "prep_time": 10,
+  "cook_time": 35,
   "ingredients": [
     {
       "ingredient": "bell_pepper",

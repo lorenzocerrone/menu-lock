@@ -17,6 +17,17 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## snake_case in the data files (2026-12-29)
+
+`prepTime`, `cookTime` and `perPiece` are now `prep_time`, `cook_time` and `per_piece`, like the fields of
+the steps (the user). In the code a resolved recipe keeps `prepTime`, like all of its fields.
+
+- **What a household has made is still stored with the old names** (`asStored` in `src/lib/own.ts`): a phone
+  with an older app would leave an ingredient with `per_piece`, and every recipe with it, out. Nothing
+  stored had to change, and an older server can still be put back. Both names are read.
+- **`change_recipe` and `add_recipe` take only the new names.** A chat that still has the old ones is told
+  so, and nothing is saved.
+
 ## Cooking mode, 1: steps with details (2026-12-29)
 
 `src/lib/schema.ts` has the fields and `src/lib/steps.ts` the rules. No recipe uses them yet.

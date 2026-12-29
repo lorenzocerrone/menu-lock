@@ -6,8 +6,8 @@
   "description": "Anchovies melted in garlic oil, topped with crushed taralli for crunch.",
   "cuisine": "Italian",
   "tags": ["pasta", "quick"],
-  "prepTime": 5,
-  "cookTime": 15,
+  "prep_time": 5,
+  "cook_time": 15,
   "ingredients": [
     {
       "ingredient": "spaghetti",

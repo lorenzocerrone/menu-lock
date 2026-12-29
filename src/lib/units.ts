@@ -108,8 +108,8 @@ export function resolveUnit(raw: string | undefined, count: CountSpec | undefine
  * `amount` of `unit`, expressed in the ingredient's shopping unit, or `null`
  * when it does not convert:
  * - same dimension: the base unit (g, ml, pcs);
- * - count → mass or volume: pieces × perPiece;
- * - mass → count: grams ÷ perPiece.
+ * - count → mass or volume: pieces × per_piece;
+ * - mass → count: grams ÷ per_piece.
  */
 export function toShopping(
 	amount: number,
@@ -120,7 +120,7 @@ export function toShopping(
 	const from = dimension(unit);
 	const target = dimension(shoppingUnit);
 	if (from === target) return amount * toBase(unit);
-	const perPiece = count?.perPiece;
+	const perPiece = count?.per_piece;
 	if (perPiece === undefined || !(perPiece > 0)) return null;
 	if (from === "count") return amount * perPiece;
 	if (from === "mass" && target === "count") return (amount * toBase(unit)) / perPiece;

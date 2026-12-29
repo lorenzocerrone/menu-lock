@@ -35,7 +35,7 @@ export const countSchema = z
 	.strictObject({
 		label: text.optional().describe('What one piece is called: "clove", "can", "fillet".'),
 		plural: text.optional().describe('Plural of the label, if it is not label + "s".'),
-		perPiece: z
+		per_piece: z
 			.number()
 			.positive()
 			.optional()
@@ -177,8 +177,8 @@ export const recipeSchema = z.strictObject({
 	description: text.optional(),
 	cuisine: text.optional(),
 	tags: z.array(text).optional(),
-	prepTime: z.number().int().min(0).optional().describe("Minutes."),
-	cookTime: z.number().int().min(0).optional().describe("Minutes."),
+	prep_time: z.number().int().min(0).optional().describe("Minutes."),
+	cook_time: z.number().int().min(0).optional().describe("Minutes."),
 	image: text.optional().describe("A file in public/images/. Absent means the shared placeholder."),
 	ingredients: z.array(recipeLineSchema).min(1),
 	steps: z.array(stepSchema).min(1),

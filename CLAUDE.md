@@ -110,7 +110,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - **Household recipes** (roadmap, step E) are versions of shared ones, or new ones with their own
   ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). They are added, changed and hidden only through an AI app (`src/lib/recipeChanges.ts`). They are stored by the server, sent in the
   `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
-  read is left out, never deleted. Their tables are only ever added to. A hidden one is in
+  read is left out, never deleted. Their tables are only ever added to, and keep the old names of fields
+  (`asStored`, `prepTime`), which older phones need. A hidden one is in
   `data.recipeById` but not in `data.recipes`. What its page says about it is its `Mark` (`own.ts`).
 - Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.
 - Colours and fonts come from `src/styles/tokens.css` (Tailwind utilities `bg-paper`,

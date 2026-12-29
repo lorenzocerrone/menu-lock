@@ -118,6 +118,6 @@ For "make the carbonara serve 4", "swap the cream for yogurt", "fix step 3":
 - No `image` field: the recipe gets the shared placeholder. Only set it when the user
   provides an illustration, saved as `public/images/<id>.svg`. No real photos.
 - Never rename a recipe `id` or a dictionary key, and never change what an existing
-  dictionary entry means (its `unit` or `perPiece`): other recipes and shared links
+  dictionary entry means (its `unit` or `per_piece`): other recipes and shared links
   depend on them. A wrong entry is its own task; tell the user.
 - Several recipes in one message: one at a time, each with its own preview and commit.

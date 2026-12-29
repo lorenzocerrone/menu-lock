@@ -6,8 +6,8 @@
   "description": "Spring asparagus, crisp guanciale and pecorino in a creamy pasta.",
   "cuisine": "Italian",
   "tags": ["pasta", "quick"],
-  "prepTime": 10,
-  "cookTime": 20,
+  "prep_time": 10,
+  "cook_time": 20,
   "ingredients": [
     {
       "ingredient": "short_pasta",

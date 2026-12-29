@@ -5,8 +5,8 @@
   "servings": 4,
   "description": "Wraps with a garlicky yogurt sauce, cherry tomatoes and a protein: chicken here, or any you like.",
   "tags": ["main", "quick"],
-  "prepTime": 10,
-  "cookTime": 10,
+  "prep_time": 10,
+  "cook_time": 10,
   "ingredients": [
     {
       "ingredient": "tortilla",

@@ -6,7 +6,7 @@
   "description": "The easiest aperitivo: crisp grissini wrapped in prosciutto.",
   "cuisine": "Italian",
   "tags": ["party", "quick", "no-cook"],
-  "prepTime": 10,
+  "prep_time": 10,
   "ingredients": [
     {
       "ingredient": "breadsticks",

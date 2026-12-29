@@ -17,6 +17,6 @@ for (const [key, { unit, count }] of Object.entries(entries))
 	published.ingredients[key] ??= {
 		unit,
 		...(count?.label === undefined ? {} : { label: count.label }),
-		...(count?.perPiece === undefined ? {} : { perPiece: count.perPiece }),
+		...(count?.per_piece === undefined ? {} : { per_piece: count.per_piece }),
 	};
 writeFileSync(FILE, `${JSON.stringify(published, null, 2)}\n`);

@@ -226,7 +226,7 @@ const margarine = {
 	name: "Margarine",
 	unit: "g",
 	aisle: "Dairy & Eggs",
-	count: { label: "stick", perPiece: 113 },
+	count: { label: "stick", per_piece: 113 },
 } as const;
 const both = [brownSugar, margarine];
 
@@ -243,6 +243,24 @@ describe("a new recipe", () => {
 		expect((recipe.lines[2]?.perServing ?? 0) * 24).toBeCloseTo(226);
 		expect(findIngredients(["brown sugar"], h.data()).text).toContain("key brown_sugar-new1");
 		expect(h.data().recipes.map(({ title }) => title)).toContain("Cowboy Cookies");
+	});
+
+	it("is stored with the names an older app knows, and read and given back with the new ones", () => {
+		const h = household();
+		const timed = { ...cookies, prep_time: 15, cook_time: 12 };
+		const { save } = h.ask({ do: "add", recipe: timed, ingredients: both });
+		expect(save?.recipe).toMatchObject({ prepTime: 15, cookTime: 12 });
+		expect(save?.recipe).not.toHaveProperty("prep_time");
+		expect(save?.ingredients["margarine-new2"]).toMatchObject({
+			count: { label: "stick", perPiece: 113 },
+		});
+		const id = "cowboy_cookies-new0";
+		expect(h.recipe(id).totalTime).toBe(27);
+		expect(toWritten(h.recipe(id))).toMatchObject({ prep_time: 15, cook_time: 12 });
+		// Hidden and back again: a stored recipe goes through this more than once.
+		h.ask({ do: "hide", recipe: id });
+		h.ask({ do: "restore", recipe: id, version: 1 });
+		expect(h.versions().map(({ recipe }) => recipe)).toEqual(Array(3).fill(save?.recipe));
 	});
 
 	it("is saved once when the same call comes again, and never beside one with that title", () => {

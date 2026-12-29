@@ -14,8 +14,8 @@ something here disagrees with the code, the code wins.
 	"description": "Red lentils simmered with onion, garlic and coconut milk.",
 	"cuisine": "Indian",
 	"tags": ["dinner", "comfort"],
-	"prepTime": 10,
-	"cookTime": 30,
+	"prep_time": 10,
+	"cook_time": 30,
 	"ingredients": [
 		{ "ingredient": "lentils", "amount": 300, "unit": "g", "note": "red" },
 		{ "ingredient": "onion", "amount": 1, "note": "finely chopped" },
@@ -38,7 +38,7 @@ step per line. `npm run format` keeps it that way.
 - `id`: the title as `snake_case` (`a-z`, `0-9`, single underscores). Equals the file
   name. Never changes once published: it is in share links.
 - Required: `id`, `title`, `author`, `servings` (whole number ≥ 1), `ingredients` (≥ 1),
-  `steps` (≥ 1). Optional: `description`, `cuisine`, `tags`, `prepTime`, `cookTime`
+  `steps` (≥ 1). Optional: `description`, `cuisine`, `tags`, `prep_time`, `cook_time`
   (minutes), `image`.
 - Unknown fields are errors (so `prep_time` or `name` is caught).
 - An ingredient line:
@@ -63,8 +63,8 @@ step per line. `npm run format` keeps it that way.
   - mass (`g`, `kg`) into a `g` entry; volume (`ml`, `l`, `tsp` = 5 ml, `tbsp` = 15 ml,
     `cup` = 240 ml) into an `ml` entry; a count into a `pcs` entry;
   - a count (no unit, `pcs`, or the piece label) into a `g` or `ml` entry that has
-    `count.perPiece`: pieces × `perPiece`;
-  - grams into a `pcs` entry that has `count.perPiece`: grams ÷ `perPiece` ("400 g
+    `count.per_piece`: pieces × `per_piece`;
+  - grams into a `pcs` entry that has `count.per_piece`: grams ÷ `per_piece` ("400 g
     chopped tomatoes" is 1 can).
 - **What doesn't convert is listed beside the total**, in its own unit, still scaled
   with the servings: "Mozzarella 250 g + 1 ball", "Butter 100 g + 2 tbsp". There are no
@@ -162,9 +162,9 @@ One entry per line, grouped by aisle with a blank line between groups; add a new
 at the end of its aisle's group.
 
 ```json
-"coconut_milk": { "name": "Coconut milk", "unit": "ml", "aisle": "Pantry", "count": { "label": "can", "perPiece": 400 } },
-"scallion": { "name": "Scallion", "unit": "g", "aisle": "Produce", "count": { "perPiece": 15 }, "aliases": ["spring onion", "green onion"] },
-"egg": { "name": "Egg", "unit": "pcs", "aisle": "Dairy & Eggs", "count": { "perPiece": 55 } },
+"coconut_milk": { "name": "Coconut milk", "unit": "ml", "aisle": "Pantry", "count": { "label": "can", "per_piece": 400 } },
+"scallion": { "name": "Scallion", "unit": "g", "aisle": "Produce", "count": { "per_piece": 15 }, "aliases": ["spring onion", "green onion"] },
+"egg": { "name": "Egg", "unit": "pcs", "aisle": "Dairy & Eggs", "count": { "per_piece": 55 } },
 ```
 
 - key: `snake_case`, singular unless the thing is plural (`chickpeas`, `peas`). Stable
@@ -180,7 +180,7 @@ at the end of its aisle's group.
 - `vegetarian: false` (optional) for an animal product in another aisle (gelatin, lard,
   anchovy paste in Pantry): it makes a recipe non-vegetarian too.
 - `count` (optional), needed whenever recipes count it in pieces:
-  - `perPiece`: one piece in the shopping unit (onion 150 g, garlic clove 4 g, can
+  - `per_piece`: one piece in the shopping unit (onion 150 g, garlic clove 4 g, can
     400 ml). For a `pcs` entry: the grams in one piece, so recipes can still write grams.
   - `label`: what one piece is called (`clove`, `can`, `fillet`, `sprig`, `thumb`);
     recipes may use it as the unit. `plural` only if it is not label + "s" (`loaf` /
@@ -206,7 +206,7 @@ non-empty step; a step uses only the recipe's ingredients, and shares of one add
 all of it; `max_minutes` is more than `minutes`; every `ingredient` is a dictionary key; every amount is > 0; no
 `unit` without `amount`; no `vegetarian` tag; a named
 `image` exists in `public/images/`; dictionary units are `g`/`ml`/`pcs`, aisles are from
-the list, `perPiece` > 0, and no name or alias points at two entries.
+the list, `per_piece` > 0, and no name or alias points at two entries.
 
 A failure reads like:
 

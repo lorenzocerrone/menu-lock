@@ -6,14 +6,14 @@ import * as plans from "./plan";
 
 /** A small dictionary shared by the logic tests. */
 export const DICTIONARY = {
-	onion: { name: "Onion", unit: "g", aisle: "Produce", count: { perPiece: 150 } },
-	garlic: { name: "Garlic", unit: "g", aisle: "Produce", count: { label: "clove", perPiece: 4 } },
+	onion: { name: "Onion", unit: "g", aisle: "Produce", count: { per_piece: 150 } },
+	garlic: { name: "Garlic", unit: "g", aisle: "Produce", count: { label: "clove", per_piece: 4 } },
 	olive_oil: { name: "Olive oil", unit: "ml", aisle: "Spices & Oils" },
 	chopped_tomatoes: {
 		name: "Chopped tomatoes",
 		unit: "pcs",
 		aisle: "Pantry",
-		count: { label: "can", perPiece: 400 },
+		count: { label: "can", per_piece: 400 },
 		aliases: ["tinned tomatoes", "canned tomatoes"],
 	},
 	egg: { name: "Egg", unit: "pcs", aisle: "Dairy & Eggs" },
@@ -23,7 +23,7 @@ export const DICTIONARY = {
 		name: "Scallion",
 		unit: "g",
 		aisle: "Produce",
-		count: { perPiece: 15 },
+		count: { per_piece: 15 },
 		aliases: ["spring onion", "green onion"],
 	},
 	guanciale: { name: "Guanciale", unit: "g", aisle: "Meat" },
@@ -48,7 +48,7 @@ export const DICTIONARY = {
 		name: "Salmon fillet",
 		unit: "g",
 		aisle: "Fish",
-		count: { label: "fillet", perPiece: 125 },
+		count: { label: "fillet", per_piece: 125 },
 	},
 } as const;
 

@@ -28,6 +28,7 @@ import {
 	formatServes,
 	formatTiming,
 } from "./format";
+import { asStored, fromStored } from "./own";
 import { isItem, type Plan, plannedDates, recipeDates } from "./plan";
 import { MAX_SERVINGS } from "./planCodec";
 import {
@@ -98,7 +99,7 @@ export type Version = {
 	/** What changed. */
 	what: string;
 	hidden: boolean;
-	/** As in a recipe file; `null`: the shared one. */
+	/** As stored (own.ts); `null`: the shared one. */
 	recipe: unknown;
 };
 
@@ -111,18 +112,22 @@ export type RecipeWish =
 	/** 0: the shared recipe. */
 	| { do: "restore"; recipe: string; version: number };
 
-/** What to store. */
-export type NewVersion = Pick<Version, "version" | "what" | "hidden"> & {
+/** A version to save. */
+type NewVersion = Pick<Version, "version" | "what" | "hidden"> & {
 	id: string;
 	/** As in a recipe file; `null`: the shared one. */
 	recipe: unknown;
 	/** New ones it uses, by key. */
 	ingredients: Readonly<Record<string, Ingredient>>;
 };
+type Planned = Answer & { save?: NewVersion; edits: Edit[] };
 /** The version to save, if any, the edits that go with it, and what to say once it is done. */
-export type PlannedVersion = Answer & { save?: NewVersion; edits: Edit[] };
+export type PlannedVersion = Omit<Planned, "save"> & {
+	/** With the recipe and the ingredients as they are stored (own.ts). */
+	save?: Omit<NewVersion, "ingredients"> & { ingredients: Readonly<Record<string, unknown>> };
+};
 
-const refused = (text: string): PlannedVersion => ({ text, edits: [], failed: true });
+const refused = (text: string): Planned => ({ text, edits: [], failed: true });
 
 /** What there is when a change is asked for. */
 export type RecipesNow = {
@@ -139,6 +144,20 @@ export type RecipesNow = {
 };
 
 export function planVersion(wish: RecipeWish, now: RecipesNow): PlannedVersion {
+	const { save, ...planned } = plan(wish, now);
+	if (!save) return planned;
+	const ingredients = Object.entries(save.ingredients).map(([key, one]) => [key, asStored(one)]);
+	return {
+		...planned,
+		save: {
+			...save,
+			recipe: asStored(save.recipe),
+			ingredients: Object.fromEntries(ingredients),
+		},
+	};
+}
+
+function plan(wish: RecipeWish, now: RecipesNow): Planned {
 	switch (wish.do) {
 		case "change":
 			return change(wish, now);
@@ -154,7 +173,7 @@ export function planVersion(wish: RecipeWish, now: RecipesNow): PlannedVersion {
 function change(
 	{ version: from, recipe: wanted, ingredients }: Extract<RecipeWish, { do: "change" }>,
 	now: RecipesNow,
-): PlannedVersion {
+): Planned {
 	const { data, versionsOf } = now;
 	const before = data.recipeById.get(wanted.id);
 	if (!before) return refused(`Nothing was changed. ${noSuchRecipe(wanted.id, data)}`);
@@ -188,7 +207,7 @@ function change(
 function add(
 	{ recipe: wanted, ingredients }: Extract<RecipeWish, { do: "add" }>,
 	now: RecipesNow,
-): PlannedVersion {
+): Planned {
 	const { data, ending } = now;
 	const id = newKey(wanted.title, (one) => data.recipeById.has(one), ending);
 	const checked = check({ ...wanted, id }, ingredients, now);
@@ -223,7 +242,7 @@ function add(
 	};
 }
 
-function hide(name: string, { data, versionsOf, plan, today }: RecipesNow): PlannedVersion {
+function hide(name: string, { data, versionsOf, plan, today }: RecipesNow): Planned {
 	const recipe = findRecipe(name, data);
 	if (!recipe) return refused(`Nothing was changed. ${noSuchRecipe(name, data)}`);
 	const { id, title } = recipe;
@@ -270,7 +289,7 @@ const plannedLine = (plan: Plan, id: string, today: IsoDate, then: string) => {
 function restore(
 	{ recipe: name, version: to }: Extract<RecipeWish, { do: "restore" }>,
 	now: RecipesNow,
-): PlannedVersion {
+): Planned {
 	const { shared, data, versionsOf } = now;
 	const before = findRecipe(name, data);
 	if (!before) return refused(`Nothing was changed. ${noSuchRecipe(name, data)}`);
@@ -322,7 +341,7 @@ function saved(
 	after: Recipe,
 	save: NewVersion,
 	{ plan, today }: RecipesNow,
-): PlannedVersion {
+): Planned {
 	const edits = rescaled(plan, after.id, before.servings, after.servings);
 	const lines = [
 		`Saved ${nameVersion(after, save.version)}: ${save.what}`,
@@ -436,11 +455,11 @@ const sameEntry = (a: Ingredient, b: Ingredient) =>
 	a.aisle === b.aisle &&
 	a.vegetarian === b.vegetarian &&
 	a.count?.label === b.count?.label &&
-	a.count?.perPiece === b.count?.perPiece;
+	a.count?.per_piece === b.count?.per_piece;
 
 /** A stored version, resolved; `null` when it can't be read (any more). */
 export function readVersion(stored: unknown, id: string, data: Data): Recipe | null {
-	const read = recipeSchema.safeParse(stored);
+	const read = recipeSchema.safeParse(fromStored(stored));
 	if (!read.success) return null;
 	if (read.data.ingredients.some((line) => !data.dictionary.entries.has(line.ingredient)))
 		return null;
@@ -480,8 +499,8 @@ export function toWritten(recipe: Recipe): RawRecipe {
 		...(description === undefined ? {} : { description }),
 		...(cuisine === undefined ? {} : { cuisine }),
 		...(tags.length === 0 ? {} : { tags }),
-		...(prepTime === undefined ? {} : { prepTime }),
-		...(cookTime === undefined ? {} : { cookTime }),
+		...(prepTime === undefined ? {} : { prep_time: prepTime }),
+		...(cookTime === undefined ? {} : { cook_time: cookTime }),
 		ingredients: recipe.lines.map((line): RawRecipeLine => {
 			const unit = line.unit === "pcs" ? line.count?.label : (line.unit ?? undefined);
 			return {
@@ -597,7 +616,7 @@ export function describeHistory(
 function entryLine(key: string, dictionary: Dictionary): string {
 	const entry = dictionary.entries.get(key);
 	if (!entry) return key;
-	const { label, perPiece } = entry.count ?? {};
+	const { label, per_piece: perPiece } = entry.count ?? {};
 	const grams = entry.unit === "pcs" ? "g" : entry.unit;
 	return [
 		entry.name,

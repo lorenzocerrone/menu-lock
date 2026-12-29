@@ -6,8 +6,8 @@
   "description": "Slices of pork loin browned and simmered in white wine with garlic and rosemary.",
   "cuisine": "Italian",
   "tags": ["main"],
-  "prepTime": 10,
-  "cookTime": 20,
+  "prep_time": 10,
+  "cook_time": 20,
   "ingredients": [
     {
       "ingredient": "pork_loin",

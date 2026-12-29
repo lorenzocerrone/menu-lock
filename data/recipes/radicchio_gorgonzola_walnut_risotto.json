@@ -6,8 +6,8 @@
   "description": "Radicchio risotto melted with gorgonzola and finished with toasted walnuts.",
   "cuisine": "Italian",
   "tags": ["risotto", "comfort"],
-  "prepTime": 10,
-  "cookTime": 25,
+  "prep_time": 10,
+  "cook_time": 25,
   "ingredients": [
     {
       "ingredient": "arborio_rice",

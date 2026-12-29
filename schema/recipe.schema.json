@@ -35,13 +35,13 @@
         "minLength": 1
       }
     },
-    "prepTime": {
+    "prep_time": {
       "description": "Minutes.",
       "type": "integer",
       "minimum": 0,
       "maximum": 9007199254740991
     },
-    "cookTime": {
+    "cook_time": {
       "description": "Minutes.",
       "type": "integer",
       "minimum": 0,

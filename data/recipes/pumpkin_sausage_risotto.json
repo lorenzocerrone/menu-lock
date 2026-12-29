@@ -6,8 +6,8 @@
   "description": "Sweet pumpkin cooked down into the rice, with browned sausage and rosemary.",
   "cuisine": "Italian",
   "tags": ["risotto", "comfort"],
-  "prepTime": 15,
-  "cookTime": 30,
+  "prep_time": 15,
+  "cook_time": 30,
   "ingredients": [
     {
       "ingredient": "arborio_rice",
