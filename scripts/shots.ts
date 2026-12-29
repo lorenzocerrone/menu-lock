@@ -49,6 +49,26 @@ const PLAN = JSON.stringify({
 	},
 });
 
+/** The lasagna is being cooked, at this step. The first timer is done, the other runs. */
+const cooking = (step: number) =>
+	JSON.stringify({
+		...JSON.parse(PLAN),
+		cooking: {
+			id: "cooking",
+			date: iso(0),
+			recipe: "lasagna",
+			servings: 6,
+			step,
+			timers:
+				step === 0
+					? []
+					: [
+							{ name: "Ragù", ends: Date.now() + 200 * 60_000 },
+							{ name: "Broth", ends: Date.now() - 5_000 },
+						],
+		},
+	});
+
 /** The household's own recipes on the phone (src/lib/own.ts), and what the server says was changed. */
 const OWN = JSON.stringify({
 	rev: "1",
@@ -100,7 +120,7 @@ const CHANGES = [
 	},
 ];
 
-/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
@@ -116,6 +136,11 @@ const SCREENS = [
 	{ name: "grocery", hash: "#/grocery", plan: true },
 	{ name: "grocery-meals", hash: "#/grocery", plan: true, open: /^resolved from/ },
 	{ name: "grocery-empty", hash: "#/grocery" },
+	{ name: "cook-nothing", hash: "#/cook" },
+	{ name: "cook-get-out", hash: "#/cook", cooking: 0 },
+	{ name: "cook-step", hash: "#/cook", cooking: 8 },
+	{ name: "cook-steps", hash: "#/cook", cooking: 8, open: /^See all steps/ },
+	{ name: "cook-elsewhere", hash: "#/", cooking: 8 },
 	{ name: "not-found", hash: "#/shopping" },
 ];
 
@@ -150,6 +175,11 @@ try {
 				const page = await context.newPage();
 				if ("plan" in screen)
 					await page.addInitScript((plan) => localStorage.setItem("menu-lock.state", plan), PLAN);
+				if ("cooking" in screen)
+					await page.addInitScript(
+						(state) => localStorage.setItem("menu-lock.state", state),
+						cooking(screen.cooking),
+					);
 				if ("own" in screen) {
 					await page.addInitScript((own) => localStorage.setItem("menu-lock.recipes", own), OWN);
 					await page.route("**/api/recipe-changes*", (route) =>

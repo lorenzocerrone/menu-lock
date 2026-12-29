@@ -30,7 +30,7 @@ the steps (the user). In the code a resolved recipe keeps `prepTime`, like all o
 
 ## Cooking mode, 1: steps with details (2026-12-29)
 
-`src/lib/schema.ts` has the fields and `src/lib/steps.ts` the rules. No recipe uses them yet.
+`src/lib/schema.ts` has the fields and `src/lib/steps.ts` the rules.
 
 - **A share, not an amount** ("half the butter" is 0.5): it stays right when the amount or the servings
   change. "All of it" may come more than once (broth is heated, then added), so only shares are added up.
@@ -59,6 +59,22 @@ the steps (the user). In the code a resolved recipe keeps `prepTime`, like all o
   recipe file. A step that uses a new ingredient gets its key with it.
 - **The recipe page says what to have ready** above the steps (oven, pots, dishes), as heating the oven is
   no step.
+
+### The cooking screen
+
+`src/lib/cooking.ts` has the session, `src/routes/cook.tsx` the screen.
+
+- **The session is part of what the household shares** and changes through the same edits, so it works
+  offline and on every screen without anything new to send it. The server keeps it in a table of its own:
+  one that can't be read counts as nothing being cooked, and never stops the plan.
+- **A timer is stored as the moment it ends**, so all screens agree as far as their clocks do.
+- **The servings are fixed when cooking starts, the meal's changes are not**: an ingredient swapped halfway
+  shows at once.
+- **A finished timer rings for ten minutes at most**, and only on the cooking screen. A browser allows sound
+  only after a touch, so until then the button says "Tap for sound". The switch is each device's own.
+- **Every step with a time offers a timer**, also a short one. Without a name of its own it is "Step 4",
+  not the preparation's name: that would clash with the preparation's long timer.
+- **"Stop cooking" is in the list of steps**, away from Next. It and Done can be undone for a few seconds.
 
 ## Roadmap step S: what F needs of it (2026-12-29)
 

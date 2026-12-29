@@ -10,6 +10,7 @@
  */
 import { createStore } from "zustand/vanilla";
 import { withServings } from "../lib/changes";
+import { type Cooking, endAfter, movedEnd, type Timer } from "../lib/cooking";
 import type { Data } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
 import type { Edit, Shared } from "../lib/edits";
@@ -55,6 +56,8 @@ export type AppState = {
 	grocery: GroceryState;
 	/** What was bought today. */
 	purchases: readonly Purchase[];
+	/** What is being cooked, on every screen of the household. */
+	cooking: Cooking | null;
 
 	/** The household's state as the server last sent it. */
 	base: Shared;
@@ -93,6 +96,19 @@ export type AppState = {
 	/** A struck-through line is needed after all. */
 	bringBack: (line: GroceryLine) => void;
 	setRange: (range: GroceryRange) => void;
+
+	/** Cook a recipe, in place of what is being cooked. `meal`: the planned one it is for. */
+	startCooking: (recipe: string, servings: number, meal?: EntryId) => void;
+	/** Go on with what was finished by mistake. */
+	resumeCooking: (cooking: Cooking) => void;
+	/** 0 is getting everything out. */
+	goToStep: (step: number) => void;
+	/** Start a timer for so many minutes from `now`, in place of one with that name. */
+	startTimer: (name: string, minutes: number, now: number) => void;
+	/** So many minutes more, or fewer. */
+	moveTimer: (timer: Timer, minutes: number, now: number) => void;
+	clearTimer: (name: string) => void;
+	finishCooking: () => void;
 };
 
 /** The grocery list for a state: its plan, from today to the end of its range. */
@@ -122,12 +138,12 @@ export function createAppStore(
 ) {
 	type Core = Pick<
 		AppState,
-		"data" | "today" | "base" | "waiting" | "plan" | "grocery" | "purchases"
+		"data" | "today" | "base" | "waiting" | "plan" | "grocery" | "purchases" | "cooking"
 	>;
 
 	/** Work out what is shown. What didn't change stays the same object, so nothing redraws for it. */
 	const show = (core: Core): Core => {
-		const { data, base, waiting, today, plan, grocery, purchases } = core;
+		const { data, base, waiting, today, plan, grocery, purchases, cooking } = core;
 		const next = waiting.reduce(
 			(shared, batch) => applyBatch(shared, batch, today, data),
 			settle(base, today, data),
@@ -138,14 +154,20 @@ export function createAppStore(
 			plan: sameJson(plan, shown) ? plan : shown,
 			grocery: sameJson(grocery.ticks, next.ticks) ? grocery : { ...grocery, ticks: next.ticks },
 			purchases: sameJson(purchases, next.purchases) ? purchases : next.purchases,
+			cooking: sameJson(cooking, next.cooking ?? null) ? cooking : (next.cooking ?? null),
 		};
 	};
 
 	return createStore<AppState>()((set, get) => {
 		/** Everything the household shares changes through here. */
 		const edit = (...edits: Edit[]) =>
-			set(({ data, plan, grocery, purchases, waiting, today }) => {
-				const before = { plan, ticks: grocery.ticks, purchases };
+			set(({ data, plan, grocery, purchases, cooking, waiting, today }) => {
+				const before = {
+					plan,
+					ticks: grocery.ticks,
+					purchases,
+					...(cooking ? { cooking } : {}),
+				};
 				const batch = { id: newId(), edits };
 				const after = applyBatch(before, batch, today, data);
 				if (after === before) return {}; // nothing to tell anyone
@@ -153,6 +175,7 @@ export function createAppStore(
 					waiting: [...waiting, batch],
 					plan: after.plan,
 					purchases: after.purchases,
+					cooking: after.cooking ?? null,
 					grocery: after.ticks === grocery.ticks ? grocery : { ...grocery, ticks: after.ticks },
 				};
 			});
@@ -162,8 +185,14 @@ export function createAppStore(
 			return n === get().data.recipeById.get(recipe)?.servings ? null : n;
 		};
 
-		const { plan, grocery, waiting, purchases } = initial;
-		const base = { plan, ticks: grocery.ticks, purchases };
+		/** Changes to what is being cooked, by its id: none if it is another dish by the time they arrive. */
+		const cook = (change: (cooking: Cooking) => Edit) => {
+			const { cooking } = get();
+			if (cooking) edit(change(cooking));
+		};
+
+		const { plan, grocery, waiting, purchases, cooking } = initial;
+		const base = { plan, ticks: grocery.ticks, purchases, ...(cooking ? { cooking } : {}) };
 		const { data, marks } = withOwn(shared, own);
 		return {
 			own,
@@ -176,6 +205,7 @@ export function createAppStore(
 				plan,
 				grocery,
 				purchases,
+				cooking: cooking ?? null,
 			}),
 
 			receive: (message) =>
@@ -184,7 +214,7 @@ export function createAppStore(
 						const waiting = state.waiting.filter((batch) => batch.id !== message.id);
 						return show({ ...state, waiting });
 					}
-					const { rev, plan, ticks, purchases = NO_PURCHASES, done } = message;
+					const { rev, plan, ticks, purchases = NO_PURCHASES, cooking, done } = message;
 					const sent = message.recipes && readOwn(message.recipes);
 					const own = sent && sent.rev !== state.own.rev ? sent : state.own;
 					// Before the plan is read, which may name what is new.
@@ -195,7 +225,12 @@ export function createAppStore(
 					if (mine.length > 0) waiting = [{ id: newId(), edits: mine, first: true }, ...waiting];
 					if (waiting.length === state.waiting.length) waiting = state.waiting;
 					return {
-						...show({ ...state, data, base: { plan, ticks, purchases }, waiting }),
+						...show({
+							...state,
+							data,
+							base: { plan, ticks, purchases, ...(cooking ? { cooking } : {}) },
+							waiting,
+						}),
 						own,
 						marks,
 					};
@@ -256,6 +291,31 @@ export function createAppStore(
 			},
 			bringBack: ({ key }) => edit(...bringBack(get().purchases, key, get().today)),
 			setRange: (range) => set(({ grocery }) => ({ grocery: { ...grocery, range } })),
+			startCooking: (recipe, servings, meal) =>
+				edit({
+					do: "cook",
+					cooking: {
+						id: newId(),
+						date: get().today,
+						recipe,
+						...(meal === undefined ? {} : { meal }),
+						servings: clampServings(servings),
+						step: 0,
+						timers: [],
+					},
+				}),
+			resumeCooking: (cooking) => edit({ do: "cook", cooking }),
+			goToStep: (step) => cook(({ id }) => ({ do: "goToStep", id, step })),
+			startTimer: (name, minutes, now) =>
+				cook(({ id }) => ({ do: "setTimer", id, timer: { name, ends: endAfter(minutes, now) } })),
+			moveTimer: (timer, minutes, now) =>
+				cook(({ id }) => ({
+					do: "setTimer",
+					id,
+					timer: { name: timer.name, ends: movedEnd(timer, minutes, now) },
+				})),
+			clearTimer: (name) => cook(({ id }) => ({ do: "clearTimer", id, name })),
+			finishCooking: () => cook(({ id }) => ({ do: "finishCooking", id })),
 		};
 	});
 }

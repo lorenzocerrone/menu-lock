@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { withChange, withoutChange } from "./changes";
+import { type Cooking, type Timer, withoutTimer, withTimer } from "./cooking";
 import { type IsoDate, isIsoDate } from "./dates";
 import {
 	addExtra,
@@ -41,6 +42,8 @@ export type Shared = {
 	ticks: Ticks;
 	/** Today's only, so that they can be taken back. The server keeps them all. */
 	purchases: readonly Purchase[];
+	/** What is being cooked. Absent: nothing. */
+	cooking?: Cooking;
 };
 
 export type Edit =
@@ -66,7 +69,14 @@ export type Edit =
 	/** Record a purchase. It ticks nothing by itself. */
 	| { do: "buy"; purchase: Purchase }
 	/** Forget purchases that were a mistake. */
-	| { do: "unbuy"; ids: string[] };
+	| { do: "unbuy"; ids: string[] }
+	/** Cook this, in place of anything else that is being cooked. */
+	| { do: "cook"; cooking: Cooking }
+	/** Of what is being cooked, if it is still the one with this id: the step it is at, a timer, the end. */
+	| { do: "goToStep"; id: EntryId; step: number }
+	| { do: "setTimer"; id: EntryId; timer: Timer }
+	| { do: "clearTimer"; id: EntryId; name: string }
+	| { do: "finishCooking"; id: EntryId };
 
 /*
  * Edits as they arrive from a phone. Only their shape is checked: a recipe or an
@@ -124,6 +134,18 @@ export const recipeMealSchema = z.object({
 export const itemMealSchema = z.object({ id, item, buy: yes }) satisfies z.ZodType<ItemMeal>;
 export const extraSchema = z.object({ id, item }) satisfies z.ZodType<ExtraEntry>;
 
+const step = z.number().int().nonnegative();
+const timer = z.object({ name: text.min(1), ends: z.number().int().nonnegative() });
+export const cookingSchema = z.object({
+	id,
+	date,
+	recipe: key,
+	meal: id.exactOptional(),
+	servings,
+	step,
+	timers: z.array(timer).max(100),
+}) satisfies z.ZodType<Cooking>;
+
 export const editSchema = z.discriminatedUnion("do", [
 	z.object({
 		do: z.literal("addMeal"),
@@ -161,6 +183,11 @@ export const editSchema = z.discriminatedUnion("do", [
 		purchase: purchaseSchema,
 	}),
 	z.object({ do: z.literal("unbuy"), ids: z.array(id) }),
+	z.object({ do: z.literal("cook"), cooking: cookingSchema }),
+	z.object({ do: z.literal("goToStep"), id, step }),
+	z.object({ do: z.literal("setTimer"), id, timer }),
+	z.object({ do: z.literal("clearTimer"), id, name: text }),
+	z.object({ do: z.literal("finishCooking"), id }),
 ]) satisfies z.ZodType<Edit>;
 
 /** The state after an edit; the same one when it changes nothing. */
@@ -171,14 +198,33 @@ export function applyEdit(shared: Shared, edit: Edit): Shared {
 	if (edit.do === "untick") ticks = untick(ticks, edit.key);
 	if (edit.do === "buy") purchases = addPurchase(purchases, edit.purchase);
 	if (edit.do === "unbuy") purchases = keepPurchases(purchases, (p) => !edit.ids.includes(p.id));
-	return same(shared, { plan, ticks, purchases });
+	const cooking = editCooking(shared.cooking, edit);
+	return same(shared, { plan, ticks, purchases, ...(cooking ? { cooking } : {}) });
+}
+
+function editCooking(cooking: Cooking | undefined, edit: Edit): Cooking | undefined {
+	if (edit.do === "cook") return edit.cooking;
+	if (!cooking || !("id" in edit) || edit.id !== cooking.id) return cooking;
+	switch (edit.do) {
+		case "goToStep":
+			return edit.step === cooking.step ? cooking : { ...cooking, step: edit.step };
+		case "setTimer":
+			return withTimer(cooking, edit.timer);
+		case "clearTimer":
+			return withoutTimer(cooking, edit.name);
+		case "finishCooking":
+			return undefined;
+		default:
+			return cooking;
+	}
 }
 
 /** `next`, or `shared` itself when nothing in it changed. */
 export function same(shared: Shared, next: Shared): Shared {
 	return next.plan === shared.plan &&
 		next.ticks === shared.ticks &&
-		next.purchases === shared.purchases
+		next.purchases === shared.purchases &&
+		next.cooking === shared.cooking
 		? shared
 		: next;
 }
@@ -209,6 +255,11 @@ function editPlan(plan: Plan, edit: Edit): Plan {
 		case "untick":
 		case "buy":
 		case "unbuy":
+		case "cook":
+		case "goToStep":
+		case "setTimer":
+		case "clearTimer":
+		case "finishCooking":
 			return plan;
 	}
 }

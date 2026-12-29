@@ -516,7 +516,7 @@ add, put back.
 
 ## K. Cooking mode
 
-Designed with the user on 2026-12-29. Made: reading steps with details, and Claude's recipe tools taking them. The mock-up, which can be clicked through:
+Designed with the user on 2026-12-29. Made: steps with details, Claude's recipe tools taking them, and the cooking screen. The mock-up, which can be clicked through:
 [Cooking mode for menu.lock](https://claude.ai/artifact/WvJDCUMCeEXVVHFiLr8Svj) (private to the user).
 
 **Decided by the user** (2026-12-29)
@@ -574,7 +574,7 @@ saying when to turn the oven on, about 15 minutes ahead. `src/lib/schema.ts` has
   some leave one out (the risottos add hot broth that no step heats). The user reviews each.
 
 **Pull requests**, as proposed: 1. reading steps with details (made); 2. `change_recipe`
-and `add_recipe` taking them, with the first three recipes (made); 3. the session and its screen; 4. the
+and `add_recipe` taking them, with the first three recipes (made); 3. the session and its screen (made); 4. the
 tools for it; 5. the other recipes, a few at a time.
 
 **Open questions**

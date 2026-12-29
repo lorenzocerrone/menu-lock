@@ -58,8 +58,9 @@ function makeServer() {
 			const ids = [...mealIds(next.plan), ...next.plan.extras.map((extra) => extra.id)];
 			expect(new Set(ids).size).toBe(ids.length);
 			json = JSON.stringify(next);
-			// Whatever is stored can be read again, all of it.
-			expect(readShared(json, data)).toEqual({ shared: JSON.parse(json), missing: [] });
+			// Whatever is stored can be read again, all of it. (What is cooked is stored apart.)
+			const { cooking: _, ...rest } = next;
+			expect(readShared(JSON.stringify(rest), data)).toEqual({ shared: rest, missing: [] });
 			rev++;
 			seen.add(batch.id);
 		}
@@ -105,6 +106,7 @@ function run(seed: number, gap = 1): void {
 			grocery: { ticks, range: grocery.range },
 			waiting,
 			purchases,
+			...(base.cooking ? { cooking: base.cooking } : {}),
 		});
 		const stored = decodeStored(raw, today, data.dictionary, newId) ?? NOTHING_STORED;
 		return createAppStore(data, today, stored, newId);
@@ -137,6 +139,16 @@ function run(seed: number, gap = 1): void {
 		}
 	};
 
+	const cook = ({ store }: Phone) => {
+		const s = store.getState();
+		const what = chance();
+		if (what < 0.3) s.startCooking(pick(["dal", "tacos"]) ?? "dal", 1 + upTo(8));
+		else if (what < 0.6) s.goToStep(upTo(5));
+		else if (what < 0.8) s.startTimer(pick(["Rice", "Oven"]) ?? "Rice", upTo(9), 0);
+		else if (what < 0.9) s.clearTimer("Rice");
+		else s.finishCooking();
+	};
+
 	for (let step = 0; step < 60; step++) {
 		const phone = pick(phones) as Phone;
 		if (chance() < 0.04) today += gap;
@@ -144,6 +156,7 @@ function run(seed: number, gap = 1): void {
 		if (chance() < 0.12) phone.online = !phone.online;
 		if (chance() < 0.05) phone.store = reopen(phone.store);
 		change(phone);
+		if (chance() < 0.3) cook(phone);
 		if (phone.online) sync(phone);
 	}
 
@@ -152,9 +165,9 @@ function run(seed: number, gap = 1): void {
 	for (let i = 0; i < 50; i++) for (const phone of phones) sync(phone);
 	const shown = phones.map(({ store }) => {
 		store.getState().receive(server.state());
-		const { plan, grocery, purchases, waiting } = store.getState();
+		const { plan, grocery, purchases, waiting, cooking } = store.getState();
 		expect(waiting).toEqual([]);
-		return { plan, ticks: grocery.ticks, purchases };
+		return { plan, ticks: grocery.ticks, purchases, cooking };
 	});
 	expect(shown[1]).toEqual(shown[0]);
 	expect(shown[2]).toEqual(shown[0]);

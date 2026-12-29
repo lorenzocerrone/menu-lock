@@ -1,4 +1,4 @@
-import { getRouteApi, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
+import { getRouteApi, Link, useCanGoBack, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { applyChanges } from "../lib/changes";
 import type { Recipe } from "../lib/data";
@@ -16,6 +16,7 @@ import {
 import { findMeal, isItem, type RecipeMeal } from "../lib/plan";
 import type { Step } from "../lib/steps";
 import { useApp } from "../state/app";
+import { wakeSound } from "../state/sound";
 import { DayPicker } from "../ui/DayPicker";
 import { RecipeMark } from "../ui/RecipeMark";
 import { Roll } from "../ui/Roll";
@@ -100,6 +101,19 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 	const { lines, skipped } = applyChanges(recipe, planned?.meal.changes, dictionary);
 	const changed = (planned?.meal.changes?.length ?? 0) > 0;
 	const [picking, setPicking] = useState(false);
+	const cooking = useApp((s) => s.cooking);
+	const startCooking = useApp((s) => s.startCooking);
+	const other = useApp((s) => s.cooking && s.data.recipeById.get(s.cooking.recipe)?.title);
+	const navigate = useNavigate();
+	const [replacing, setReplacing] = useState(false);
+	const mealId = planned?.meal.id;
+	/** It is this dish that is being cooked, for this meal. */
+	const isCooking = cooking?.recipe === recipe.id && cooking.meal === mealId;
+	const cook = () => {
+		if (!isCooking) startCooking(recipe.id, servings, mealId);
+		wakeSound(); // a page may only make a sound after a tap
+		navigate({ to: "/cook" });
+	};
 	const equipment = formatEquipment(recipe.steps);
 	const facts = [recipe.cuisine, formatTiming(recipe)].filter(Boolean);
 
@@ -184,21 +198,53 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 				<Steps steps={recipe.steps} />
 			</section>
 
-			{mark?.kind === "hidden" ? null : (
-				<div
-					data-fixed
-					className="fixed inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-				>
+			<div
+				data-fixed
+				className="fixed inset-x-0 bottom-0 z-10 flex justify-center px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+			>
+				<div className="flex w-full max-w-md gap-3">
 					<button
 						type="button"
-						onClick={() => setPicking(true)}
-						// Centred by its row: the button's inline-flex would ignore mx-auto.
-						className={`${buttonPrimary} w-full max-w-md shadow-lift`}
+						onClick={() => (cooking && !isCooking ? setReplacing(true) : cook())}
+						className={`${planned ? buttonPrimary : buttonPaper} flex-1 shadow-lift`}
 					>
-						Add to week
+						{isCooking ? "Go on cooking" : "Cook"}
 					</button>
+					{mark?.kind === "hidden" ? null : (
+						<button
+							type="button"
+							onClick={() => setPicking(true)}
+							className={`${planned ? buttonPaper : buttonPrimary} flex-1 shadow-lift`}
+						>
+							Add to week
+						</button>
+					)}
 				</div>
-			)}
+			</div>
+
+			<Sheet
+				open={replacing}
+				onClose={() => setReplacing(false)}
+				title="Cook this instead?"
+				footer={
+					<>
+						<button
+							type="button"
+							onClick={() => setReplacing(false)}
+							className={`${buttonPaper} flex-1`}
+						>
+							Keep cooking
+						</button>
+						<button type="button" onClick={cook} className={`${buttonPrimary} flex-1`}>
+							Cook this
+						</button>
+					</>
+				}
+			>
+				<p>
+					{other ?? "Another dish"} is being cooked. It stops for everyone, and so do its timers.
+				</p>
+			</Sheet>
 
 			<Sheet open={picking} onClose={() => setPicking(false)} title="Add to week">
 				<DayPicker

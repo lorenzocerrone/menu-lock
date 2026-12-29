@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { Cooking } from "./cooking";
 import { applyEdit, type Edit, type Shared } from "./edits";
 import { EMPTY_PLAN } from "./plan";
 import type { Purchase } from "./purchases";
@@ -19,6 +20,16 @@ const bought: Purchase = {
 	planned: true,
 };
 
+const cooking: Cooking = {
+	id: "c1",
+	date: MON,
+	recipe: "dal",
+	meal: "dal",
+	servings: 6,
+	step: 1,
+	timers: [{ name: "Rice", ends: 1000 }],
+};
+
 const apply = (shared: Shared, ...edits: Edit[]) => edits.reduce(applyEdit, shared);
 const start = apply(
 	{ plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [] },
@@ -30,6 +41,7 @@ const start = apply(
 	{ do: "addMeal", id: "changed", date: TUE, recipe: "dal" },
 	{ do: "changeMeal", id: "changed", change: { kind: "skip", key: "salt" } },
 	{ do: "buy", purchase: bought },
+	{ do: "cook", cooking },
 );
 
 /** One of each, all of which change `start`. */
@@ -47,6 +59,11 @@ const EVERY: { [K in Edit["do"]]: Extract<Edit, { do: K }> } = {
 	untick: { do: "untick", key: "onion" },
 	buy: { do: "buy", purchase: { ...bought, id: "p2", extra: true } },
 	unbuy: { do: "unbuy", ids: ["p1"] },
+	cook: { do: "cook", cooking: { ...cooking, id: "c2", recipe: "soup" } },
+	goToStep: { do: "goToStep", id: "c1", step: 3 },
+	setTimer: { do: "setTimer", id: "c1", timer: { name: "Rice", ends: 2000 } },
+	clearTimer: { do: "clearTimer", id: "c1", name: "Rice" },
+	finishCooking: { do: "finishCooking", id: "c1" },
 };
 
 describe("edits", () => {
@@ -67,6 +84,7 @@ describe("edits", () => {
 			},
 			ticks: { onion: { total: 250 } },
 			purchases: [bought],
+			cooking,
 		});
 	});
 
@@ -88,6 +106,13 @@ describe("edits", () => {
 		const gone = applyEdit(start, remove);
 		for (const edit of [moveMeal, setServings, changeMeal, setItem, remove])
 			expect(applyEdit(gone, edit)).toBe(gone);
+	});
+
+	it("about cooking change nothing once another dish is cooked, or none", () => {
+		const { cook, goToStep, setTimer, clearTimer, finishCooking } = EVERY;
+		for (const after of [applyEdit(start, cook), applyEdit(start, finishCooking)])
+			for (const edit of [goToStep, setTimer, clearTimer, finishCooking])
+				expect(applyEdit(after, edit)).toBe(after);
 	});
 
 	it("add nothing under an id that is taken, by a meal or an extra", () => {

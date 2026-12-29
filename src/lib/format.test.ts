@@ -4,6 +4,8 @@ import { fixtureData, recipeFile } from "./fixtures";
 import {
 	formatAddedTo,
 	formatAmountInput,
+	formatClock,
+	formatCookingAt,
 	formatCount,
 	formatDate,
 	formatDay,
@@ -20,6 +22,7 @@ import {
 	formatMealDetails,
 	formatMovedTo,
 	formatNeeds,
+	formatNextTimer,
 	formatOffline,
 	formatOption,
 	formatPlanCaption,
@@ -34,8 +37,11 @@ import {
 	formatShown,
 	formatShowRecipes,
 	formatSources,
+	formatStartTimer,
 	formatStepDetails,
 	formatStepNumber,
+	formatStepOf,
+	formatStepSetup,
 	formatSummary,
 	formatText,
 	formatTiming,
@@ -432,4 +438,42 @@ it("formatMark says whose a recipe is and who changed it last", () => {
 	expect(said({ kind: "hidden" }).title).toBe("Hidden from your recipes");
 	// Kept by a phone from a server that didn't say.
 	expect(said({ by: undefined, date: undefined }).detail).toBe("");
+});
+
+describe("cooking", () => {
+	const min = 60_000;
+	it("a timer counts down, and then says how long ago it was done", () => {
+		expect(formatClock(4 * min + 9_100)).toBe("4:10");
+		expect(formatClock(90 * min)).toBe("1:30:00");
+		expect(formatClock(0)).toBe("0:00");
+		expect(formatClock(-500)).toBe("0:00");
+		expect(formatClock(-65_000)).toBe("+1:05");
+		expect(formatStartTimer(18)).toBe("Start 18:00");
+	});
+
+	it("other screens show the dish, its step and the timer that is first", () => {
+		const timers = [
+			{ name: "Broth", ends: 10 * min },
+			{ name: "Rice", ends: 5 * min },
+		];
+		expect(formatCookingAt("Risotto", 0)).toBe("Risotto · getting ready");
+		expect(formatCookingAt("Risotto", 3)).toBe("Risotto · step 3");
+		expect(formatNextTimer([], 0)).toBe("");
+		expect(formatNextTimer(timers, min)).toBe("Rice 4:00 left");
+		expect(formatNextTimer(timers, 6 * min)).toBe("Rice is done");
+	});
+
+	it("a step says where it is and what it takes", () => {
+		expect(formatStepOf(3, 12, "Ragù")).toBe("Step 3 of 12 · Ragù");
+		expect(formatStepOf(1, 2)).toBe("Step 1 of 2");
+		expect(
+			formatStepSetup({
+				text: "Bake.",
+				oven: 180,
+				time: { minutes: 35, max_minutes: 40 },
+				tools: ["baking_dish"],
+			}),
+		).toBe("oven 180 °C · 35–40 min · baking dish");
+		expect(formatStepSetup({ text: "Mix." })).toBe("");
+	});
 });

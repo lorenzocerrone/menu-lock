@@ -9,7 +9,7 @@ import { DATA } from "../src/dataset";
 import type { Answer } from "../src/lib/assistant";
 import type { Data } from "../src/lib/data";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
-import { purchaseSchema } from "../src/lib/edits";
+import { cookingSchema, purchaseSchema, type Shared } from "../src/lib/edits";
 import { STOPPED, STOPPED_ANSWER } from "../src/lib/format";
 import { type CookedMeal, cookedBefore, cookedSchema } from "../src/lib/history";
 import {
@@ -87,6 +87,8 @@ export class Household extends DurableObject<Env> {
 				missing TEXT NOT NULL
 			);
 			CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
+			-- What is being cooked, if anything: apart from the plan, so that nothing in it can stop the plan.
+			CREATE TABLE IF NOT EXISTS cooking (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS meals (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 			-- Every version of the household's own recipes; only ever added to. No json: the shared recipe.
 			CREATE TABLE IF NOT EXISTS recipe_versions (
@@ -285,7 +287,8 @@ export class Household extends DurableObject<Env> {
 		if (!stored) throw new Error("the stored plan can't be read"); // whoever calls this has looked
 		const { rev, shared, missing } = stored;
 		const edits = notLater(batch.edits, today);
-		const json = JSON.stringify(applyBatch(shared, { id, edits }, today, this.data));
+		const { cooking, ...rest } = applyBatch(shared, { id, edits }, today, this.data);
+		const json = JSON.stringify(rest);
 		const cooked = passed(shared, { id, edits }, today, this.data);
 		if (json.length > MAX_STATE) return false;
 
@@ -303,6 +306,12 @@ export class Household extends DurableObject<Env> {
 				rev + 1,
 				json,
 			);
+			if (cooking)
+				sql.exec(
+					"INSERT OR REPLACE INTO cooking (id, json) VALUES (1, ?)",
+					JSON.stringify(cooking),
+				);
+			else sql.exec("DELETE FROM cooking");
 			for (const meal of cooked)
 				sql.exec(
 					"INSERT OR IGNORE INTO meals (id, date, json) VALUES (?, ?, ?)",
@@ -373,7 +382,8 @@ export class Household extends DurableObject<Env> {
 			this.report("Stopped: the stored plan can't be read");
 			return null;
 		}
-		const { shared, missing } = stored;
+		const { missing } = stored;
+		const shared = { ...stored.shared, ...this.cooking() };
 		if (missing.length > 0)
 			this.report(
 				`Left out of the stored plan: ${missing.length}. The next change puts the original in set_aside`,
@@ -382,6 +392,14 @@ export class Household extends DurableObject<Env> {
 		// The day before, so no phone's own day is dropped early.
 		const day = utcDate(Date.now() - DAY_MS);
 		return { rev, shared: withoutTickedExtras(shared, day, this.data), missing };
+	}
+
+	/** What is being cooked. What can't be read counts as nothing: it is over in a day anyway. */
+	private cooking(): Pick<Shared, "cooking"> {
+		const [row] = this.ctx.storage.sql.exec<{ json: string }>("SELECT json FROM cooking").toArray();
+		const read = cookingSchema.safeParse(row && parse(row.json));
+		if (row && !read.success) this.report("What is being cooked can't be read");
+		return read.success ? { cooking: read.data } : {};
 	}
 
 	/** Tells the log, once. Without what anyone wrote: the original has that. */
