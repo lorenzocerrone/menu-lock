@@ -6,8 +6,8 @@
   "description": "Spinach wilted in garlic oil with a pinch of chili.",
   "cuisine": "Italian",
   "tags": ["side", "quick"],
-  "prepTime": 5,
-  "cookTime": 5,
+  "prep_time": 5,
+  "cook_time": 5,
   "ingredients": [
     {
       "ingredient": "spinach",

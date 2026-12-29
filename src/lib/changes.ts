@@ -72,9 +72,9 @@ function carryOver(
 	const from = dictionary.entries.get(line.key);
 	if (from && line.perServing !== null) {
 		const total = line.perServing * servings; // in the shopping unit of `from`
-		const perPiece = from.count?.perPiece;
+		const perPiece = from.count?.per_piece;
 		if (from.unit === "pcs") {
-			// A piece of a pcs ingredient weighs `perPiece` grams.
+			// A piece of a pcs ingredient weighs `per_piece` grams.
 			if (perPiece) attempts.push([total * perPiece, "g"]);
 			attempts.push([total, undefined]);
 		} else {

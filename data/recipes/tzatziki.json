@@ -6,7 +6,7 @@
   "description": "Cool yogurt dip with grated cucumber, garlic and mint.",
   "cuisine": "Greek",
   "tags": ["party", "quick", "no-cook"],
-  "prepTime": 15,
+  "prep_time": 15,
   "ingredients": [
     {
       "ingredient": "greek_yogurt",

@@ -23,7 +23,7 @@ const data = fixtureData([
 			{ ingredient: "onion", amount: 1, note: "sliced" },
 			{ ingredient: "salt", optional: true },
 		],
-		{ title: "Daal à la crème", tags: ["quick"], prepTime: 5, cookTime: 15, cuisine: "Indian" },
+		{ title: "Daal à la crème", tags: ["quick"], prep_time: 5, cook_time: 15, cuisine: "Indian" },
 	),
 	recipeFile(
 		"fish_pie",
@@ -32,7 +32,7 @@ const data = fixtureData([
 			{ ingredient: "salmon", amount: 500, unit: "g" },
 			{ ingredient: "scallion", amount: 2 },
 		],
-		{ title: "Fish pie", description: "Creamy.", cookTime: 60 },
+		{ title: "Fish pie", description: "Creamy.", cook_time: 60 },
 	),
 ]);
 const shared = (plan: Plan, ticks: Shared["ticks"] = {}): Shared => ({

@@ -453,8 +453,11 @@ it("changes a recipe for good with what goes with it on the plan, tells every ph
 	expect(said.filter((text) => text.startsWith("Already so"))).toHaveLength(1);
 	const after = await told();
 	expect(after.rev).toBe(before.rev + 1);
+	// Phones get it with the names of fields that older apps know.
+	const { prep_time: prepTime, cook_time: cookTime, ...rest } = recipe;
+	const sent = { ...rest, prepTime, cookTime };
 	expect(after.recipes?.recipes).toContainEqual(
-		expect.objectContaining({ id: "beef_stew_wine_olives", version: 1, recipe, by: "Ada" }),
+		expect.objectContaining({ id: "beef_stew_wine_olives", version: 1, recipe: sent, by: "Ada" }),
 	);
 	expect(after.plan.dates[date]).toMatchObject([
 		{ id: "guests", changes: [{ amount: 400, servings: recipe.servings }] },

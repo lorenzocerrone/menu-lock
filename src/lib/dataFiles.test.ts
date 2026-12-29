@@ -53,11 +53,11 @@ it("nothing that households' own recipes count on is gone or different", () => {
 	const { data } = loadFiles();
 	const published = readJson("data/published.json") as {
 		recipes: string[];
-		ingredients: Record<string, { unit: string; label?: string; perPiece?: number }>;
+		ingredients: Record<string, { unit: string; label?: string; per_piece?: number }>;
 	};
 	const now = [...(data?.dictionary.entries ?? [])].map(([key, { unit, count }]) => [
 		key,
-		{ unit, label: count?.label, perPiece: count?.perPiece },
+		{ unit, label: count?.label, per_piece: count?.per_piece },
 	]);
 	// One that is new here: `npm run published` adds it. One that is gone or different: put it
 	// back. The repo can't see which households use it.

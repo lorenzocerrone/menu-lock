@@ -121,7 +121,7 @@ function editsFor(
 		if (amount === null || more.length > 0)
 			return `"${text}" is not an amount: write a number and a unit, such as "300 g", "0.5 l" or "2", or "to taste".`;
 		const entry = dictionary.entries.get(of);
-		const counted = entry?.unit === "pcs" || entry?.count?.perPiece !== undefined;
+		const counted = entry?.unit === "pcs" || entry?.count?.per_piece !== undefined;
 		const written = unit ?? (counted ? undefined : entry?.unit);
 		return {
 			amount: (amount * recipe.servings) / (meal.servings ?? recipe.servings),

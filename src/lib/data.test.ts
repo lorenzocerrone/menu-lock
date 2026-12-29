@@ -64,7 +64,7 @@ describe("loadData", () => {
 					{ ingredient: "egg", amount: 4 },
 					{ ingredient: "salt", optional: true },
 				],
-				{ prepTime: 10, cookTime: 30, tags: ["dinner"], cuisine: "Indian" },
+				{ prep_time: 10, cook_time: 30, tags: ["dinner"], cuisine: "Indian" },
 			),
 		]);
 		expect(problems).toEqual([]);
@@ -92,10 +92,10 @@ describe("loadData", () => {
 	it("computes vegetarian from the Meat and Fish aisles, an ingredient marked not vegetarian, and total time", () => {
 		const { data } = load([
 			recipeFile("carbonara", 2, [{ ingredient: "guanciale", amount: 100, unit: "g" }], {
-				prepTime: 10,
+				prep_time: 10,
 			}),
 			recipeFile("salmon_rice", 2, [{ ingredient: "salmon", amount: 2, unit: "fillets" }]),
-			recipeFile("eggs", 1, [{ ingredient: "egg", amount: 2 }], { cookTime: 0 }),
+			recipeFile("eggs", 1, [{ ingredient: "egg", amount: 2 }], { cook_time: 0 }),
 			recipeFile("jelly", 1, [{ ingredient: "gelatin", amount: 4, unit: "g" }]),
 		]);
 		expect(data?.recipes.map((r) => [r.id, r.vegetarian, r.totalTime])).toEqual([
@@ -160,8 +160,8 @@ describe("loadData", () => {
 	it("rejects wrong shapes, unknown fields and the vegetarian tag", () => {
 		const ok = [{ ingredient: "salt" }];
 		expect(problemsOf([recipeFile("x", 0, ok)])[0]).toMatch(/^data\/recipes\/x\.json: servings: /);
-		expect(problemsOf([recipeFile("x", 1, ok, { prep_time: 5 })])).toEqual([
-			'data/recipes/x.json: unknown field "prep_time"',
+		expect(problemsOf([recipeFile("x", 1, ok, { prepTime: 5 })])).toEqual([
+			'data/recipes/x.json: unknown field "prepTime"',
 		]);
 		expect(
 			problemsOf([recipeFile("x", 1, [{ ingredient: "salt", aisle: "Pantry" } as never])]),
@@ -215,10 +215,10 @@ describe("loadData", () => {
 			/snake_case/,
 		);
 		expect(
-			check({ onion: { name: "Onion", unit: "g", aisle: "Produce", count: { perPiece: 0 } } })[0],
-		).toMatch(/onion, count, perPiece: /);
+			check({ onion: { name: "Onion", unit: "g", aisle: "Produce", count: { per_piece: 0 } } })[0],
+		).toMatch(/onion, count, per_piece: /);
 		expect(check({ onion: { name: "Onion", unit: "g", aisle: "Produce", count: {} } })).toEqual([
-			"data/ingredients.json: onion: count is empty; give it a label, a perPiece, or remove it",
+			"data/ingredients.json: onion: count is empty; give it a label, a per_piece, or remove it",
 		]);
 		expect(
 			check({
@@ -226,7 +226,7 @@ describe("loadData", () => {
 					name: "Onion",
 					unit: "g",
 					aisle: "Produce",
-					count: { plural: "onions", perPiece: 1 },
+					count: { plural: "onions", per_piece: 1 },
 				},
 			}),
 		).toEqual(["data/ingredients.json: onion: count.plural without count.label"]);

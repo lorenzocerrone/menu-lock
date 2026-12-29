@@ -6,8 +6,8 @@
   "description": "Charred zucchini ribbons dressed with olive oil, garlic and fresh mint.",
   "cuisine": "Italian",
   "tags": ["side", "quick"],
-  "prepTime": 10,
-  "cookTime": 10,
+  "prep_time": 10,
+  "cook_time": 10,
   "ingredients": [
     {
       "ingredient": "zucchini",

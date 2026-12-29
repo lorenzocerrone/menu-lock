@@ -6,8 +6,8 @@
   "description": "Cherry tomatoes cooked just until they burst, with mozzarella melting into the hot pasta.",
   "cuisine": "Italian",
   "tags": ["pasta", "quick"],
-  "prepTime": 10,
-  "cookTime": 15,
+  "prep_time": 10,
+  "cook_time": 15,
   "ingredients": [
     {
       "ingredient": "short_pasta",

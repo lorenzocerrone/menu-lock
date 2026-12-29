@@ -6,8 +6,8 @@
   "description": "Risotto alla milanese: golden with saffron, rich with butter and parmesan.",
   "cuisine": "Italian",
   "tags": ["risotto", "classic"],
-  "prepTime": 5,
-  "cookTime": 25,
+  "prep_time": 5,
+  "cook_time": 25,
   "ingredients": [
     {
       "ingredient": "arborio_rice",

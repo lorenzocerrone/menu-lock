@@ -6,7 +6,7 @@
   "description": "A scoop of vanilla ice cream drowned in hot espresso. Dessert in two minutes.",
   "cuisine": "Italian",
   "tags": ["dessert", "quick", "no-cook"],
-  "prepTime": 5,
+  "prep_time": 5,
   "ingredients": [
     {
       "ingredient": "vanilla_ice_cream",

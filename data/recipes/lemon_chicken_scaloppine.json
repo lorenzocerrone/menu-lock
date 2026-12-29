@@ -6,8 +6,8 @@
   "description": "Thin chicken cutlets in a quick butter and lemon pan sauce.",
   "cuisine": "Italian",
   "tags": ["main", "quick"],
-  "prepTime": 10,
-  "cookTime": 15,
+  "prep_time": 10,
+  "cook_time": 15,
   "ingredients": [
     {
       "ingredient": "chicken_breast",

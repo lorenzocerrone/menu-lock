@@ -6,8 +6,8 @@
   "description": "Thin beef slices simmered in tomato, garlic and oregano, like a pizza topping.",
   "cuisine": "Italian",
   "tags": ["main", "quick", "classic"],
-  "prepTime": 10,
-  "cookTime": 20,
+  "prep_time": 10,
+  "cook_time": 20,
   "ingredients": [
     {
       "ingredient": "beef_steak",

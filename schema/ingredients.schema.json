@@ -53,7 +53,7 @@
             "type": "string",
             "minLength": 1
           },
-          "perPiece": {
+          "per_piece": {
             "description": "One piece in the shopping unit (g or ml). For a pcs ingredient: the grams in one piece.",
             "type": "number",
             "exclusiveMinimum": 0

@@ -11,7 +11,7 @@ import {
 	UNITS,
 } from "./units";
 
-const clove: CountSpec = { label: "clove", perPiece: 4 };
+const clove: CountSpec = { label: "clove", per_piece: 4 };
 
 describe("units", () => {
 	it("parses spellings and rejects typos", () => {
@@ -57,26 +57,26 @@ describe("units", () => {
 		expect(toShopping(2, "tbsp", "ml", undefined)).toBe(30);
 		expect(toShopping(1.5, "kg", "g", undefined)).toBe(1500);
 		expect(toShopping(4, "pcs", "pcs", undefined)).toBe(4);
-		// Pieces with perPiece → shopping unit.
+		// Pieces with per_piece → shopping unit.
 		expect(toShopping(3, "pcs", "g", clove)).toBe(12);
-		expect(toShopping(0.5, "pcs", "ml", { label: "can", perPiece: 400 })).toBe(200);
+		expect(toShopping(0.5, "pcs", "ml", { label: "can", per_piece: 400 })).toBe(200);
 		// Mass into a pcs-shopped ingredient.
-		expect(toShopping(100, "g", "pcs", { perPiece: 50 })).toBe(2);
-		expect(toShopping(400, "g", "pcs", { label: "can", perPiece: 400 })).toBe(1);
+		expect(toShopping(100, "g", "pcs", { per_piece: 50 })).toBe(2);
+		expect(toShopping(400, "g", "pcs", { label: "can", per_piece: 400 })).toBe(1);
 		// No conversion.
 		expect(toShopping(2, "pcs", "g", undefined)).toBeNull();
 		expect(toShopping(1, "cup", "g", undefined)).toBeNull();
 		expect(toShopping(1, "tbsp", "g", clove)).toBeNull();
 		expect(toShopping(100, "g", "pcs", undefined)).toBeNull();
-		expect(toShopping(100, "ml", "pcs", { perPiece: 50 })).toBeNull();
-		expect(toShopping(100, "g", "ml", { perPiece: 50 })).toBeNull();
+		expect(toShopping(100, "ml", "pcs", { per_piece: 50 })).toBeNull();
+		expect(toShopping(100, "g", "ml", { per_piece: 50 })).toBeNull();
 	});
 
 	it("lists the units that convert, for error messages", () => {
 		expect(convertibleUnits("g", undefined)).toEqual(["g", "kg"]);
 		expect(convertibleUnits("g", clove)).toEqual(["g", "kg", "pcs", "clove"]);
 		expect(convertibleUnits("ml", undefined)).toEqual(["ml", "l", "tsp", "tbsp", "cup"]);
-		expect(convertibleUnits("pcs", { perPiece: 55 })).toEqual(["g", "kg", "pcs"]);
+		expect(convertibleUnits("pcs", { per_piece: 55 })).toEqual(["g", "kg", "pcs"]);
 	});
 
 	it("pluralises piece labels", () => {

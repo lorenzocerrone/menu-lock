@@ -27,8 +27,8 @@ const { recipes } = fixtureData([
 		cuisine: "Italian",
 		tags: ["pasta", "quick", "dinner"],
 		description: "Roman classic",
-		prepTime: 10,
-		cookTime: 15,
+		prep_time: 10,
+		cook_time: 15,
 	}),
 	recipeFile("salad", 2, veg, {
 		title: "B Greek Salad",
@@ -36,7 +36,7 @@ const { recipes } = fixtureData([
 		cuisine: "Greek",
 		tags: ["salad", "quick"],
 		description: "Crunchy and fresh",
-		prepTime: 15,
+		prep_time: 15,
 	}),
 	recipeFile("oats", 1, veg, {
 		title: "C Overnight Oats",
@@ -49,8 +49,8 @@ const { recipes } = fixtureData([
 		author: "Anna",
 		cuisine: "Indian",
 		tags: ["dinner"],
-		prepTime: 10,
-		cookTime: 30,
+		prep_time: 10,
+		cook_time: 30,
 	}),
 ]);
 

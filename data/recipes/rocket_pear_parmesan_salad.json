@@ -6,7 +6,7 @@
   "description": "Peppery rocket with sweet pear, shaved parmesan and walnuts.",
   "cuisine": "Italian",
   "tags": ["salad", "quick", "no-cook"],
-  "prepTime": 10,
+  "prep_time": 10,
   "ingredients": [
     {
       "ingredient": "rocket",

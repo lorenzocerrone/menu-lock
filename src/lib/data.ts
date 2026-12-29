@@ -265,8 +265,8 @@ function dictionaryProblems(raw: Record<string, Ingredient>): string[] {
 		if (entry.count) {
 			if (entry.count.plural && !entry.count.label)
 				problems.push(`${at}: count.plural without count.label`);
-			if (!entry.count.label && entry.count.perPiece === undefined)
-				problems.push(`${at}: count is empty; give it a label, a perPiece, or remove it`);
+			if (!entry.count.label && entry.count.per_piece === undefined)
+				problems.push(`${at}: count is empty; give it a label, a per_piece, or remove it`);
 		}
 		for (const name of new Set(namesOf(key, entry))) {
 			const other = owner.get(name);
@@ -351,14 +351,14 @@ export function resolveRecipe(
 		),
 		vegetarian,
 		totalTime:
-			raw.prepTime === undefined && raw.cookTime === undefined
+			raw.prep_time === undefined && raw.cook_time === undefined
 				? null
-				: (raw.prepTime ?? 0) + (raw.cookTime ?? 0),
+				: (raw.prep_time ?? 0) + (raw.cook_time ?? 0),
 	};
 	if (raw.description !== undefined) recipe.description = raw.description;
 	if (raw.cuisine !== undefined) recipe.cuisine = raw.cuisine;
-	if (raw.prepTime !== undefined) recipe.prepTime = raw.prepTime;
-	if (raw.cookTime !== undefined) recipe.cookTime = raw.cookTime;
+	if (raw.prep_time !== undefined) recipe.prepTime = raw.prep_time;
+	if (raw.cook_time !== undefined) recipe.cookTime = raw.cook_time;
 	return recipe;
 }
 

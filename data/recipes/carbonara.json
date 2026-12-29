@@ -6,8 +6,8 @@
   "description": "Egg yolks, pecorino, crisp guanciale and plenty of black pepper. No cream.",
   "cuisine": "Italian",
   "tags": ["pasta", "quick", "classic"],
-  "prepTime": 10,
-  "cookTime": 15,
+  "prep_time": 10,
+  "cook_time": 15,
   "image": "carbonara.svg",
   "ingredients": [
     {

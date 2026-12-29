@@ -29,7 +29,7 @@ export type Own = {
 	rev: string;
 	/** The newest version of each recipe (`OwnRecipe`). */
 	recipes: readonly unknown[];
-	/** key → entry, as in data/ingredients.json. */
+	/** key → entry, as stored (`asStored`). */
 	ingredients: Readonly<Record<string, unknown>>;
 };
 export const NO_OWN: Own = { rev: "", recipes: [], ingredients: {} };
@@ -40,12 +40,42 @@ export type OwnRecipe = {
 	version: number;
 	/** Not in the list or the picker; planned meals keep it. */
 	hidden: boolean;
-	/** As in a recipe file. `null`: the shared one, as it is now. */
+	/** As stored (`asStored`). `null`: the shared one, as it is now. */
 	recipe: unknown;
 	/** When this version was made, and the name of who did. Older servers don't say. */
 	date?: IsoDate;
 	by?: string;
 };
+
+/**
+ * What a household has made is stored with the names that recipe files used until 2026-12-29.
+ * It stays so: a phone with an older app doesn't know the new ones, and would leave an ingredient
+ * and every recipe with it out. Both are read.
+ */
+const STORED_NAMES = [
+	["prep_time", "prepTime"],
+	["cook_time", "cookTime"],
+	["per_piece", "perPiece"],
+] as const;
+
+function renamed(value: unknown, to: "stored" | "written"): unknown {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return value;
+	const names = new Map<string, string>(
+		STORED_NAMES.map(([written, stored]) =>
+			to === "stored" ? [written, stored] : [stored, written],
+		),
+	);
+	return Object.fromEntries(
+		Object.entries(value).map(([name, one]) => [
+			names.get(name) ?? name,
+			name === "count" ? renamed(one, to) : one,
+		]),
+	);
+}
+/** A recipe or an ingredient, as in data/, the way it is stored. */
+export const asStored = (written: unknown) => renamed(written, "stored");
+/** What was stored, as in data/. */
+export const fromStored = (stored: unknown) => renamed(stored, "written");
 
 /** What a recipe's page says about where it comes from. A shared one nobody changed has none. */
 export type Mark = {
@@ -156,7 +186,7 @@ export function withOwn(shared: Data, own: Own): WithOwn {
 	const added: [string, Ingredient][] = [];
 	for (const [key, value] of Object.entries(own.ingredients)) {
 		if (shared.dictionary.entries.has(key)) continue;
-		const read = lenientIngredient.safeParse(value);
+		const read = lenientIngredient.safeParse(fromStored(value));
 		if (read.success) added.push([key, read.data]);
 		else problems.push(`ingredient ${key}: ${where(read.error)}`);
 	}
@@ -191,7 +221,7 @@ export function withOwn(shared: Data, own: Own): WithOwn {
 			mark("original");
 			return;
 		}
-		const read = lenientRecipe.safeParse(recipe);
+		const read = lenientRecipe.safeParse(fromStored(recipe));
 		if (!read.success) {
 			problems.push(`recipe ${id}: ${where(read.error)}`);
 			return;

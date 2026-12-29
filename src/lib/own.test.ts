@@ -45,6 +45,20 @@ describe("withOwn", () => {
 		expect(data.dictionary.index.get("seitan")).toBe("seitan-x1y2");
 	});
 
+	it("reads the names recipe files used before, and those they use now", () => {
+		const read = (times: object, count: object) => {
+			const paneer = { "paneer-x1y2": { name: "Paneer", unit: "g", aisle: "Pantry", count } };
+			const line = [{ ingredient: "paneer-x1y2", amount: 2, unit: "block" }];
+			const { json } = recipeFile("bowl-k3f9", 2, line, times);
+			const { data, problems } = withOwn(shared, own([entry("bowl-k3f9", json)], paneer));
+			expect(problems).toEqual([]);
+			return [data.recipeById.get("bowl-k3f9"), data.dictionary.entries.get("paneer-x1y2")];
+		};
+		const now = read({ prep_time: 5, cook_time: 10 }, { label: "block", per_piece: 200 });
+		expect(read({ prepTime: 5, cookTime: 10 }, { label: "block", perPiece: 200 })).toEqual(now);
+		expect(now).toMatchObject([{ totalTime: 15 }, { count: { per_piece: 200 } }]);
+	});
+
 	it("says of each where it comes from, and who changed it last", () => {
 		const said = { date: "2026-12-28", by: "Ada" };
 		const { marks } = withOwn(

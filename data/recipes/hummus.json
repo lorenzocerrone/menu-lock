@@ -6,7 +6,7 @@
   "description": "Smooth chickpea and tahini dip with lemon and garlic.",
   "cuisine": "Middle Eastern",
   "tags": ["party", "quick", "no-cook"],
-  "prepTime": 10,
+  "prep_time": 10,
   "ingredients": [
     {
       "ingredient": "chickpeas",

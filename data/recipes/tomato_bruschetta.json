@@ -6,8 +6,8 @@
   "description": "Grilled bread rubbed with garlic and piled with fresh tomato and basil.",
   "cuisine": "Italian",
   "tags": ["party", "quick"],
-  "prepTime": 10,
-  "cookTime": 5,
+  "prep_time": 10,
+  "cook_time": 5,
   "ingredients": [
     {
       "ingredient": "rustic_bread",

@@ -6,8 +6,8 @@
   "description": "Set vanilla cream with a wobble, served with fresh berries.",
   "cuisine": "Italian",
   "tags": ["dessert", "make-ahead"],
-  "prepTime": 15,
-  "cookTime": 5,
+  "prep_time": 15,
+  "cook_time": 5,
   "ingredients": [
     {
       "ingredient": "cream",

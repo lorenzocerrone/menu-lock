@@ -43,24 +43,24 @@
   "ingredients": {
     "tomato": {
       "unit": "g",
-      "perPiece": 120
+      "per_piece": 120
     },
     "cucumber": {
       "unit": "g",
-      "perPiece": 300
+      "per_piece": 300
     },
     "red_onion": {
       "unit": "g",
-      "perPiece": 100
+      "per_piece": 100
     },
     "onion": {
       "unit": "g",
-      "perPiece": 150
+      "per_piece": 150
     },
     "garlic": {
       "unit": "g",
       "label": "clove",
-      "perPiece": 4
+      "per_piece": 4
     },
     "olives": {
       "unit": "g"
@@ -79,18 +79,18 @@
     },
     "bell_pepper": {
       "unit": "g",
-      "perPiece": 150
+      "per_piece": 150
     },
     "broccoli": {
       "unit": "g"
     },
     "scallion": {
       "unit": "g",
-      "perPiece": 15
+      "per_piece": 15
     },
     "zucchini": {
       "unit": "g",
-      "perPiece": 200
+      "per_piece": 200
     },
     "spinach": {
       "unit": "g"
@@ -100,7 +100,7 @@
     },
     "potato": {
       "unit": "g",
-      "perPiece": 200
+      "per_piece": 200
     },
     "lemon": {
       "unit": "pcs"
@@ -111,12 +111,12 @@
     "ginger": {
       "unit": "g",
       "label": "thumb",
-      "perPiece": 20
+      "per_piece": 20
     },
     "rosemary": {
       "unit": "g",
       "label": "sprig",
-      "perPiece": 2
+      "per_piece": 2
     },
     "cherry_tomatoes": {
       "unit": "g"
@@ -126,12 +126,12 @@
     },
     "carrot": {
       "unit": "g",
-      "perPiece": 80
+      "per_piece": 80
     },
     "celery": {
       "unit": "g",
       "label": "stalk",
-      "perPiece": 40
+      "per_piece": 40
     },
     "turnip_greens": {
       "unit": "g"
@@ -141,12 +141,12 @@
     },
     "eggplant": {
       "unit": "g",
-      "perPiece": 300
+      "per_piece": 300
     },
     "radicchio": {
       "unit": "g",
       "label": "head",
-      "perPiece": 300
+      "per_piece": 300
     },
     "pumpkin": {
       "unit": "g"
@@ -159,7 +159,7 @@
     },
     "fennel": {
       "unit": "g",
-      "perPiece": 300
+      "per_piece": 300
     },
     "orange": {
       "unit": "pcs"
@@ -190,7 +190,7 @@
     },
     "sausage": {
       "unit": "pcs",
-      "perPiece": 70
+      "per_piece": 70
     },
     "ground_pork": {
       "unit": "g"
@@ -204,7 +204,7 @@
     "chicken_thigh": {
       "unit": "g",
       "label": "thigh",
-      "perPiece": 120
+      "per_piece": 120
     },
     "bacon": {
       "unit": "g"
@@ -221,14 +221,14 @@
     "salmon": {
       "unit": "g",
       "label": "fillet",
-      "perPiece": 125
+      "per_piece": 125
     },
     "anchovies": {
       "unit": "g"
     },
     "egg": {
       "unit": "pcs",
-      "perPiece": 55
+      "per_piece": 55
     },
     "pecorino": {
       "unit": "g"
@@ -320,7 +320,7 @@
     "rustic_bread": {
       "unit": "g",
       "label": "slice",
-      "perPiece": 40
+      "per_piece": 40
     },
     "breadsticks": {
       "unit": "g"
@@ -334,12 +334,12 @@
     "chickpeas": {
       "unit": "pcs",
       "label": "can",
-      "perPiece": 400
+      "per_piece": 400
     },
     "black_beans": {
       "unit": "pcs",
       "label": "can",
-      "perPiece": 400
+      "per_piece": 400
     },
     "sugar": {
       "unit": "g"
@@ -356,12 +356,12 @@
     "coconut_milk": {
       "unit": "ml",
       "label": "can",
-      "perPiece": 400
+      "per_piece": 400
     },
     "chopped_tomatoes": {
       "unit": "pcs",
       "label": "can",
-      "perPiece": 400
+      "per_piece": 400
     },
     "wakame": {
       "unit": "g"
@@ -375,7 +375,7 @@
     "peeled_tomatoes": {
       "unit": "pcs",
       "label": "can",
-      "perPiece": 400
+      "per_piece": 400
     },
     "tomato_passata": {
       "unit": "ml"
@@ -407,7 +407,7 @@
     "gelatin": {
       "unit": "g",
       "label": "sheet",
-      "perPiece": 2
+      "per_piece": 2
     },
     "vanilla_extract": {
       "unit": "ml"
@@ -424,7 +424,7 @@
     "vanilla_ice_cream": {
       "unit": "g",
       "label": "scoop",
-      "perPiece": 60
+      "per_piece": 60
     },
     "black_pepper": {
       "unit": "g"
@@ -468,7 +468,7 @@
     "saffron": {
       "unit": "pcs",
       "label": "sachet",
-      "perPiece": 0.125
+      "per_piece": 0.125
     },
     "red_wine_vinegar": {
       "unit": "ml"

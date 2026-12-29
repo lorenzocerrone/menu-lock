@@ -6,8 +6,8 @@
   "description": "Crisp guanciale, tomato and pecorino: the Roman classic, with a little heat.",
   "cuisine": "Italian",
   "tags": ["pasta", "classic"],
-  "prepTime": 10,
-  "cookTime": 25,
+  "prep_time": 10,
+  "cook_time": 25,
   "ingredients": [
     {
       "ingredient": "bucatini",

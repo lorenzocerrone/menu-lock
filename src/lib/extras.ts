@@ -169,7 +169,7 @@ export function toExtra(parsed: ParsedExtra, picked: string | null, dictionary: 
 	// No unit: pieces for something that is counted ("2 onions", "3 garlic" as
 	// cloves), else the shopping unit ("flour 500" is 500 g), written out since on
 	// the wire a bare number counts pieces.
-	const counted = entry.unit === "pcs" || entry.count?.perPiece !== undefined;
+	const counted = entry.unit === "pcs" || entry.count?.per_piece !== undefined;
 	const written = unit ?? (counted ? undefined : entry.unit);
 	const resolved = resolveUnit(written, entry.count);
 	if (

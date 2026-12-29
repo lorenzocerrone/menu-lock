@@ -48,7 +48,7 @@ import {
 import type { GroceryLine } from "./grocery";
 import type { CountSpec } from "./schema";
 
-const clove: CountSpec = { label: "clove", perPiece: 4 };
+const clove: CountSpec = { label: "clove", per_piece: 4 };
 
 function line(over: Partial<GroceryLine> = {}): GroceryLine {
 	return {
@@ -126,10 +126,10 @@ describe("format", () => {
 			[1.2, { unit: "pcs" }, "2"],
 			[2.0000001, { unit: "pcs" }, "2"],
 			[4, { unit: "pcs" }, "4"],
-			[1, { unit: "pcs", count: { label: "can", perPiece: 400 } }, "1 can"],
-			[2, { unit: "pcs", count: { label: "can", perPiece: 400 } }, "2 cans"],
+			[1, { unit: "pcs", count: { label: "can", per_piece: 400 } }, "1 can"],
+			[2, { unit: "pcs", count: { label: "can", per_piece: 400 } }, "2 cans"],
 			[2.2, { unit: "pcs", count: clove }, "3 cloves"],
-			[0.5, { unit: "pcs", count: { label: "can", perPiece: 400 } }, "1 can"],
+			[0.5, { unit: "pcs", count: { label: "can", per_piece: 400 } }, "1 can"],
 			// Grams stay grams even when the ingredient has a piece spec.
 			[12, { unit: "g", count: clove }, "12 g"],
 		];

@@ -5,8 +5,8 @@
   "servings": 4,
   "description": "Chicken thighs wrapped in bacon and roasted with a honey-mustard glaze.",
   "tags": ["main"],
-  "prepTime": 15,
-  "cookTime": 40,
+  "prep_time": 15,
+  "cook_time": 40,
   "ingredients": [
     {
       "ingredient": "chicken_thigh",

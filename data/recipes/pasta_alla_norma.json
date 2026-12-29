@@ -6,8 +6,8 @@
   "description": "Sicilian: fried eggplant in tomato sauce, finished with grated ricotta salata.",
   "cuisine": "Italian",
   "tags": ["pasta", "classic"],
-  "prepTime": 15,
-  "cookTime": 30,
+  "prep_time": 15,
+  "cook_time": 30,
   "ingredients": [
     {
       "ingredient": "short_pasta",

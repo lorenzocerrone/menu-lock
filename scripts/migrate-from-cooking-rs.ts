@@ -4,8 +4,8 @@
  *
  *   tsx scripts/migrate-from-cooking-rs.ts ../cooking-rs
  *
- * - ingredients.json: `category` → `aisle`, `per_piece` → `perPiece`.
- * - recipes: `prep_time`/`cook_time` → `prepTime`/`cookTime`, `image:
+ * - ingredients.json: `category` → `aisle`.
+ * - recipes: `image:
  *   "images/x.svg"` → `"x.svg"`, each line's `name` → the dictionary key (the
  *   old lookup: key, display name or alias; case-insensitive; singular/plural),
  *   the `vegetarian` tag dropped after checking it agrees with the ingredients,
@@ -99,7 +99,7 @@ const dictionaryLines = Object.entries(oldDictionary).map(([key, old]) => {
 		const count: Record<string, unknown> = {};
 		if (old.count.label !== undefined) count.label = old.count.label;
 		if (old.count.plural !== undefined) count.plural = old.count.plural;
-		if (old.count.per_piece !== undefined) count.perPiece = old.count.per_piece;
+		if (old.count.per_piece !== undefined) count.per_piece = old.count.per_piece;
 		entry.count = count;
 	}
 	if (old.aliases?.length) entry.aliases = old.aliases;
@@ -153,8 +153,8 @@ for (const file of readdirSync(recipeDir)
 		["description", old.description],
 		["cuisine", old.cuisine],
 		["tags", tags.length > 0 ? tags : undefined],
-		["prepTime", old.prep_time],
-		["cookTime", old.cook_time],
+		["prep_time", old.prep_time],
+		["cook_time", old.cook_time],
 		["image", image],
 	];
 	const text = [

@@ -187,12 +187,12 @@ docs/decisions.md           decision log (start by copying §2 and §3)
 
 ```json
 {
-  "onion":    { "name": "Onion",    "unit": "g",   "aisle": "Produce", "count": { "perPiece": 150 } },
-  "garlic":   { "name": "Garlic",   "unit": "g",   "aisle": "Produce", "count": { "label": "clove", "perPiece": 4 } },
+  "onion":    { "name": "Onion",    "unit": "g",   "aisle": "Produce", "count": { "per_piece": 150 } },
+  "garlic":   { "name": "Garlic",   "unit": "g",   "aisle": "Produce", "count": { "label": "clove", "per_piece": 4 } },
   "chopped_tomatoes": { "name": "Chopped tomatoes", "unit": "pcs", "aisle": "Pantry",
-                "count": { "label": "can", "perPiece": 400 } },
+                "count": { "label": "can", "per_piece": 400 } },
   "egg":      { "name": "Egg",      "unit": "pcs", "aisle": "Dairy & Eggs" },
-  "scallion": { "name": "Scallion", "unit": "g",   "aisle": "Produce", "count": { "perPiece": 15 },
+  "scallion": { "name": "Scallion", "unit": "g",   "aisle": "Produce", "count": { "per_piece": 15 },
                 "aliases": ["spring onion", "green onion"] }
 }
 ```
@@ -204,7 +204,7 @@ docs/decisions.md           decision log (start by copying §2 and §3)
   `Pasta & Grains`, `Bakery`, `Legumes`, `Pantry`, `Frozen`, `Spices & Oils`. Hand-typed
   extras that are not in the dictionary go to `Other`, always last.
 - `count` (optional) says how the ingredient is counted in pieces:
-  - `perPiece`: one piece expressed in the shopping unit. For a `g` ingredient, grams per
+  - `per_piece`: one piece expressed in the shopping unit. For a `g` ingredient, grams per
     piece; for a `pcs` ingredient, the grams in one piece (so "400 g chopped tomatoes"
     becomes 1 can).
   - `label` (optional): the piece word recipes may use ("clove", "can", "fillet",
@@ -224,8 +224,8 @@ docs/decisions.md           decision log (start by copying §2 and §3)
   "description": "Red lentils simmered with onion, garlic and coconut milk.",
   "cuisine": "Indian",
   "tags": ["dinner", "comfort"],
-  "prepTime": 10,
-  "cookTime": 30,
+  "prep_time": 10,
+  "cook_time": 30,
   "image": "lentil_dal.svg",
   "ingredients": [
     { "ingredient": "lentils", "amount": 300, "unit": "g" },
@@ -241,7 +241,7 @@ docs/decisions.md           decision log (start by copying §2 and §3)
 
 - `id` equals the file name and never changes once published (it is in share links).
 - Required: `id`, `title`, `author`, `servings` (≥ 1), `ingredients` (≥ 1), `steps` (≥ 1).
-  Optional: `description`, `cuisine`, `tags`, `prepTime`, `cookTime` (minutes), `image`
+  Optional: `description`, `cuisine`, `tags`, `prep_time`, `cook_time` (minutes), `image`
   (file in `public/images/`; absent means the shared placeholder).
 - Unknown fields are errors (catches typos).
 - An ingredient line: `ingredient` (dictionary key), `amount` (> 0; absent = "to taste"),
@@ -267,9 +267,9 @@ docs/decisions.md           decision log (start by copying §2 and §3)
   `tbsp` = 15 ml, `cup` = 240 ml), count (`pcs`, piece labels).
 - Into the shopping unit:
   - same dimension: convert to the base unit (g, ml, pcs);
-  - count → mass or volume: pieces × `perPiece`;
-  - mass → count (a `pcs` ingredient): grams ÷ `perPiece`;
-  - anything else (e.g. tbsp of a `g` ingredient, pieces without `perPiece`, a word):
+  - count → mass or volume: pieces × `per_piece`;
+  - mass → count (a `pcs` ingredient): grams ÷ `per_piece`;
+  - anything else (e.g. tbsp of a `g` ingredient, pieces without `per_piece`, a word):
     **not convertible, so it is kept aside**, in its own unit, and listed beside the
     total (§5.5). Adding `count` to the dictionary entry makes pieces convert. There is
     no density table; if one is ever needed, ask the user.
@@ -590,7 +590,7 @@ cooking-rs).
   `state.rs`, `storage.rs`, `date.rs`), skipping the ones about dropped behaviour (§3).
 - Data validation test: every file parses with Zod; ids match file names and are
   unique; every ingredient key exists; every amount converts; no `unit` without
-  `amount`; images exist; dictionary keys/names/aliases are unique; `perPiece` > 0.
+  `amount`; images exist; dictionary keys/names/aliases are unique; `per_piece` > 0.
   Error messages must name the file and the line, in plain words (the `add-recipe`
   skill reads them).
 - Codec tests with real links: encode a plan in cooking-rs (or hand-write the base64url

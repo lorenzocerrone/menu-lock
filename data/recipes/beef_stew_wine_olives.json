@@ -6,8 +6,8 @@
   "description": "Beef braised slowly in red wine with olives and rosemary until it falls apart.",
   "cuisine": "Italian",
   "tags": ["main", "comfort", "make-ahead"],
-  "prepTime": 20,
-  "cookTime": 120,
+  "prep_time": 20,
+  "cook_time": 120,
   "ingredients": [
     {
       "ingredient": "stewing_beef",
