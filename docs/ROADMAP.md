@@ -12,7 +12,7 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
 the rest waits until a later step needs it. A, B, C, P, E and the names of D are done.
-**Now: G**, its open questions first; then M, then F (the user, 2026-12-29). Several households
+**Now: G**, built; then M, its open questions first, then F (the user, 2026-12-29). Several households
 wait until someone wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
@@ -459,30 +459,24 @@ history with the id for a title.
 
 ## G. Groceries by Claude
 
-Claude sees what is to buy only meal by meal (`get_week`), so it has to add up the onions of
-three meals itself, and it can't put anything on the list. A pull request of its own.
+Built, 2026-12-29; `decisions.md` says how it works. `get_week` showed what is to buy only meal by
+meal, so Claude had to add up the onions of three meals itself, and it couldn't put anything on the
+list.
 
-- **Read**: `get_groceries`, the list as the app shows it: added up, by aisle, with what is still
-  to buy.
-- **Change**: add and remove items that are for no day ("put milk on the list").
-- **Not now**: Bought and Have it (a mistake would end up in the purchase history), what was bought
-  before (see "Buying suggestions" under Later), and adding an extra to a day.
+**Tools**: `get_groceries` (the list as the app shows it), `add_groceries` (one or more items that are
+for no day) and `remove_grocery` (one of them).
 
-**Where.** `aggregate` and `arrange` (`src/lib/grocery.ts`) make the list, `toExtra`
-(`src/lib/extras.ts`) turns a name and a quantity into an item, and the edits `addExtra` and
-`remove` exist. What Claude asks for becomes edits in `src/lib/planning.ts`.
+**Decided by the user** (2026-12-29)
 
-**To get right**
+- **An item is on the list by itself once.** Adding it again sets its quantity ("2 l of milk" makes
+  it 2 l), and without a quantity changes nothing. What meals need is counted besides.
+- **Items the person names are added and removed straight away**, and Claude says what it did. Items
+  that Claude chooses it suggests first, and it asks before removing several.
+- **The list covers everything planned**, or the number of days asked for.
+- **What a meal needs can't be removed**: the answer says which meals need it.
 
-- An answer can get lost and the call be made again: that must not put milk on the list twice.
-- While the household is empty the changing tools refuse, as in step P.
-
-**Open questions**
-
-- Milk is on the list already, added by hand, and Claude is asked to add it: a second one, or the
-  amount it should be?
-- Are items the user names added straight away, and removed straight away?
-- Does the list Claude reads cover everything planned, or a number of days?
+**Not now**: Bought and Have it (a mistake would end up in the purchase history), what was bought
+before (see "Buying suggestions" under Later), and adding an extra to a day.
 
 ## M. One meal by Claude
 

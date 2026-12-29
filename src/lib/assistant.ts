@@ -18,25 +18,39 @@ import {
 	formatMealDetails,
 	formatNeeds,
 	formatPlannedOn,
+	formatRange,
 	formatRecipeMeta,
 	formatServes,
 	formatShown,
+	formatSources,
 	formatStepNumber,
+	formatSummary,
 	formatTiming,
 	formatUnknownRecipe,
 } from "./format";
-import { aggregate, allLines, type GroceryLine } from "./grocery";
+import {
+	aggregate,
+	allLines,
+	arrange,
+	type GroceryLine,
+	type GroceryRange,
+	progress,
+	rangeEnd,
+} from "./grocery";
 import type { CookedMeal } from "./history";
 import { mealNeeds, type Need, toBuy } from "./needs";
 import {
 	day,
 	type ExtraEntry,
+	entriesIn,
 	isItem,
 	type MealEntry,
+	mealCount,
 	type Plan,
 	plannedDates,
 	recipeDates,
 } from "./plan";
+import { covers, isTicked } from "./ticks";
 
 /** An answer; `failed` when what was asked can't be done, and the text says why. */
 export type Answer = { text: string; failed?: true };
@@ -72,8 +86,54 @@ function describeExtras(extras: ExtraEntry[], today: IsoDate, data: Data): strin
 	];
 }
 
+/**
+ * The grocery list as the app shows it, added up and by aisle: what is still to
+ * buy, and last what is bought or at home already.
+ */
+export function describeGroceries(
+	{ plan, ticks }: Shared,
+	range: GroceryRange,
+	today: IsoDate,
+	data: Data,
+): Answer {
+	const to = rangeEnd(range, plan, today);
+	const aisles = arrange(aggregate(plan, today, to, data), ticks);
+	const { left, total } = progress(aisles, ticks);
+	const meals = mealCount(entriesIn(plan, today, to));
+	const loose = linesByKey({ dates: {}, extras: plan.extras }, today, to, data);
+	const days = linesByKey({ ...plan, extras: [] }, today, to, data);
+
+	const describe = (line: GroceryLine) => {
+		const item = loose.get(line.key);
+		const planned = days.get(line.key);
+		// The line has all of it, also when what the days need was bought before.
+		const only =
+			item && planned && covers(ticks, planned)
+				? `what the days need is bought, still to buy: ${describeLine(item)}`
+				: "";
+		const parts = [describeLine(line), line.sources.length > 0 ? formatSources(line) : "", only];
+		return `- ${parts.filter(Boolean).join(" · ")}`;
+	};
+	const toBuy = aisles.flatMap(({ name, lines }) => {
+		const open = lines.filter((line) => !isTicked(ticks, line));
+		return open.length === 0 ? [] : [[name, ...open.map(describe)].join("\n")];
+	});
+	const done = allLines(aisles).filter((line) => isTicked(ticks, line));
+	const text = [
+		`Today is ${formatFullDate(today)}.\n${formatSummary(left, total, formatRange(today, to, today), meals)}`,
+		...toBuy,
+		...(done.length > 0 ? [`Bought or at home already: ${done.map(describeLine).join(", ")}`] : []),
+	];
+	return { text: text.join("\n\n") };
+}
+
+/** The grocery list's lines by their key. */
+export const linesByKey = (plan: Plan, from: IsoDate, to: IsoDate, data: Data) =>
+	new Map(allLines(aggregate(plan, from, to, data)).map((line) => [line.key, line]));
+
 /** "Milk 1.5 l", or "Candles" when there is no quantity. */
-const describeLine = (line: GroceryLine) => `${line.name} ${formatLineQuantity(line)}`.trim();
+export const describeLine = (line: GroceryLine) =>
+	`${line.name} ${formatLineQuantity(line)}`.trim();
 
 /** "Lasagna, serves 6 · 2 of 14 to buy: Egg 2, Salt to taste · id 3f9a". */
 function describeMeal(meal: MealEntry, needs: readonly Need[], data: Data): string {

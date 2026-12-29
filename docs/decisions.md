@@ -17,6 +17,19 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step G: groceries by Claude (2026-12-29)
+
+[`ROADMAP.md`](ROADMAP.md) has what the user decided. Nothing is stored in a new way.
+
+- **Items go by name, not by id**, for adding and removing alike: whatever is on the same line of the
+  list is the same item. So a call made twice does nothing the second time.
+- **Another quantity is the old item removed and a new one added**, in one batch: no edit changes an
+  item that is for no day, and a new one would be unknown to phones with an older app.
+- **1 l and 1000 ml are the same quantity**: then the item stays as it was typed.
+- **`get_groceries` shows a line's whole amount, as the app does.** When what the days need of it was
+  bought already, it adds how much is still to buy.
+- **Asking first is only asked of Claude**, in the descriptions, as with the plan's tools.
+
 ## The order after step E (2026-12-29)
 
 - **Groceries by Claude (G), then one planned meal by Claude (M), then F** (the user). Claude's tools

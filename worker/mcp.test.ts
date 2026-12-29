@@ -232,6 +232,7 @@ describe("the MCP address", () => {
 		]);
 		expect(hints).toEqual([
 			["get_week", true, false, undefined],
+			["get_groceries", true, false, undefined],
 			["search_recipes", true, false, undefined],
 			["get_recipe", true, false, undefined],
 			["find_ingredients", true, false, undefined],
@@ -243,12 +244,14 @@ describe("the MCP address", () => {
 			["add_meals", false, false, true],
 			["update_meal", false, true, true],
 			["remove_meal", false, true, true],
+			["add_groceries", false, true, true],
+			["remove_grocery", false, true, true],
 		]);
 		for (const { title, description, inputSchema } of tools) {
 			expect(title && description).toBeTruthy();
 			expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
 		}
-		expect(tools[1].inputSchema.properties.tags.items.enum).toContain("quick");
+		expect(tools[2].inputSchema.properties.tags.items.enum).toContain("quick");
 	});
 
 	it("tells Claude when to ask before it removes something", async () => {
@@ -269,6 +272,21 @@ describe("the MCP address", () => {
 		expect(household.shared.plan).toEqual(EMPTY_PLAN);
 		for (const servings of [0, 2.5, 1000])
 			expect(await use("update_meal", { meal: "new", servings })).toMatchObject({ isError: true });
+	});
+
+	it("puts something on the grocery list, shows it and takes it off", async () => {
+		plan({ do: "addMeal", id: "m1", date: "2026-12-30", recipe: "carbonara" });
+		const items = [{ name: "milk", quantity: "2 l" }, { name: "candles" }];
+		expect((await use("add_groceries", { items })).text).toBe("Added: Milk 2 l\nAdded: Candles");
+		const all = (await use("get_groceries")).text;
+		expect(all).toMatch(/- Milk 2 l$/m);
+		expect(all).toMatch(/- Spaghetti 320 g · Spaghetti Carbonara$/m);
+		expect((await use("get_groceries", { days: 2 })).text).not.toContain("Spaghetti");
+		expect((await use("remove_grocery", { name: "milk" })).text).toBe("Removed: Milk 2 l");
+		expect(await use("remove_grocery", { name: "spaghetti" })).toMatchObject({ isError: true });
+		for (const wrong of [{ items: [] }, { items: [{ name: " " }] }])
+			expect(await use("add_groceries", wrong)).toMatchObject({ isError: true });
+		expect(await use("get_groceries", { days: 0 })).toMatchObject({ isError: true });
 	});
 
 	it("shows a meal's ingredient changes, and names them again when it is removed", async () => {

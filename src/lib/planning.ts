@@ -1,19 +1,43 @@
 /**
- * The changes an AI app can make to the plan (docs/ROADMAP.md, step P): what it
+ * The changes an AI app can make to the plan (docs/ROADMAP.md, steps P and G): what it
  * asks for becomes ordinary edits, or a reason why not. Asking for the same twice
  * is harmless, because an answer can get lost: a recipe goes on a day only once,
- * and a meal is told what to become. Decided against the state the edits are for,
- * so the server must do both in one step (worker/household.ts).
+ * a thing is on the grocery list by itself only once, and both are told what to
+ * become. Decided against the state the edits are for, so the server must do both
+ * in one step (worker/household.ts).
  */
-import { type Answer, findRecipe, nameMeal, noSuchRecipe } from "./assistant";
+import {
+	type Answer,
+	describeLine,
+	findRecipe,
+	linesByKey,
+	nameMeal,
+	noSuchRecipe,
+} from "./assistant";
 import type { Data } from "./data";
 import { addDays, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, type Shared } from "./edits";
-import { formatFullDate, formatServes } from "./format";
-import { day, type EntryId, findMeal, isItem, type MealEntry, type Plan } from "./plan";
+import { readQuantity, toExtra } from "./extras";
+import { formatFullDate, formatLineQuantity, formatServes } from "./format";
+import { type GroceryLine, lineKey, rangeEnd } from "./grocery";
+import { mealNeeds } from "./needs";
+import {
+	day,
+	type EntryId,
+	type ExtraEntry,
+	findMeal,
+	isItem,
+	type MealEntry,
+	type Plan,
+	plannedDates,
+} from "./plan";
+import { quantitiesOf } from "./ticks";
 
 /** One meal to add. `day` is a date, "today" or "tomorrow". */
 export type WantedMeal = { recipe: string; day: string; servings?: number | undefined };
+
+/** Something to buy that is for no day. `quantity` is how much there should be, not how much more. */
+export type WantedGrocery = { name: string; quantity?: string | undefined };
 
 export type Wanted =
 	| { do: "add"; meals: WantedMeal[] }
@@ -23,7 +47,9 @@ export type Wanted =
 			day?: string | undefined;
 			servings?: number | undefined;
 	  }
-	| { do: "remove"; meal: EntryId };
+	| { do: "remove"; meal: EntryId }
+	| { do: "addGroceries"; items: WantedGrocery[] }
+	| { do: "removeGrocery"; name: string };
 
 /** The edits to make, if any, and what to say once they are made. */
 export type Planned = Answer & { edits: Edit[] };
@@ -58,6 +84,10 @@ export function planChange(
 			return update(wanted, shared.plan, today, data);
 		case "remove":
 			return remove(wanted.meal, shared.plan, today, data);
+		case "addGroceries":
+			return addGroceries(wanted.items, shared, today, data, newId);
+		case "removeGrocery":
+			return removeGrocery(wanted.name, shared, today, data);
 	}
 }
 
@@ -86,7 +116,7 @@ function add(
 
 		const there = sameRecipe(after.plan, date.value, recipe.id);
 		if (there) {
-			lines.push(`Not added, it is already there: ${line(there, date.value, data)}`);
+			lines.push(`Not added, it is already there: ${mealLine(there, date.value, data)}`);
 			continue;
 		}
 		const id = newId();
@@ -96,7 +126,7 @@ function add(
 		edits.push(edit);
 		after = applyEdit(after, edit);
 		const added = findMeal(after.plan, id);
-		if (added) lines.push(`Added: ${line(added.meal, date.value, data)}`);
+		if (added) lines.push(`Added: ${mealLine(added.meal, date.value, data)}`);
 	}
 	if (problems.length > 0) return refused(["Nothing was added.", ...new Set(problems)].join("\n"));
 	return said(lines.join("\n"), edits);
@@ -122,7 +152,7 @@ function update(
 		const there = isItem(meal) ? undefined : sameRecipe(plan, to.value, meal.recipe);
 		if (there)
 			return refused(
-				`Nothing was changed: the recipe is already on that day: ${line(there, to.value, data)}`,
+				`Nothing was changed: the recipe is already on that day: ${mealLine(there, to.value, data)}`,
 			);
 		edits.push({ do: "moveMeal", id, date: to.value });
 		news.push(`moved from ${formatFullDate(from)}`);
@@ -137,7 +167,7 @@ function update(
 	}
 	const shared: Shared = { plan, ticks: {}, purchases: [] };
 	const after = findMeal(edits.reduce(applyEdit, shared).plan, id)?.meal ?? meal;
-	const what = line(after, to.value, data);
+	const what = mealLine(after, to.value, data);
 	return said(edits.length === 0 ? `Already so: ${what}` : `${what} (${news.join(", ")})`, edits);
 }
 
@@ -149,11 +179,95 @@ function remove(id: EntryId, plan: Plan, today: IsoDate, data: Data): Planned {
 		!isItem(meal) && meal.changes?.length
 			? "\nIts ingredient changes went with it: adding the recipe again doesn't bring them back."
 			: "";
-	return said(`Removed: ${line(meal, date, data)}${lost}`, [{ do: "remove", ids: [id] }]);
+	return said(`Removed: ${mealLine(meal, date, data)}${lost}`, [{ do: "remove", ids: [id] }]);
+}
+
+/** Each is on the list by itself once: asked for again, it gets the quantity it should have. */
+function addGroceries(
+	items: readonly WantedGrocery[],
+	shared: Shared,
+	today: IsoDate,
+	data: Data,
+	newId: () => EntryId,
+): Planned {
+	const lines: string[] = [];
+	const edits: Edit[] = [];
+	let after = shared;
+	for (const { name, quantity: text } of items) {
+		const quantity = readQuantity(text);
+		const item = toExtra({ name, quantity }, null, data.dictionary);
+		const key = lineKey(item, data.dictionary);
+		const there = extrasOn(after.plan, key, data);
+		const was = lineOf(there, today, data);
+		const wanted = lineOf([{ id: "", item }], today, data);
+		if (!wanted) continue; // an empty name, which the tool doesn't take
+		const needed = alsoNeeded(after.plan, key, today, data);
+		if (was && (quantity === null || sameQuantity(was, wanted))) {
+			lines.push(`Already on the list: ${describeLine(was)}${needed}`);
+			continue;
+		}
+		const more: Edit[] = [
+			...(was ? [{ do: "remove", ids: there.map(({ id }) => id) } as const] : []),
+			{ do: "addExtra", id: newId(), item },
+		];
+		edits.push(...more);
+		after = more.reduce(applyEdit, after);
+		const before = was ? ` (was ${formatLineQuantity(was) || "without a quantity"})` : "";
+		lines.push(`${was ? "Changed" : "Added"}: ${describeLine(wanted)}${before}${needed}`);
+	}
+	return said(lines.join("\n"), edits);
+}
+
+function removeGrocery(name: string, { plan }: Shared, today: IsoDate, data: Data): Planned {
+	const key = lineKey({ kind: "custom", name, quantity: null }, data.dictionary);
+	const there = extrasOn(plan, key, data);
+	const line = lineOf(there, today, data);
+	if (line)
+		return said(`Removed: ${describeLine(line)}${alsoNeeded(plan, key, today, data)}`, [
+			{ do: "remove", ids: there.map(({ id }) => id) },
+		]);
+
+	const needs = mealNeeds(plan, {}, today, data);
+	const meals = plannedDates(plan).flatMap((date) =>
+		day(plan, date).flatMap((meal) => {
+			const need = needs.get(meal.id)?.find(({ own }) => own.key === key);
+			return need ? [`- ${describeLine(need.own)} for ${mealLine(meal, date, data)}`] : [];
+		}),
+	);
+	if (meals.length > 0)
+		return refused(
+			[
+				"Nothing was removed: it is on the list only because the plan needs it.",
+				...meals,
+				"An extra on a day goes with remove_meal. An ingredient of a meal is left out, or marked as at home, in the app.",
+			].join("\n"),
+		);
+	const loose = [...linesByKey({ dates: {}, extras: plan.extras }, today, today, data).values()];
+	const have = loose.length > 0 ? loose.map(({ name }) => name).join(", ") : "nothing";
+	return said(`Nothing to remove: "${name}" is not on the list. For no day there is: ${have}.`);
+}
+
+/** The items for no day that are on this line of the list. */
+const extrasOn = (plan: Plan, key: string, data: Data): ExtraEntry[] =>
+	plan.extras.filter(({ item }) => lineKey(item, data.dictionary) === key);
+
+/** They as one line, if there are any. */
+const lineOf = (extras: ExtraEntry[], today: IsoDate, data: Data): GroceryLine | undefined =>
+	[...linesByKey({ dates: {}, extras }, today, today, data).values()][0];
+
+/** Whether two lines ask for as much, however it was written: 1 l is 1000 ml. */
+const sameQuantity = (a: GroceryLine, b: GroceryLine) =>
+	JSON.stringify(quantitiesOf(a)) === JSON.stringify(quantitiesOf(b));
+
+/** What the plan needs of the same thing, bought or not: that is on the list besides. */
+function alsoNeeded(plan: Plan, key: string, today: IsoDate, data: Data): string {
+	const days = linesByKey({ ...plan, extras: [] }, today, rangeEnd("all", plan, today), data);
+	const line = days.get(key);
+	return line ? ` · the plan needs it too: ${describeLine(line)}` : "";
 }
 
 /** "Lasagna, serves 6 · Tue 29 Dec 2026 (2026-12-29) · id 3f9a". */
-const line = (meal: MealEntry, date: IsoDate, data: Data) =>
+const mealLine = (meal: MealEntry, date: IsoDate, data: Data) =>
 	`${nameMeal(meal, data)} · ${formatFullDate(date)} · id ${meal.id}`;
 
 const sameRecipe = (plan: Plan, date: IsoDate, recipe: string) =>

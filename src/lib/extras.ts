@@ -29,6 +29,11 @@ function unglue(token: string): string[] {
 	return m?.[1] && m[2] && parseUnit(m[2]) !== null ? [m[1], m[2]] : [token];
 }
 
+/** A quantity given by itself, as `parseExtra` leaves one: "500g" is "500 g". `null` when there is none. */
+export function readQuantity(text: string | undefined): string | null {
+	return (text ?? "").trim().split(/\s+/).filter(Boolean).flatMap(unglue).join(" ") || null;
+}
+
 /**
  * Split "milk 1 l" into `milk` and "1 l". The first number starts the
  * quantity; the token after it joins the quantity unless that would leave no
