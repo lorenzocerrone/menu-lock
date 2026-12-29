@@ -65,6 +65,7 @@ const env: Env = {
 			recipes: async () => NO_OWN,
 			look: () => Promise.reject(new Error("not in these tests")),
 			change: () => Promise.reject(new Error("not in these tests")),
+			cook: () => Promise.reject(new Error("not in these tests")),
 			versions: () => Promise.reject(new Error("not in these tests")),
 			changeRecipe: () => Promise.reject(new Error("not in these tests")),
 		}),

@@ -496,6 +496,14 @@ export function formatClock(ms: number): string {
 	return `${ms <= -1000 ? "+" : ""}${h > 0 ? `${h}:${two(m)}` : m}:${two(s)}`;
 }
 
+/** A length of time to be read aloud: "3 min 40 s", "1 h 20 min". */
+export function formatSpokenTime(ms: number): string {
+	const seconds = Math.round(ms / 1000);
+	const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+	const parts = h > 0 ? [`${h} h`, m > 0 && `${m} min`] : [m > 0 && `${m} min`, s > 0 && `${s} s`];
+	return parts.filter(Boolean).join(" ") || "0 s";
+}
+
 /** The button that starts a timer: "Start 18:00". */
 export function formatStartTimer(minutes: number): string {
 	return `Start ${formatClock(minutes * 60_000)}`;

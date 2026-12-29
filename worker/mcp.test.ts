@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DATA } from "../src/dataset";
+import { planCooking } from "../src/lib/cookingTools";
 import type { Edit } from "../src/lib/edits";
 import { applyEdit, type Shared } from "../src/lib/edits";
 import { NO_OWN, type Own, withOwn } from "../src/lib/own";
@@ -61,6 +62,12 @@ const tools: HouseholdTools = {
 			withOwn(DATA, own).data,
 			() => "new",
 		);
+		plan(...edits);
+		return answer;
+	},
+	cook: async (wish, today) => {
+		const at = { today, now: Date.now(), data: withOwn(DATA, own).data };
+		const { edits, ...answer } = planCooking(wish, household.shared, at, () => "new");
 		plan(...edits);
 		return answer;
 	},
@@ -260,12 +267,28 @@ describe("the MCP address", () => {
 			["remove_meal", false, true, true],
 			["add_groceries", false, true, true],
 			["remove_grocery", false, true, true],
+			["get_cooking", true, false, undefined],
+			["start_cooking", false, true, true],
+			["go_to_step", false, false, true],
+			["set_timer", false, false, true],
+			["stop_timer", false, true, true],
+			["finish_cooking", false, true, true],
 		]);
 		for (const { title, description, inputSchema } of tools) {
 			expect(title && description).toBeTruthy();
 			expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
 		}
 		expect(tools[2].inputSchema.properties.tags.items.enum).toContain("quick");
+	});
+
+	it("cooks a recipe step by step", async () => {
+		expect((await use("start_cooking", { recipe: "lasagna" })).text).toContain("oven 180 °C");
+		expect((await use("go_to_step", { step: 5 })).text).toContain("Step 5 of 12 · Ragù");
+		expect((await use("set_timer")).text).toMatch(/^Started: Ragù\. Timers: Ragù, 1 h 30 min left/);
+		expect((await use("get_cooking", { all_steps: true })).text).toContain("Step 12 of 12");
+		expect(await use("set_timer", { minutes: 0 })).toMatchObject({ isError: true });
+		expect((await use("stop_timer", { name: "Ragù" })).text).toContain("No timers.");
+		expect((await use("finish_cooking")).text).toContain("Finished: Lasagna");
 	});
 
 	it("tells Claude when to ask before it removes something", async () => {
