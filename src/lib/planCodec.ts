@@ -33,9 +33,9 @@ import { resolveUnit, toShopping } from "./units";
 /** A change to one ingredient of a planned recipe: the first field says which kind. */
 type WireChange =
 	| { skip: string }
-	| { swap: string; for: string; amount?: number; unit?: string }
-	| { set: string; amount?: number; unit?: string }
-	| { add: string; amount?: number; unit?: string }
+	| { swap: string; for: string; amount?: number; unit?: string; servings?: number }
+	| { set: string; amount?: number; unit?: string; servings?: number }
+	| { add: string; amount?: number; unit?: string; servings?: number }
 	/** Freely typed, not in the dictionary: the name and the quantity as written. */
 	| { swap: string; name: string; quantity: string | null }
 	| { addName: string; quantity: string | null };
@@ -78,6 +78,7 @@ const wireChange = z.looseObject({
 	quantity: z.string().nullish().catch(undefined),
 	amount: z.number().positive().nullish().catch(undefined),
 	unit: z.string().nullish().catch(undefined),
+	servings: z.number().int().min(1).nullish().catch(undefined),
 });
 
 const wireExtra = z.looseObject({
@@ -113,10 +114,11 @@ function writeChange(change: MealChange): WireChange {
 	if (change.kind === "swapFree")
 		return { swap: change.key, name: change.name, quantity: change.quantity };
 	if (change.kind === "addFree") return { addName: change.name, quantity: change.quantity };
-	const quantity: { amount?: number; unit?: string } = {};
+	const quantity: { amount?: number; unit?: string; servings?: number } = {};
 	if (change.kind !== "skip") {
 		if (change.amount !== undefined) quantity.amount = change.amount;
 		if (change.unit !== undefined) quantity.unit = change.unit;
+		if (change.servings !== undefined) quantity.servings = change.servings;
 	}
 	switch (change.kind) {
 		case "skip":
@@ -171,10 +173,11 @@ function readChange(raw: unknown, dictionary: Dictionary): MealChange | null {
 	const parsed = wireChange.safeParse(raw);
 	if (!parsed.success) return null;
 	const c = parsed.data;
-	const quantity: { amount?: number; unit?: string } = {};
+	const quantity: { amount?: number; unit?: string; servings?: number } = {};
 	if (c.amount != null) quantity.amount = c.amount;
 	const unit = c.unit?.trim();
 	if (unit) quantity.unit = unit;
+	if (c.servings != null) quantity.servings = c.servings;
 	const known = (key: string | undefined): key is string =>
 		key !== undefined && dictionary.entries.has(key);
 	const name = (c.addName ?? c.name)?.trim();

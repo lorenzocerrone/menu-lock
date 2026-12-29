@@ -4,8 +4,15 @@
  * The changes live on the meal in the plan, so the grocery list follows them
  * and everyone in the household sees them.
  */
-import { type Dictionary, makeLine, normalizeName, type Recipe, type RecipeLine } from "./data";
-import type { MealChange } from "./plan";
+import {
+	type Data,
+	type Dictionary,
+	makeLine,
+	normalizeName,
+	type Recipe,
+	type RecipeLine,
+} from "./data";
+import { isItem, type MealChange, type Plan } from "./plan";
 
 /** A line of a planned meal, with what was changed about it, if anything. */
 export type PlannedLine = RecipeLine & {
@@ -83,6 +90,45 @@ function carryOver(
 	return makeLine(dictionary, to, amount, unit, servings, keep);
 }
 
+/** The amount a change asks for, for the recipe's servings as they are now. */
+function amountFor(
+	{ amount, servings }: { amount?: number; servings?: number },
+	recipe: Recipe,
+): number | undefined {
+	if (amount === undefined || servings === undefined || servings === recipe.servings) return amount;
+	return (amount * recipe.servings) / servings;
+}
+
+/** The change, saying how many its amount is for: `servings`, unless it says so already. */
+export function withServings(change: MealChange, servings: number): MealChange {
+	return "amount" in change && change.amount !== undefined && change.servings === undefined
+		? { ...change, servings }
+		: change;
+}
+
+/**
+ * The plan with every amount set by hand saying how many it is for. Those that don't
+ * yet are from an older app, and are for the recipe as it is now. The same plan when
+ * all do.
+ */
+export function withAllServings(plan: Plan, data: Data): Plan {
+	let changed = false;
+	const dates = Object.fromEntries(
+		Object.entries(plan.dates).map(([date, meals]) => [
+			date,
+			meals.map((meal) => {
+				const recipe = isItem(meal) ? undefined : data.recipeById.get(meal.recipe);
+				if (isItem(meal) || !meal.changes || !recipe) return meal;
+				const changes = meal.changes.map((change) => withServings(change, recipe.servings));
+				if (changes.every((change, i) => change === meal.changes?.[i])) return meal;
+				changed = true;
+				return { ...meal, changes };
+			}),
+		]),
+	);
+	return changed ? { ...plan, dates } : plan;
+}
+
 /**
  * The meal's ingredient lines after its changes, and the recipe lines it
  * leaves out. A change that names an ingredient the recipe or the dictionary
@@ -111,7 +157,7 @@ export function applyChanges(
 			const made = makeLine(
 				dictionary,
 				line.key,
-				change.amount,
+				amountFor(change, recipe),
 				change.unit,
 				recipe.servings,
 				keep,
@@ -122,7 +168,14 @@ export function applyChanges(
 			const made =
 				change.amount === undefined
 					? carryOver(dictionary, line, change.for, recipe.servings, keep)
-					: makeLine(dictionary, change.for, change.amount, change.unit, recipe.servings, keep);
+					: makeLine(
+							dictionary,
+							change.for,
+							amountFor(change, recipe),
+							change.unit,
+							recipe.servings,
+							keep,
+						);
 			lines.push(
 				made ? { ...made, change: "swap", instead: { key: line.key, name: line.name } } : line,
 			);
@@ -138,7 +191,13 @@ export function applyChanges(
 		if (change.kind === "addFree") {
 			lines.push({ ...freeLine(change.name, change.quantity), change: "add" });
 		} else if (change.kind === "add") {
-			const made = makeLine(dictionary, change.key, change.amount, change.unit, recipe.servings);
+			const made = makeLine(
+				dictionary,
+				change.key,
+				amountFor(change, recipe),
+				change.unit,
+				recipe.servings,
+			);
 			if (made) lines.push({ ...made, change: "add" });
 		}
 	}

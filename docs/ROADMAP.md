@@ -412,7 +412,7 @@ ingredient. The checks and the steps of the `add-recipe` skill are the model for
 - **Own ingredients** are saved only together with a recipe that uses them, and never change. A
   mistake in one: Claude adds a corrected one and changes the recipe to use it.
 - **When a recipe's servings change for good**, the amounts set by hand on planned meals are
-  converted in the same step (issue #44; the same through a commit stays open there).
+  converted in the same step (issue #44; since then the amounts also stay right when a commit changes them).
 - **A shared recipe the household never changed can be hidden too.**
 - **An ingredient for one meal only** is changed in the app, as now. Claude says so, so that it
   doesn't change the recipe for good instead.

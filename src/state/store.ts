@@ -9,6 +9,7 @@
  * nothing the other phone did meanwhile is lost. Sending is in sync.ts.
  */
 import { createStore } from "zustand/vanilla";
+import { withServings } from "../lib/changes";
 import type { Data } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
 import type { Edit, Shared } from "../lib/edits";
@@ -207,7 +208,16 @@ export function createAppStore(
 			},
 			addItem: (date, item, buy) => edit({ do: "addItem", id: newId(), date, item, buy }),
 			setItem: (id, change) => edit({ do: "setItem", id, ...change }),
-			changeMeal: (id, change) => edit({ do: "changeMeal", id, change }),
+			changeMeal: (id, change) => {
+				const { plan, data } = get();
+				const meal = findMeal(plan, id)?.meal;
+				const recipe = meal && !isItem(meal) ? data.recipeById.get(meal.recipe) : undefined;
+				edit({
+					do: "changeMeal",
+					id,
+					change: recipe ? withServings(change, recipe.servings) : change,
+				});
+			},
 			resetChange: (id, key) => edit({ do: "resetChange", id, key }),
 			removeMeal: (id) => edit({ do: "remove", ids: [id] }),
 			moveMeal: (id, date, index) =>

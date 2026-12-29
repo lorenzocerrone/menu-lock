@@ -179,6 +179,24 @@ describe("applyChanges", () => {
 		).toEqual(recipe.lines.map((l) => [l.key, l.amount, l.unit, l.perServing, null]));
 	});
 
+	it("reads an amount for as many as it was set for, whatever the recipe serves now (#44)", () => {
+		// Set when the soup served 4; it serves 2 now.
+		expect(
+			brief(
+				{ kind: "set", key: "garlic", amount: 8, unit: "cloves", servings: 4 },
+				{ kind: "swap", key: "scallion", for: "onion", amount: 100, unit: "g", servings: 4 },
+				{ kind: "add", key: "milk", amount: 200, unit: "ml", servings: 4 },
+				{ kind: "set", key: "olive_oil", amount: 1, unit: "tbsp", servings: 2 },
+			).map(([key, amount]) => [key, amount]),
+		).toEqual([
+			["onion", 50],
+			["garlic", 4],
+			["olive_oil", 1],
+			["salt", null],
+			["milk", 100],
+		]);
+	});
+
 	it("combines several changes", () => {
 		expect(
 			brief(

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Edit, Shared } from "./edits";
 import { fixtureData, recipeFile } from "./fixtures";
+import { aggregate, allLines } from "./grocery";
 import {
 	applyBatch,
 	batchSchema,
@@ -8,6 +9,7 @@ import {
 	passed,
 	phoneDay,
 	rebuild,
+	settle,
 	withoutTickedExtras,
 } from "./household";
 import { EMPTY_PLAN } from "./plan";
@@ -170,6 +172,39 @@ it("goes by the phone's date, unless its clock is wrong", () => {
 	expect(phoneDay(TUE, MON)).toBe(TUE);
 	expect(phoneDay("2027-10-26", MON)).toBe(MON);
 	expect(phoneDay("2020-01-01", MON)).toBe(MON);
+});
+
+describe("a recipe that serves another number after an update of the app (#44)", () => {
+	const now = fixtureData([recipeFile("dal", 2, [{ ingredient: "onion", amount: 1 }])]);
+	const add: Edit = { do: "addMeal", id: "a", date: SUN, recipe: "dal", servings: 4 };
+	const three = { kind: "set", key: "onion", amount: 3 } as const;
+	/** What the meal for 4 needs: 3 onions of 150 g. */
+	const needs = (shared: Shared) =>
+		allLines(aggregate(shared.plan, SUN, SUN, now)).map((line) => line.amount);
+
+	it("leaves the amounts set by hand as they were", () => {
+		// As an older app sends it: without how many it is for. The recipe served 4.
+		const before = send(nothing, SUN, add, { do: "changeMeal", id: "a", change: three });
+		expect(before.plan.dates[SUN]).toMatchObject([{ changes: [{ ...three, servings: 4 }] }]);
+		expect(needs(before)).toEqual([450]);
+		const after = applyBatch(before, { id: "c", edits: [dal("b", TUE)] }, SUN, now);
+		expect(needs(after)).toEqual([450]);
+	});
+
+	it("understands an amount set offline, before the update", () => {
+		const change = { ...three, servings: 4 };
+		const batch = batchSchema.parse({
+			id: "late",
+			today: SUN,
+			edits: [add, { do: "changeMeal", id: "a", change }],
+		});
+		expect(needs(applyBatch(nothing, batch, SUN, now))).toEqual([450]);
+	});
+
+	it("changes nothing in a plan where every amount says how many it is for", () => {
+		const settled = send(nothing, SUN, add, { do: "changeMeal", id: "a", change: three });
+		expect(settle(settled, SUN, now)).toBe(settled);
+	});
 });
 
 describe("a plan from before it was shared", () => {
