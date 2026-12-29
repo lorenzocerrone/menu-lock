@@ -15,19 +15,19 @@ the rest waits until a later step needs it. A, B, C, P, E and the names of D are
 **Now: G**, its open questions first; then M, then F (the user, 2026-12-29). Several households
 wait until someone wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
-| Step                  | What it adds                                                    | Done when                                                               |
-| --------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| S. Safety             | Late changes count; damaged data and migrations are handled     | The simulation passes over midnight, and a damaged state repairs itself |
-| A. Meal history       | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
-| B. Can Claude connect | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
-| C. One app            | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
-| P. Planning by Claude | Tools to read the week, find recipes and change the plan        | "Add some meals for today", said to Claude, shows on both phones        |
-| D. Households         | People, each in one household                                   | Two households see different plans; a stranger sees nothing             |
-| E. Household recipes  | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
+| Step                   | What it adds                                                    | Done when                                                               |
+| ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| S. Safety              | Late changes count; damaged data and migrations are handled     | The simulation passes over midnight, and a damaged state repairs itself |
+| A. Meal history        | A record of what was cooked                                     | A meal whose day has passed is in the history                           |
+| B. Can Claude connect  | A trial: one harmless tool behind the login                     | The Claude app on a phone uses it, signed in as the user                |
+| C. One app             | Opens on the plan; the three screens refer to each other        | From any meal, its recipe and what is left to buy are a tap away        |
+| P. Planning by Claude  | Tools to read the week, find recipes and change the plan        | "Add some meals for today", said to Claude, shows on both phones        |
+| D. Households          | People, each in one household                                   | Two households see different plans; a stranger sees nothing             |
+| E. Household recipes   | Own recipes and versions, edited through Claude, with a history | Claude's edit shows on both phones, says who made it, and can be undone |
 | G. Groceries by Claude | Tools to read the grocery list, and to add and remove items     | "Put milk on the list", said to Claude, shows on both phones            |
-| M. One meal by Claude | A tool to change an ingredient in one planned meal              | "No onion on Thursday" changes that meal, and not the recipe            |
-| F. Likes and sorting  | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
-| Later                 | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
+| M. One meal by Claude  | A tool to change an ingredient in one planned meal              | "No onion on Thursday" changes that meal, and not the recipe            |
+| F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
+| Later                  | Buying suggestions, prices and receipts, spending, cooking mode |                                                                         |
 
 S came first because the steps after it store more, and can lose more; the user then found
 the rest of it not essential for now (2026-12-27). A is next because it
