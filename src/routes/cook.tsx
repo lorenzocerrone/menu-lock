@@ -193,7 +193,7 @@ function CookingScreen({ cooking, view }: { cooking: Cooking; view: CookingView 
 
 	const last = recipe.steps.length;
 	const step = recipe.steps[number - 1];
-	const name = step ? timerName(step, number) : "";
+	const name = step ? timerName(recipe.steps, number) : "";
 	const done = timers.filter((timer) => isDone(timer, now));
 	const going = timers.filter((timer) => !isDone(timer, now));
 	const running = going.some((timer) => timer.name === name);

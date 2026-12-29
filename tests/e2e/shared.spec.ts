@@ -255,5 +255,5 @@ test("what is cooked on one phone is followed on the other, also after a break",
 	await expect(b.page.getByText("Step 1 of 12 · Ragù")).toBeVisible();
 	await a.restore();
 	await expect(b.page.getByText("Step 2 of 12 · Ragù")).toBeVisible();
-	await expect(b.page.getByRole("list", { name: "Timers" })).toContainText("Step 2");
+	await expect(b.page.getByRole("list", { name: "Timers" })).toContainText("Soften the vegetables");
 });

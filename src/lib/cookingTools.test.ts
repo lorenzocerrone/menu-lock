@@ -136,9 +136,9 @@ describe("cooking with an AI app", () => {
 		k.ask({ do: "setTimer", name: "Pasta", minutes: 9 });
 		k.at.now += 6 * MIN;
 		expect(k.see()).toContain(
-			"Timers: Soup, 11 min 30 s left; Step 1 is done, 1 min ago; Pasta, 3 min left",
+			"Timers: Soup, 11 min 30 s left; Fry is done, 1 min ago; Pasta, 3 min left",
 		);
-		expect(k.ask({ do: "stopTimer", name: "STEP 1" }).text).toContain("Stopped: Step 1.");
+		expect(k.ask({ do: "stopTimer", name: "STEP 1" }).text).toContain("Stopped: Fry.");
 		expect(k.ask({ do: "stopTimer", name: "Step 1" })).toMatchObject({ edits: 0 });
 	});
 
@@ -151,7 +151,7 @@ describe("cooking with an AI app", () => {
 		expect(early.text).toContain("step 2 needs step 1 first, and the cooking is at step 1");
 		k.ask({ do: "setTimer" });
 		expect(k.ask({ do: "goTo", step: 2 }).text).toContain(
-			"Waits for Step 1: not to be started before.",
+			"Waits for: Fry. Not to be started before.",
 		);
 		expect(k.ask({ do: "setTimer" })).toMatchObject({ edits: 0, failed: true });
 		k.ask({ do: "stopTimer", name: "Step 1" });

@@ -112,11 +112,11 @@ test("a step's timer waits for the steps it needs, and for no others", async ({ 
 	await go(/Warm the milk/); // the béchamel can overlap the ragù
 	await page.getByRole("button", { name: "Start 5:00" }).click();
 	await go(/melt the butter/);
-	await expect(page.getByText("Waits for Step 6", { exact: true })).toBeVisible();
+	await expect(page.getByText("Waits for: Warm the milk", { exact: true })).toBeVisible();
 	await expect(page.getByRole("button", { name: /^Start/ })).toHaveCount(0);
 	await go(/^10 ?Layer/);
-	await expect(page.getByText("Waits for Ragù and Step 6")).toBeVisible();
+	await expect(page.getByText("Waits for: Ragù, Warm the milk")).toBeVisible();
 	await go(/melt the butter/);
-	await page.getByRole("button", { name: "Step 6: stop the timer" }).click();
+	await page.getByRole("button", { name: "Warm the milk: stop the timer" }).click();
 	await expect(page.getByRole("button", { name: "Start 3:00" })).toBeVisible();
 });

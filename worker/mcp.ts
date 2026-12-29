@@ -580,7 +580,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 					.max(60)
 					.optional()
 					.describe(
-						'Which one, such as "Rice"; the current step\'s if absent. A new name makes a new timer',
+						'Which one, such as "Rice" or "step 6"; the current step\'s if absent. A new name makes a new timer',
 					),
 				minutes: z
 					.number()
