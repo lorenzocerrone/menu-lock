@@ -42,6 +42,13 @@ stored; `worker/household.ts` keeps the rest.
   too strict. If the stored data itself is broken, it takes a hand: the dashboard, or a restore point,
   which only code can bring back.
 
+## Cooking mode is step K (2026-12-29)
+
+Off hold, after M and before F (the user, from a mock-up). Nothing is built. The app is on a tablet or a
+computer and Claude on the phone; one step fills the screen; one dish at a time, with room for more later;
+timers never start by themselves and change with a tap. [`ROADMAP.md`](ROADMAP.md), step K, has the rest,
+and what is only proposed.
+
 ## Roadmap step M: one meal by Claude (2026-12-29)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided. `src/lib/mealChanges.ts` turns what Claude asks
