@@ -50,6 +50,7 @@ const person = (id: string, household = "home") => ({
 const list = (...people: object[]) => JSON.stringify({ people });
 
 let reached = 0;
+let stopped: () => Promise<string | null> = async () => null;
 /** Which household was asked, and for whom. */
 let asked: (string | null)[] = [];
 const env: Env = {
@@ -60,6 +61,7 @@ const env: Env = {
 				asked = [household, request.headers.get(PERSON)];
 				return new Response("the plan");
 			},
+			stopped: () => stopped(),
 			recipes: async () => NO_OWN,
 			look: () => Promise.reject(new Error("not in these tests")),
 			change: () => Promise.reject(new Error("not in these tests")),
@@ -175,6 +177,15 @@ describe("the server", () => {
 		expect(asked).toEqual(["home", "zoe"]);
 		const me = await answer(await token(), "me");
 		expect([me.status, await me.json()]).toEqual([200, { id: "ada", name: "ada the cook" }]);
+	});
+
+	it("tells the app when the shared plan can't be read, and does without a household that can't say", async () => {
+		const me = async () => (await answer(await token(), "me")).json();
+		stopped = async () => "Not right now";
+		expect(await me()).toEqual({ id: "ada", name: "ada the cook", stopped: "Not right now" });
+		stopped = () => Promise.reject(new Error("no such method"));
+		expect(await me()).toEqual({ id: "ada", name: "ada the cook" });
+		stopped = async () => null;
 	});
 
 	it("gives nothing to someone who isn't on the list, and says why", async () => {

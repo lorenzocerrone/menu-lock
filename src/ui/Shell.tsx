@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import type { ReactNode } from "react";
 import { formatOffline } from "../lib/format";
 import { useApp, useGrocery } from "../state/app";
-import { SIGN_IN, SIGN_OUT, useRefused, useSignedOut } from "../state/session";
+import { SIGN_IN, SIGN_OUT, useRefused, useSignedOut, useStopped } from "../state/session";
 import { PREVIEW } from "../state/storage";
 import { useOffline } from "../state/sync";
 import { spring } from "./motion";
@@ -26,6 +26,8 @@ export function Shell({ children }: { children?: ReactNode }) {
 	const { left } = useGrocery();
 	const signedOut = useSignedOut();
 	const refused = useRefused();
+	const stopped = useStopped();
+	const notice = refused ?? stopped;
 	const offline = useOffline();
 	const waiting = useApp((s) => s.waiting.length);
 	// A recipe is read without the tabs: its "Add to week" button takes their place.
@@ -48,22 +50,33 @@ export function Shell({ children }: { children?: ReactNode }) {
 						>
 							Sign in again
 						</a>
-					) : offline && !refused ? (
+					) : offline && !notice ? (
 						<span role="status" className="ml-auto font-mono text-muted text-xs">
 							{formatOffline(waiting)}
 						</span>
 					) : null}
 				</header>
-				{refused && !signedOut ? (
+				{notice && !signedOut ? (
 					<div
 						role="alert"
 						className="mt-3 rounded-card border border-rule-soft bg-inset px-4 pt-3 font-mono text-sm shadow-card"
 					>
-						<p className="[overflow-wrap:anywhere]">{refused}</p>
-						<p className="mt-2 text-muted">What you change here stays on this phone.</p>
-						<a href={SIGN_OUT} className="inline-flex min-h-11 items-center text-sienna underline">
-							Use another address
-						</a>
+						<p className="[overflow-wrap:anywhere]">{notice}</p>
+						{refused ? (
+							<>
+								<p className="mt-2 text-muted">What you change here stays on this phone.</p>
+								<a
+									href={SIGN_OUT}
+									className="inline-flex min-h-11 items-center text-sienna underline"
+								>
+									Use another address
+								</a>
+							</>
+						) : (
+							<p className="mt-2 mb-3 text-muted">
+								What you change here stays on this phone until it can.
+							</p>
+						)}
 					</div>
 				) : null}
 

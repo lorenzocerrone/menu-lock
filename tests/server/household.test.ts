@@ -523,6 +523,122 @@ it("adds a recipe with a new ingredient once, and has both after a restart", asy
 	expect(await use("search_recipes")).not.toContain("Cowboy");
 });
 
+/** Changes the stored data while the server is stopped, and starts it again. */
+async function meddle<T>(work: (db: DatabaseSync) => T): Promise<T> {
+	await stop();
+	const found: T[] = [];
+	for (const file of globSync(join(data, "**/*.sqlite"))) {
+		if (file.includes("metadata")) continue;
+		const db = new DatabaseSync(file);
+		if (db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'state'").get()) found.push(work(db));
+		db.close();
+	}
+	expect(found).toHaveLength(1);
+	await start();
+	return found[0] as T;
+}
+type Row = { shape: number; rev: number; json: string };
+const stateOf = (db: DatabaseSync) => db.prepare("SELECT shape, rev, json FROM state").get() as Row;
+
+it("leaves out only what can't be read, and sets the original aside with the next change", async () => {
+	const before = await (await fetch(`${HTTP}/api/household`)).json();
+	const cookedBefore = await cooked();
+	const boughtBefore = await history();
+	const date = addDays(today, 4);
+	const damaged = await meddle((db) => {
+		const state = JSON.parse(stateOf(db).json);
+		state.plan.dates[date] = [
+			{ id: "fine", recipe: "carbonara", servings: 2 },
+			{ id: "odd", recipe: "tiramisu", servings: "many" },
+			{ id: 5, recipe: "lasagna" },
+		];
+		state.plan.extras.push({ id: "hologram", item: { kind: "hologram", name: "Lamp" } });
+		state.ticks.milk = "yes";
+		const json = JSON.stringify(state);
+		db.prepare("UPDATE state SET json = ?").run(json);
+		db.exec("INSERT INTO meals VALUES ('bad', '2026-01-01', '{ broken')");
+		db.exec("INSERT INTO purchases VALUES ('bad', '2026-01-01', '{}')");
+		return json;
+	});
+
+	const a = await phone();
+	const state = await a.next();
+	expect(state.rev).toBe(before.rev);
+	expect(state.plan.dates[date]).toEqual([
+		{ id: "fine", recipe: "carbonara", servings: 2 },
+		{ id: "odd", recipe: "tiramisu" },
+	]);
+	expect(extras(state)).toEqual(extras(before));
+	expect(state.ticks).toEqual(before.ticks);
+	expect(await history()).toEqual(boughtBefore);
+	expect(await cooked()).toEqual(cookedBefore);
+	const told =
+		/left out: the servings of Tiramisù on .*; Lasagna on .*; Lamp on the grocery list; that .* was ticked off\./;
+	expect(await use("get_week")).toMatch(told);
+
+	a.send("carry-on", add("after-damage"));
+	expect((await a.next()).rev).toBe(before.rev + 1);
+	expect(await use("get_groceries")).toMatch(told);
+	a.send("carry-on-2", { do: "remove", ids: ["after-damage", "fine", "odd"] });
+	await a.next();
+
+	const aside = await meddle((db) => {
+		const rows = db.prepare("SELECT rev, json FROM set_aside").all();
+		// Three weeks later nobody needs to hear of it; after three months it goes.
+		db.prepare("UPDATE set_aside SET at = ?").run(Date.now() - 21 * 86_400_000);
+		return rows;
+	});
+	expect(aside).toEqual([{ rev: before.rev, json: damaged }]); // once, as it was
+	expect(await use("get_week")).not.toContain("left out");
+	const late = await meddle((db) => {
+		db.prepare("UPDATE set_aside SET at = ?").run(Date.now() - 91 * 86_400_000);
+		const plan = db.prepare("EXPLAIN QUERY PLAN DELETE FROM batches WHERE at < 1").all();
+		return JSON.stringify(plan);
+	});
+	expect(late).toContain("batches_at");
+	const b = await phone();
+	await b.next();
+	b.send("much-later", { do: "remove", ids: ["nothing"] });
+	await b.next();
+	expect(await meddle((db) => db.prepare("SELECT 1 FROM set_aside").all())).toEqual([]);
+}, 120_000);
+
+it("leaves alone what is from a newer version or can't be read at all, and carries on after", async () => {
+	const good = await meddle(stateOf);
+	const before = await (await fetch(`${HTTP}/api/household`)).json();
+	for (const bad of [
+		{ ...good, shape: 3 },
+		{ ...good, json: "{ broken" },
+		{ ...good, json: '{"plan":{"dates":{},"extras":[{"id":"x"}]},"ticks":{}}' },
+	]) {
+		const put =
+			({ shape, json }: Row) =>
+			(db: DatabaseSync) =>
+				db.prepare("UPDATE state SET shape = ?, json = ?").run(shape, json);
+		await meddle(put(bad));
+		// Any phone, also one with an older app, takes this for no connection and keeps all it has.
+		await expect(phone()).rejects.toThrow("refused");
+		for (const path of ["household", "history"])
+			expect((await fetch(`${HTTP}/api/${path}`)).status).toBe(503);
+		expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({
+			id: "ada",
+			name: "Ada",
+			stopped: expect.stringContaining("can't be read"),
+		});
+		for (const said of [
+			await use("get_week"),
+			await use("add_meals", carbonara("today")),
+			await use("hide_recipe", { recipe: "carbonara" }),
+		])
+			expect(said).toContain("Nothing was read or changed");
+		expect(await meddle(stateOf)).toEqual(bad);
+		await meddle(put(good));
+		expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(before);
+		const a = await phone();
+		expect((await a.next()).rev).toBe(before.rev);
+	}
+}, 240_000);
+
 it("gives nothing to someone who isn't on the list, or when the list is missing or wrong", async () => {
 	const stored = await (await fetch(`${HTTP}/api/household`)).json();
 	const ada = { id: "ada", name: "Ada", emails: ["ada@example.com"], household: "home" };

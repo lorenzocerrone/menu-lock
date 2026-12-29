@@ -8,7 +8,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { chromium } from "@playwright/test";
 import { preview } from "vite";
-import { formatNotListed } from "../src/lib/format";
+import { formatNotListed, STOPPED } from "../src/lib/format";
 
 /** `days` from today, as YYYY-MM-DD. */
 function iso(days: number): string {
@@ -91,12 +91,13 @@ const CHANGES = [
 	},
 ];
 
-/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. */
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
 	{ name: "planner-empty", hash: "#/" },
 	{ name: "planner-refused", hash: "#/", refused: true },
+	{ name: "planner-stopped", hash: "#/", plan: true, stopped: true },
 	{ name: "recipes", hash: "#/recipes", plan: true },
 	{ name: "planner-picker", hash: "#/", plan: true, open: /^Add a meal on/ },
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
@@ -153,6 +154,8 @@ try {
 							json: { refused: formatNotListed("eve@example.com", "unlisted", []) },
 						}),
 					);
+				if ("stopped" in screen)
+					await page.route("**/api/me", (route) => route.fulfill({ json: { stopped: STOPPED } }));
 				await page.goto(origin + screen.hash);
 				await page.evaluate(async () => {
 					await document.fonts.ready;
