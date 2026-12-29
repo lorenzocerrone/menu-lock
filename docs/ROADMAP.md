@@ -518,6 +518,10 @@ Designed with the user on 2026-12-29, not started. The mock-up, which can be cli
 - **One dish at a time.** Several at once is for later, and what is stored must leave room for it.
 - **A timer never starts by itself, and is quick to change**: a minute more or less with one tap, before
   it starts, while it runs and when it is done.
+- **It opens from a "Cook" button on the recipe's page.** Opened from a planned meal, it has that meal's
+  servings and changes.
+- **A forgotten session ends** at the end of the next day, or when another dish is started.
+- **Steps and timers work offline**, like the plan. Claude needs a connection.
 - **It comes after M and before F.**
 
 **Proposed**, in the mock-up or beside it; to confirm when the step starts
@@ -555,10 +559,7 @@ tools; 4. the recipes, a few at a time, with the skill and `add_recipe`.
 
 - Does Claude's voice mode use these tools well enough? Try it first: have it read out a recipe with
   `get_recipe`, step by step.
-- How does it open: from the recipe's page, the planned meal, or both? Do other screens say that
-  something is cooking?
-- When does a forgotten session end?
-- Does it work offline, like the plan?
+- Do other screens say that something is cooking?
 
 ## F. Likes and sorting
 
