@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { askSession } from "./session";
 
-const FINE = { signedOut: false, refused: null };
+const FINE = { signedOut: false, refused: null, stopped: null };
 const answering = (answer: { type?: string; status: number; json?: () => Promise<unknown> }) =>
-	(async () => answer) as unknown as typeof fetch;
+	(async () => ({
+		json: () => Promise.reject(new SyntaxError()),
+		...answer,
+		ok: answer.status === 200,
+	})) as unknown as typeof fetch;
 
 describe("askSession", () => {
 	it("is signed in when the server answers, also when it is too old to know the question", async () => {
@@ -13,12 +17,12 @@ describe("askSession", () => {
 
 	it("is signed out on a 401 or a redirect to the login page", async () => {
 		expect(await askSession(answering({ type: "basic", status: 401 }))).toEqual({
+			...FINE,
 			signedOut: true,
-			refused: null,
 		});
 		expect(await askSession(answering({ type: "opaqueredirect", status: 0 }))).toEqual({
+			...FINE,
 			signedOut: true,
-			refused: null,
 		});
 	});
 
@@ -26,10 +30,18 @@ describe("askSession", () => {
 		const said = (body: unknown) =>
 			answering({ type: "basic", status: 403, json: async () => body });
 		expect(await askSession(said({ refused: "Not on the list" }))).toEqual({
-			signedOut: false,
+			...FINE,
 			refused: "Not on the list",
 		});
 		expect(await askSession(said({}))).toEqual(FINE);
+	});
+
+	it("passes on that the server can't read the plan", async () => {
+		const said = (body: unknown) =>
+			answering({ type: "basic", status: 200, json: async () => body });
+		const stopped = "Not right now";
+		expect(await askSession(said({ id: "ada", stopped }))).toEqual({ ...FINE, stopped });
+		expect(await askSession(said({ id: "ada", name: "Ada" }))).toEqual(FINE);
 	});
 
 	it("can't tell offline", async () => {

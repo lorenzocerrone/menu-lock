@@ -57,6 +57,7 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  needs, ticks, purchases, history, filters, extras, assistant (what an AI app is told),
                  planning (what it may change), mealChanges (one meal's ingredients, for it),
                  people (who belongs to the household),
+                 readShared (what the server stored, leaving out only what can't be read),
                  own (the household's own recipes, laid over the shared ones), recipeChanges (changing
                  one for good, its history, going back),
                  format, stored; fixtures.ts is for tests only
@@ -91,6 +92,10 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - **The app may be in use** (the user, 2026-12-28): a change to an `Edit` or to anything
   stored must still read what is already there (a phone may be offline for days and then
   send edits made by the previous version). Ask if unsure.
+- **Never make a check in `src/lib/edits.ts` stricter**: the server reads what it has stored with them,
+  and leaves out what doesn't pass (the original goes to the table `set_aside`). `SHAPE` in
+  `worker/household.ts` goes up only when an older server would misread the state: that one then stops
+  and lets no phone in. While stopped, never answer a phone: it forgets a change that is "refused".
 - **Emails never go in this public repo**, its tests, pull requests or logs. Who belongs to the
   household is the secret `PEOPLE` in Cloudflare (README); what is stored uses the person's id.
 - **Never remove or rename a shared recipe or ingredient**, or change an ingredient's unit or piece

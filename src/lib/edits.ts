@@ -16,11 +16,14 @@ import {
 	addMeal,
 	type EntryId,
 	type Extra,
+	type ExtraEntry,
 	findMeal,
+	type ItemMeal,
 	isItem,
 	type MealChange,
 	moveMeal,
 	type Plan,
+	type RecipeMeal,
 	removeExtra,
 	removeMeal,
 	setChanges,
@@ -68,6 +71,9 @@ export type Edit =
 /*
  * Edits as they arrive from a phone. Only their shape is checked: a recipe or an
  * ingredient this build doesn't know is kept, as it is in a link.
+ *
+ * What the server has stored is read with these too (readShared.ts), so never make one
+ * stricter: what is there already would be left out.
  */
 const id = z.string().regex(/^[\w-]{1,64}$/);
 const date = z.string().refine(isIsoDate);
@@ -84,7 +90,7 @@ const item = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("catalog"), key, amount, unit }),
 	z.object({ kind: z.literal("custom"), name: text, quantity }),
 ]);
-const change = z.discriminatedUnion("kind", [
+export const changeSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("skip"), key }),
 	z.object({ kind: z.literal("swap"), key, for: key, amount, unit, servings: amountServings }),
 	z.object({ kind: z.literal("set"), key, amount, unit, servings: amountServings }),
@@ -93,6 +99,7 @@ const change = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("addFree"), key, name: text, quantity }),
 ]);
 const quantities = z.record(key, z.number().nonnegative());
+export const ticksSchema = z.record(key, quantities) satisfies z.ZodType<Ticks>;
 const yes = z.literal(true).exactOptional();
 const servings = z.number().int().min(1).max(MAX_SERVINGS);
 
@@ -106,6 +113,16 @@ export const purchaseSchema = z.object({
 	planned: yes,
 	extra: yes,
 }) satisfies z.ZodType<Purchase>;
+
+/** What is planned, as it is stored: on a day, and on none. */
+export const recipeMealSchema = z.object({
+	id,
+	recipe: key,
+	servings: servings.exactOptional(),
+	changes: z.array(changeSchema).exactOptional(),
+}) satisfies z.ZodType<RecipeMeal>;
+export const itemMealSchema = z.object({ id, item, buy: yes }) satisfies z.ZodType<ItemMeal>;
+export const extraSchema = z.object({ id, item }) satisfies z.ZodType<ExtraEntry>;
 
 export const editSchema = z.discriminatedUnion("do", [
 	z.object({
@@ -131,7 +148,7 @@ export const editSchema = z.discriminatedUnion("do", [
 		item: item.exactOptional(),
 		buy: z.boolean().exactOptional(),
 	}),
-	z.object({ do: z.literal("changeMeal"), id, change }),
+	z.object({ do: z.literal("changeMeal"), id, change: changeSchema }),
 	z.object({ do: z.literal("resetChange"), id, key }),
 	z.object({
 		do: z.literal("tick"),

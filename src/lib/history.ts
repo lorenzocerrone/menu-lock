@@ -4,8 +4,9 @@
  * still in the shared plan, where a late change can reach them; older meals are
  * records of their own on the server.
  */
+import { z } from "zod";
 import type { Data } from "./data";
-import type { IsoDate } from "./dates";
+import { type IsoDate, isIsoDate } from "./dates";
 import { day, type EntryId, isItem, type MealChange, type Plan, plannedDates } from "./plan";
 
 /** A recipe cooked, once. */
@@ -20,6 +21,15 @@ export type CookedMeal = {
 	servings: number | null;
 	changes?: MealChange[];
 };
+
+/** Whether a stored record can be used. Its changes are only passed on. */
+export const cookedSchema = z.object({
+	id: z.string(),
+	date: z.string().refine(isIsoDate),
+	recipe: z.string(),
+	title: z.string(),
+	servings: z.number().nullable(),
+});
 
 /** The recipes planned for the days before `before`, in order. */
 export function cookedBefore(plan: Plan, before: IsoDate, data: Data): CookedMeal[] {

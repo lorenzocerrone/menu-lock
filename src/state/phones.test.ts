@@ -10,6 +10,7 @@ import { fixtureData, recipeFile } from "../lib/fixtures";
 import { allLines } from "../lib/grocery";
 import { applyBatch, batchSchema, passed, type ServerMessage } from "../lib/household";
 import { EMPTY_PLAN, entries, type Plan } from "../lib/plan";
+import { readShared } from "../lib/readShared";
 import { decodeStored, encodeStored, NOTHING_STORED } from "../lib/stored";
 import { NO_TICKS } from "../lib/ticks";
 import { type AppStore, createAppStore, groceryList } from "./store";
@@ -57,6 +58,8 @@ function makeServer() {
 			const ids = [...mealIds(next.plan), ...next.plan.extras.map((extra) => extra.id)];
 			expect(new Set(ids).size).toBe(ids.length);
 			json = JSON.stringify(next);
+			// Whatever is stored can be read again, all of it.
+			expect(readShared(json, data)).toEqual({ shared: JSON.parse(json), missing: [] });
 			rev++;
 			seen.add(batch.id);
 		}

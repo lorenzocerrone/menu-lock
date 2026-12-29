@@ -10,10 +10,9 @@ works as `CLAUDE.md` describes; update `CLAUDE.md` in the pull request that chan
 
 Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b). Their
 sections below say how they work. The steps that follow were written the same day, when
-the user stopped to rethink the app around its server. **S is parked**, its first part done:
-the rest waits until a later step needs it. A, B, C, P, E and the names of D are done.
-**Now: G and M**, both built; then the small part of S that is left to do (see there), then F
-(the user, 2026-12-29). Several households wait until someone
+the user stopped to rethink the app around its server. A, B, C, P, E, G, M and the names of D are
+done, and so is what S needed before F; the rest of S is parked until a later step needs it.
+**Now: F** (the user, 2026-12-29). Several households wait until someone
 wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
@@ -74,30 +73,40 @@ account. **Not a product**, and these follow from that:
 
 ## S. Safety
 
-**Before F, a small part of it** (the user, 2026-12-29), in one pull request: hearts are a new thing
-that is stored.
+**Before F, a small part of it** (the user, 2026-12-29), because hearts are a new thing that is stored.
+Built the same day; `decisions.md` says how it works.
 
-- **Check the plan, ticks and extras when reading them.** Leave out only what can't be read, keep the
-  rest, set the original aside and report it. Step E did this for recipes only.
-- **A server that meets data newer than itself leaves it alone** (`shape` in `worker/household.ts`).
+- **The plan, extras, ticks and today's purchases are checked when they are read.** Only what can't be
+  read is left out. The original is set aside in the same database for 90 days. Step E did this for
+  recipes only.
+- **A server that meets data newer than itself leaves it alone**, and so it does with a state it can't
+  read at all.
 - **An index for forgetting old batches.**
 - Not: copies of the database, a download, or numbered migrations before a stored shape changes.
+
+**Decided by the user** (2026-12-29)
+
+- **While the server leaves the data alone, no phone gets in**: each keeps its plan and its changes,
+  and the app says why. Claude is told that nothing was read or changed.
+- **When a part is left out, the log and Claude say so**, Claude for two weeks. The app says nothing.
+- **A state that can't be read at all is never taken for an empty one.** Sharing stops until someone
+  repairs it.
+
+**For F**: a table of its own for hearts needs no higher `SHAPE`. A server from before F (put back, or
+for some minutes after a deploy) answers a new kind of edit with "refused", and then the phone
+forgets it: decide whether that matters.
 
 **The rest was parked by the user on 2026-12-27**, after the late changes (1) and the simulation (5):
 worth keeping in mind, not worth building yet. What brings each part back:
 
 - **Migrations (3)**: before the first change to the shape of what is already stored, once
-  the app is in use (it isn't yet, so until then the shape may simply change). A new
-  table doesn't need them. Until then, don't put an older server back after such a change:
-  it would take the newer data for its own.
-- **Checking and repair (2)**: at the latest with step E. Leave out only what can't be read
-  and keep the rest, as phones do with their copy, with the original set aside. An older
-  copy is the last resort: the likeliest cause is a check of ours that is too strict, which
-  the copies would fail too. (For recipes this is part of step E.)
+  the app is in use. A new table doesn't need them. An older server put back after such a
+  change stops, unless it is from before 2026-12-29: that one takes the newer data for its own.
+- **Copies to fall back on (2)**: the last resort. The likeliest cause of a damaged state is a
+  check of ours that is too strict, which the copies would fail too.
 - **A backup (4)**: not planned (the user, 2026-12-28). For one household and perhaps a few
   friends trying it out, losing data is not the end of the world, and the recipes worth
   keeping go into the repo (step E). There are Cloudflare's 30 days of restore points.
-- **The index**: before there are several households (step D).
 
 The plan as it was:
 
@@ -108,17 +117,16 @@ stores it completely or not at all. What it did find, and what to do:
 1. **Done: a late change to a past day counts.** Tonight's dinner, moved to Friday without
    signal and sent after midnight, used to disappear. The shared plan now keeps past days
    for two weeks, hidden (`KEEP_PAST_DAYS`).
-2. **Check the state before storing it and when reading it.** Today a damaged one stops the
-   server from answering, and nobody is told why. Keep a few recent good copies in the
+2. **Done, without the copies: check the state when reading it.** A damaged one stopped the
+   server from answering, and nobody was told why. Keep a few recent good copies in the
    database, fall back to the newest, and say so.
 3. **Migrations are numbered steps**, run in order in one transaction, each tested on data
-   as the version before stored it, with a copy saved first. A server that meets data
-   newer than itself leaves it alone.
+   as the version before stored it, with a copy saved first. **Done:** a server that meets
+   data newer than itself leaves it alone.
 4. **A download of everything the household has**, a backup outside Cloudflare.
 5. **Done: the simulation stays**, as a test (`src/state/phones.test.ts`).
 
-Also: forgetting old batches reads the whole table on every change (`worker/household.ts`).
-Give it an index before there are more households: the free plan's daily limit is shared.
+Also done: forgetting old batches read the whole table on every change; it has an index now.
 
 ## A. Meal history
 

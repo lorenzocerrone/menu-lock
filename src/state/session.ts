@@ -1,6 +1,7 @@
 /**
  * Whether the login in front of the app (Cloudflare Access) has expired, and
- * whether who is signed in is on the household's list. The service worker keeps
+ * whether who is signed in is on the household's list, and whether the server can
+ * read the plan it has. The service worker keeps
  * showing the cached app, so nothing else would say so. Where there is no
  * server (local, tests) neither is ever a problem.
  */
@@ -16,9 +17,14 @@ export const SIGN_IN = `${import.meta.env.BASE_URL}signin`;
 /** Access's own: ends the login, so that another address can be used. */
 export const SIGN_OUT = "/cdn-cgi/access/logout";
 
-/** `refused`: why someone who is signed in gets nothing from the server, in its words. */
-type Session = { signedOut: boolean; refused: string | null };
-const FINE: Session = { signedOut: false, refused: null };
+type Session = {
+	signedOut: boolean;
+	/** Why someone who is signed in gets nothing from the server, in its words. */
+	refused: string | null;
+	/** Why nobody gets anything now, in the same way. */
+	stopped: string | null;
+};
+const FINE: Session = { signedOut: false, refused: null, stopped: null };
 
 /** How things stand, or `null` when there is no telling (offline). */
 export async function askSession(fetcher: typeof fetch): Promise<Session | null> {
@@ -32,9 +38,11 @@ export async function askSession(fetcher: typeof fetch): Promise<Session | null>
 		});
 		if (response.type === "opaqueredirect" || response.status === 401)
 			return { ...FINE, signedOut: true };
-		if (response.status !== 403) return FINE;
-		const { refused } = await response.json();
-		return { ...FINE, refused: typeof refused === "string" ? refused : null };
+		// Where there is no server the answer may be the app's own page.
+		const said = await response.json().catch(() => null);
+		const words = (value: unknown) => (typeof value === "string" ? value : null);
+		if (response.status === 403) return { ...FINE, refused: words(said?.refused) };
+		return { ...FINE, stopped: response.ok ? words(said?.stopped) : null };
 	} catch {
 		return null;
 	}
@@ -69,4 +77,9 @@ export function useSignedOut(): boolean {
 /** Why the server gives this person nothing, or `null`. */
 export function useRefused(): string | null {
 	return useStore(session, (s) => s.refused);
+}
+
+/** Why the server gives nobody anything now, or `null`. */
+export function useStopped(): string | null {
+	return useStore(session, (s) => s.stopped);
 }
