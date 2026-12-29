@@ -504,11 +504,9 @@ export function formatSpokenTime(ms: number): string {
 	return parts.filter(Boolean).join(" ") || "0 s";
 }
 
-/** In place of that button: "Waits for Ragù and Step 6". */
+/** In place of that button: "Waits for: Ragù, Warm the milk". */
 export function formatWaitsFor(timers: readonly Timer[]): string {
-	const names = timers.map(({ name }) => name);
-	const last = names.pop() ?? "";
-	return `Waits for ${names.length > 0 ? `${names.join(", ")} and ${last}` : last}`;
+	return `Waits for: ${timers.map(({ name }) => name).join(", ")}`;
 }
 
 /** The button that starts a timer: "Start 18:00". */
@@ -538,12 +536,14 @@ export function formatCookingAt(title: string, step: number): string {
 }
 
 /** With it, the timer that matters most: one that is done, or else the first that will be. */
-export function formatNextTimer(timers: readonly Timer[], now: number): string {
+export function formatNextTimer(
+	timers: readonly Timer[],
+	now: number,
+): { name: string; left: string } | null {
 	const [first] = [...timers].sort((a, b) => a.ends - b.ends);
-	if (!first) return "";
-	return isDone(first, now)
-		? `${first.name} is done`
-		: `${first.name} ${formatClock(first.ends - now)} left`;
+	if (!first) return null;
+	const left = isDone(first, now) ? "is done" : `${formatClock(first.ends - now)} left`;
+	return { name: first.name, left };
 }
 
 /** An amount as typed into a field: at most two decimals, no unit. Empty for "to taste". */

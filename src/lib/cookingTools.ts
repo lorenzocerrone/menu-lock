@@ -74,7 +74,7 @@ export function describeCooking(shared: Shared, { today, now, data }: At, whole 
 	const parts = [
 		`${recipe.title}, ${formatServes(cooking.servings)}`,
 		step === 0 ? describeStart(cooking, view) : describeStep(cooking, view, step),
-		waits.length > 0 ? `${formatWaitsFor(waits)}: not to be started before.` : "",
+		waits.length > 0 ? `${formatWaitsFor(waits)}. Not to be started before.` : "",
 		describeTimers(cooking, now),
 		whole
 			? steps.map((_, i) => describeStep(cooking, view, i + 1)).join("\n\n")
@@ -114,7 +114,7 @@ function describeStep({ servings }: Cooking, view: CookingView, number: number):
 		...(step.until ? [`Until ${step.until}.`] : []),
 		...(uses.length > 0 ? [`Uses ${uses.join("; ")}`] : []),
 		...(setup ? [setup] : []),
-		...(step.time ? [`Its timer is called "${timerName(step, number)}".`] : []),
+		...(step.time ? [`Its timer is called "${timerName(recipe.steps, number)}".`] : []),
 	].join("\n");
 }
 
@@ -127,6 +127,12 @@ function describeTimers({ timers }: Cooking, now: number): string {
 			: `${timer.name}, ${time} left`;
 	});
 	return `Timers: ${each.join("; ")}`;
+}
+
+/** A timer may also be asked for by its step: "step 6". */
+function named(name: string, steps: readonly Step[]): string {
+	const [, number] = /^step (\d+)$/i.exec(name.trim()) ?? [];
+	return (number && timerName(steps, Number(number))) || name;
 }
 
 /** `newId` names what is started. */
@@ -162,15 +168,15 @@ export function planCooking(
 		case "setTimer": {
 			const number = view?.step ?? 0;
 			const step = view?.recipe.steps[number - 1];
-			const name = wish.name ?? (step?.time && timerName(step, number));
+			const steps = view?.recipe.steps ?? [];
+			const name = wish.name ? named(wish.name, steps) : step?.time && timerName(steps, number);
 			if (!name)
 				return refused("No timer was set: this step has no time. Give a name and the minutes.");
 			// As it is called already: the steps say how long theirs take.
 			const known = cooking.timers.find((timer) => same(timer.name, name));
-			const steps = view?.recipe.steps ?? [];
 			const index = [number - 1, ...steps.keys()].find((i) => {
 				const one = steps[i];
-				return one?.time && same(timerName(one, i + 1), name);
+				return one?.time && same(timerName(steps, i + 1), name);
 			});
 			const of = index === undefined ? undefined : steps[index];
 			const minutes = wish.minutes ?? of?.time?.minutes;
@@ -190,7 +196,7 @@ export function planCooking(
 						`No timer was started: step ${index + 1} needs step ${missing[0]} first, and the cooking is at ${number === 0 ? "getting everything out" : `step ${number}`}.`,
 					);
 			}
-			const called = known?.name ?? (of ? timerName(of, (index ?? 0) + 1) : name.trim());
+			const called = known?.name ?? (of ? timerName(steps, (index ?? 0) + 1) : name.trim());
 			const edit: Edit = {
 				do: "setTimer",
 				id,
@@ -202,7 +208,8 @@ export function planCooking(
 			]);
 		}
 		case "stopTimer": {
-			const timer = cooking.timers.find(({ name }) => same(name, wish.name));
+			const wanted = named(wish.name, view?.recipe.steps ?? []);
+			const timer = cooking.timers.find(({ name }) => same(name, wanted));
 			if (!timer)
 				return said(`There is no timer called "${wish.name}". ${describeTimers(cooking, now)}`);
 			const edit: Edit = { do: "clearTimer", id, name: timer.name };

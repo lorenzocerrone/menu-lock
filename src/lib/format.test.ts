@@ -459,15 +459,15 @@ describe("cooking", () => {
 		];
 		expect(formatCookingAt("Risotto", 0)).toBe("Risotto · getting ready");
 		expect(formatCookingAt("Risotto", 3)).toBe("Risotto · step 3");
-		expect(formatNextTimer([], 0)).toBe("");
-		expect(formatNextTimer(timers, min)).toBe("Rice 4:00 left");
-		expect(formatNextTimer(timers, 6 * min)).toBe("Rice is done");
+		expect(formatNextTimer([], 0)).toBeNull();
+		expect(formatNextTimer(timers, min)).toEqual({ name: "Rice", left: "4:00 left" });
+		expect(formatNextTimer(timers, 6 * min)).toEqual({ name: "Rice", left: "is done" });
 	});
 
 	it("a step says which timers it waits for", () => {
-		const timers = ["Ragù", "Step 6", "Step 8"].map((name) => ({ name, ends: 0 }));
-		expect(formatWaitsFor(timers.slice(0, 1))).toBe("Waits for Ragù");
-		expect(formatWaitsFor(timers)).toBe("Waits for Ragù, Step 6 and Step 8");
+		const timers = ["Ragù", "Warm the milk"].map((name) => ({ name, ends: 0 }));
+		expect(formatWaitsFor(timers.slice(0, 1))).toBe("Waits for: Ragù");
+		expect(formatWaitsFor(timers)).toBe("Waits for: Ragù, Warm the milk");
 	});
 
 	it("a step says where it is and what it takes", () => {

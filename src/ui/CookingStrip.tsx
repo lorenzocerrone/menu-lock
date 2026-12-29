@@ -12,6 +12,7 @@ export function CookingStrip() {
 	const timers = cooking?.timers ?? [];
 	const now = useNow(timers.length > 0);
 	if (!cooking) return null;
+	const timer = formatNextTimer(timers, now);
 	const done = timers.some((timer) => isDone(timer, now));
 	return (
 		<Link
@@ -22,7 +23,15 @@ export function CookingStrip() {
 			<span className="min-w-0 truncate">
 				{formatCookingAt(view?.recipe.title ?? cooking.recipe, view?.step ?? cooking.step)}
 			</span>
-			<span className="shrink-0 font-bold">{formatNextTimer(timers, now) || "›"}</span>
+			{timer ? (
+				// Of a long name only the start; never less than the time left.
+				<span className="flex min-w-0 max-w-[60%] shrink-0 gap-[1ch] font-bold">
+					<span className="truncate">{timer.name}</span>{" "}
+					<span className="shrink-0">{timer.left}</span>
+				</span>
+			) : (
+				<span className="shrink-0 font-bold">›</span>
+			)}
 		</Link>
 	);
 }

@@ -209,7 +209,8 @@
       ],
       "tools": ["saucepan", "saucepan"],
       "time": {
-        "minutes": 3
+        "minutes": 3,
+        "timer": "Roux"
       }
     },
     {

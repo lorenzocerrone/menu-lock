@@ -116,6 +116,7 @@ recipe; every detail is optional.
   cooking mode will say when to turn it on.
 - `time`: `minutes`, and `max_minutes` for a range. `hands_off` when nobody has to stay with it
   (simmering, baking, chilling). `timer` is its name on the screen: a word or two.
+  Without it, the timer is called by the first words of the step ("Warm the milk").
 - `until`: how to see that it is done, read after "until": `"the pumpkin breaks down"`.
 - `hold`: for how many minutes what was made can wait and still be good. 0 for a risotto, 20 for a
   roast, 1440 (a day) for a panna cotta. Only on the last step of each preparation and of the dish. Leave

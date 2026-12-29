@@ -63,9 +63,36 @@ export function isRinging(timers: readonly Timer[], now: number): boolean {
 	return timers.some((timer) => isDone(timer, now) && now - timer.ends < RING_MS);
 }
 
-/** What a step's timer is called. */
-export function timerName(step: Step, number: number): string {
-	return step.time?.timer ?? `Step ${number}`;
+/** About as much as fits beside the time left. */
+const MAX_NAME = 28;
+/** Where a name stops once it says what is done to what, and what it never ends in. */
+const LINK = /^(?:and|at|for|from|in|into|on|or|then|to|until|with)$/i;
+const LOOSE_END = /\s+(?:a|an|and|at|for|from|in|into|of|on|or|the|then|to|until|with)$/i;
+
+/** What a step is, in its first words: "Whisk in the warm milk", "Crisp the guanciale". */
+function firstWords(text: string): string {
+	const [clause = ""] = text.split(/[.,;:(]/);
+	let name = "";
+	for (const [i, word] of clause.trim().split(/\s+/).entries()) {
+		if (i >= 3 && LINK.test(word)) break;
+		if (name !== "" && name.length + 1 + word.length > MAX_NAME) break;
+		name = `${name} ${word}`.trim();
+	}
+	while (LOOSE_END.test(name)) name = name.replace(LOOSE_END, "");
+	return name;
+}
+
+/**
+ * What the timer of a step is called: as the recipe says, or else what the step is. Two steps
+ * share a timer only when the recipe gives them the same name ("Potatoes", before and after turning).
+ */
+export function timerName(steps: readonly Step[], number: number): string {
+	const nameOf = ({ text, time }: Step) => time?.timer ?? firstWords(text);
+	const step = steps[number - 1];
+	if (!step) return "";
+	const name = nameOf(step);
+	const taken = steps.some((other) => other !== step && nameOf(other) === name);
+	return name === "" || (taken && !step.time?.timer) ? `${name} (step ${number})`.trim() : name;
 }
 
 /**
@@ -78,9 +105,7 @@ export function waitsFor(
 	timers: readonly Timer[],
 	now: number,
 ): Timer[] {
-	const names = new Set(
-		neededFor(steps, number).map((n) => timerName(steps[n - 1] ?? { text: "" }, n)),
-	);
+	const names = new Set(neededFor(steps, number).map((n) => timerName(steps, n)));
 	return timers.filter((timer) => names.has(timer.name) && !isDone(timer, now));
 }
 

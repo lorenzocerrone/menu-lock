@@ -140,9 +140,28 @@ describe("timers", () => {
 		expect(isRinging([rice], 21 * MIN)).toBe(false);
 	});
 
-	it("are called what the recipe says, or after their step", () => {
-		expect(timerName({ text: "Bake.", time: { minutes: 5, timer: "Cake" } }, 3)).toBe("Cake");
-		expect(timerName({ text: "Bake.", time: { minutes: 5 } }, 3)).toBe("Step 3");
+	it("are called what the recipe says, or what the step is in its first words", () => {
+		const name = (...texts: string[]) =>
+			timerName(
+				texts.map((text) => ({ text })),
+				1,
+			);
+		expect(timerName([{ text: "Bake.", time: { minutes: 5, timer: "Cake" } }], 1)).toBe("Cake");
+		expect(name("Warm the milk.")).toBe("Warm the milk");
+		expect(name("Finely chop the onion, carrot and celery.")).toBe("Finely chop the onion");
+		expect(name("Whisk in the warm milk a little at a time, then season.")).toBe(
+			"Whisk in the warm milk",
+		);
+		expect(name("Crisp the guanciale in a dry pan.")).toBe("Crisp the guanciale");
+		expect(name("Toss them on a tray with the oil.")).toBe("Toss them on a tray");
+		expect(name("Turn them.", "Bake.", "Turn them.")).toBe("Turn them (step 1)");
+		expect(name("...")).toBe("(step 1)");
+	});
+
+	it("are one for two steps only when the recipe says so", () => {
+		const time = { minutes: 20, timer: "Potatoes" };
+		const steps = [{ text: "Roast.", time }, { text: "Turn." }, { text: "Roast again.", time }];
+		expect([1, 2, 3].map((n) => timerName(steps, n))).toEqual(["Potatoes", "Turn", "Potatoes"]);
 	});
 
 	it("wait for those still running of the steps they need", () => {
