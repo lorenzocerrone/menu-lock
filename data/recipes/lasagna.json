@@ -90,10 +90,196 @@
     }
   ],
   "steps": [
-    "Soften the onion, carrot and celery in the oil. Add the meat and brown it well.",
-    "Add the wine and let it evaporate, then the passata. Simmer covered on low heat for 1½–2 hours, adding water if it dries out.",
-    "For the béchamel, melt the butter, stir in the flour, then whisk in the warm milk a little at a time. Cook until thick and season with salt and nutmeg.",
-    "In a baking dish, layer béchamel, sheets, ragù, béchamel and parmesan; repeat, finishing with ragù, béchamel and parmesan.",
-    "Bake at 180 °C for 35–40 minutes and rest for 10 minutes before cutting."
+    {
+      "preparation": "Ragù",
+      "text": "Finely chop the onion, carrot and celery.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "carrot"
+        },
+        {
+          "ingredient": "celery"
+        }
+      ],
+      "time": {
+        "minutes": 10
+      }
+    },
+    {
+      "preparation": "Ragù",
+      "text": "Soften the vegetables in the oil.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "carrot"
+        },
+        {
+          "ingredient": "celery"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10
+      }
+    },
+    {
+      "preparation": "Ragù",
+      "text": "Add the meat, season with salt and pepper, and brown it well.",
+      "uses": [
+        {
+          "ingredient": "ground_beef"
+        },
+        {
+          "ingredient": "ground_pork"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10
+      }
+    },
+    {
+      "preparation": "Ragù",
+      "text": "Pour in the wine.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 3
+      },
+      "until": "it has evaporated"
+    },
+    {
+      "preparation": "Ragù",
+      "text": "Add the passata and simmer covered on low heat, adding water if it dries out.",
+      "uses": [
+        {
+          "ingredient": "tomato_passata"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 90,
+        "max_minutes": 120,
+        "hands_off": true,
+        "timer": "Ragù"
+      },
+      "hold": 1440
+    },
+    {
+      "preparation": "Béchamel",
+      "text": "Warm the milk.",
+      "uses": [
+        {
+          "ingredient": "milk"
+        }
+      ],
+      "tools": ["saucepan"],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Béchamel",
+      "text": "In another saucepan, melt the butter and stir in the flour.",
+      "uses": [
+        {
+          "ingredient": "butter"
+        },
+        {
+          "ingredient": "flour"
+        }
+      ],
+      "tools": ["saucepan", "saucepan"],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Béchamel",
+      "text": "Whisk in the warm milk a little at a time, then season with salt and nutmeg.",
+      "uses": [
+        {
+          "ingredient": "milk"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "nutmeg"
+        }
+      ],
+      "tools": ["saucepan", "saucepan"],
+      "time": {
+        "minutes": 10
+      },
+      "until": "it is thick",
+      "hold": 30
+    },
+    {
+      "text": "Grate the parmesan.",
+      "uses": [
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Layer béchamel, sheets, ragù, béchamel and parmesan. Repeat, finishing with ragù, béchamel and parmesan.",
+      "uses": [
+        {
+          "ingredient": "lasagna_sheets"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "tools": ["baking_dish"],
+      "time": {
+        "minutes": 10
+      }
+    },
+    {
+      "text": "Bake.",
+      "tools": ["baking_dish"],
+      "oven": 180,
+      "time": {
+        "minutes": 35,
+        "max_minutes": 40,
+        "hands_off": true,
+        "timer": "Lasagna"
+      },
+      "until": "golden and bubbling"
+    },
+    {
+      "text": "Leave it to rest before cutting.",
+      "tools": ["baking_dish"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Rest"
+      },
+      "hold": 30
+    }
   ]
 }

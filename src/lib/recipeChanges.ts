@@ -40,7 +40,6 @@ import {
 	type RawRecipeLine,
 	recipeLineSchema,
 	recipeSchema,
-	stepDetailsSchema,
 } from "./schema";
 import { type Step, writtenStep } from "./steps";
 
@@ -60,8 +59,6 @@ export const writtenSchema = recipeSchema.omit({ image: true }).extend({
 			}),
 		)
 		.min(1),
-	// Not yet with details: older apps would leave the recipe out (docs/ROADMAP.md, step K).
-	steps: z.array(stepDetailsSchema.shape.text).min(1),
 });
 export type WrittenRecipe = z.infer<typeof writtenSchema>;
 
@@ -431,6 +428,17 @@ function check(
 		...line,
 		ingredient: keys.get(line.ingredient) ?? line.ingredient,
 	}));
+	const steps = wanted.steps.map((step) =>
+		typeof step === "string" || !step.uses
+			? step
+			: {
+					...step,
+					uses: step.uses.map((use) => ({
+						...use,
+						ingredient: keys.get(use.ingredient) ?? use.ingredient,
+					})),
+				},
+	);
 	const tried = new Set(wantedIngredients.map(({ key }) => key));
 	for (const { ingredient } of ingredients)
 		if (!dictionary.entries.has(ingredient) && !tried.has(ingredient))
@@ -439,7 +447,7 @@ function check(
 		problems.push("The recipe is too long.");
 	if (problems.length > 0) return { problems };
 	const recipe = resolveRecipe(
-		{ ...wanted, ingredients },
+		{ ...wanted, ingredients, steps },
 		"recipe",
 		dictionary,
 		undefined,

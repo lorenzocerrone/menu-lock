@@ -55,7 +55,10 @@ the steps (the user). In the code a resolved recipe keeps `prepTime`, like all o
   twice in a step, shares over the whole, a range that ends before it starts. The rest is advice in the
   `add-recipe` skill.
 - **Phones read a household's steps leniently**: a detail that can't be read is left out, not the recipe.
-- **`change_recipe` and `add_recipe` still take only text**, until every phone has this version.
+- **`change_recipe` and `add_recipe` take them too** since the pull request after it, and check them like a
+  recipe file. A step that uses a new ingredient gets its key with it.
+- **The recipe page says what to have ready** above the steps (oven, pots, dishes), as heating the oven is
+  no step.
 
 ## Roadmap step S: what F needs of it (2026-12-29)
 

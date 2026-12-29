@@ -10,6 +10,7 @@ import type { Shared } from "./edits";
 import { EMPTY_QUERY, filterRecipes } from "./filters";
 import {
 	formatChanges,
+	formatEquipment,
 	formatExtra,
 	formatFullDate,
 	formatLastCooked,
@@ -27,7 +28,6 @@ import {
 	formatStepNumber,
 	formatSummary,
 	formatTiming,
-	formatTools,
 	formatUnknownRecipe,
 } from "./format";
 import {
@@ -52,7 +52,6 @@ import {
 	plannedDates,
 	recipeDates,
 } from "./plan";
-import { toolsOf } from "./steps";
 import { covers, isTicked } from "./ticks";
 
 /** An answer; `failed` when what was asked can't be done, and the text says why. */
@@ -288,7 +287,7 @@ export function showRecipe(
 		const about = [line.note, line.optional ? "optional" : ""].filter(Boolean).join(", ");
 		return `- ${line.name} ${amount}${about ? ` (${about})` : ""}`;
 	});
-	const tools = toolsOf(recipe.steps);
+	const equipment = formatEquipment(recipe.steps);
 	const facts = [
 		formatServes(wanted),
 		formatTiming(recipe),
@@ -305,7 +304,7 @@ export function showRecipe(
 			`Ingredients for ${wanted}${wanted === recipe.servings ? "" : ` (written for ${recipe.servings})`}:`,
 			...lines,
 		],
-		...(tools.size > 0 ? [[`Tools: ${formatTools(tools)}`]] : []),
+		...(equipment ? [[`Have ready: ${equipment}`]] : []),
 		recipe.steps.map((step, i) => {
 			const details = formatStepDetails(step);
 			return `${formatStepNumber(i)}. ${step.text}${details ? ` (${details})` : ""}`;

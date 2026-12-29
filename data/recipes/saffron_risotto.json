@@ -51,9 +51,162 @@
     }
   ],
   "steps": [
-    "Dissolve the saffron in a ladle of the hot broth.",
-    "Soften the onion in half the butter, add the rice and toast for 2 minutes, then the wine.",
-    "Add the hot broth a ladle at a time, stirring; halfway through, add the saffron broth.",
-    "After 16–18 minutes, take it off the heat and stir in the rest of the butter and the parmesan. Rest for 2 minutes."
+    {
+      "preparation": "Base",
+      "text": "Finely chop the onion and grate the parmesan.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Broth",
+      "text": "Heat the broth, and keep it hot.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth"
+        }
+      ],
+      "tools": ["saucepan"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Broth"
+      }
+    },
+    {
+      "preparation": "Broth",
+      "text": "Dissolve the saffron in a ladle of the hot broth.",
+      "uses": [
+        {
+          "ingredient": "saffron"
+        },
+        {
+          "ingredient": "vegetable_broth",
+          "share": 0.1
+        }
+      ],
+      "tools": ["saucepan", "bowl"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 30
+    },
+    {
+      "preparation": "Base",
+      "text": "Soften the onion in half of the butter.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "butter",
+          "share": 0.5
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5
+      },
+      "until": "translucent"
+    },
+    {
+      "preparation": "Base",
+      "text": "Add the rice and toast it, stirring.",
+      "uses": [
+        {
+          "ingredient": "arborio_rice"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Pour in the wine and stir.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "it has evaporated",
+      "hold": 0
+    },
+    {
+      "text": "Add the hot broth a ladle at a time, stirring.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth",
+          "share": 0.45
+        }
+      ],
+      "tools": ["pan", "saucepan"],
+      "time": {
+        "minutes": 8,
+        "timer": "Rice, first half"
+      }
+    },
+    {
+      "text": "Add the saffron broth, then go on with the hot broth a ladle at a time, stirring. Taste for salt.",
+      "uses": [
+        {
+          "ingredient": "saffron"
+        },
+        {
+          "ingredient": "vegetable_broth",
+          "share": 0.45
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["pan", "saucepan"],
+      "time": {
+        "minutes": 8,
+        "max_minutes": 10,
+        "timer": "Rice, second half"
+      },
+      "until": "the rice is al dente"
+    },
+    {
+      "text": "Take it off the heat and stir in the rest of the butter and the parmesan.",
+      "uses": [
+        {
+          "ingredient": "butter",
+          "share": 0.5
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "until": "creamy"
+    },
+    {
+      "text": "Leave it to rest, then serve.",
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2,
+        "hands_off": true,
+        "timer": "Rest"
+      },
+      "hold": 0
+    }
   ]
 }

@@ -516,7 +516,7 @@ add, put back.
 
 ## K. Cooking mode
 
-Designed with the user on 2026-12-29. The first pull request, reading steps with details, is made. The mock-up, which can be clicked through:
+Designed with the user on 2026-12-29. Made: reading steps with details, and Claude's recipe tools taking them. The mock-up, which can be clicked through:
 [Cooking mode for menu.lock](https://claude.ai/artifact/WvJDCUMCeEXVVHFiLr8Svj) (private to the user).
 
 **Decided by the user** (2026-12-29)
@@ -537,12 +537,17 @@ Designed with the user on 2026-12-29. The first pull request, reading steps with
 - **snake_case** for the names of fields.
 - **The checks are not strict about steps**: only what can't be right is refused. How to write a good one
   is advice, in the `add-recipe` skill.
-
-**Proposed**, in the mock-up or beside it; to confirm when the step starts
-
 - **A cooking session is the household's**, like the plan: the recipe, the planned meal it is for (with
   its servings and changes), the step, and the timers by name with the time they end. A tap and a tool
   make the same change, and every screen follows.
+- **Other screens show a thin strip**, "Risotto · step 3 · 4:10 left", that leads back to it.
+- **A finished timer rings until it is tapped**, only where the cooking screen is open. One tap mutes the
+  sound there; the strip and the screen still show it.
+- **First the steps in their written order.** Saying when to start a preparation comes after the basics
+  work in the kitchen, and can be switched off with one tap.
+
+**Proposed**, in the mock-up or beside it
+
 - **It opens with everything to get out.** A tap on the progress bar shows all the steps, to jump to one.
 - **Plain-text steps work too**, without ingredients or a timer.
 - **Tools**: `start_cooking`, `get_cooking`, `go_to_step`, `set_timer`, `finish_cooking`. They name what
@@ -560,27 +565,22 @@ saying when to turn the oven on, about 15 minutes ahead. `src/lib/schema.ts` has
 
 **To get right**
 
-- **An older app must not lose a recipe.** It takes only text for a step (`lenientRecipe` in
-  `src/lib/own.ts`), and leaves a household's recipe out otherwise. So reading the new steps goes live
-  first, and nothing writes one until later.
-- **`change_recipe` takes the whole recipe back**: the details of the steps must be in what it gives and
-  takes, and an ingredient that is swapped or left out must be so in the steps too.
+- **A phone that hasn't opened the app since 2026-12-29** leaves out a household's recipe with detailed
+  steps, until it has. The user knows.
 - **A recipe changed while it is cooked** may have other steps.
 - **Timers**: store when they end. A page rings only while it is open, so keep the screen on (the Screen
   Wake Lock works in home screen apps since iOS 18.4). Claude can't speak up when one ends.
 - **The recipes need editing, not only converting**: many steps hold several actions or two times, and
   some leave one out (the risottos add hot broth that no step heats). The user reviews each.
-- The `add_recipe` tool must write the new steps. The `add-recipe` skill says how, with a note that it is too
-  early: a test refuses a shared recipe with details until `change_recipe` takes them. Remove the note then.
 
-**Pull requests**, as proposed: 1. reading steps with details (made); 2. the session and its screen; 3. the
-tools, with `change_recipe` taking the new steps; 4. the recipes, a few at a time, with the skill and `add_recipe`.
+**Pull requests**, as proposed: 1. reading steps with details (made); 2. `change_recipe`
+and `add_recipe` taking them, with the first three recipes (made); 3. the session and its screen; 4. the
+tools for it; 5. the other recipes, a few at a time.
 
 **Open questions**
 
 - Does Claude's voice mode use these tools well enough? Try it first: have it read out a recipe with
   `get_recipe`, step by step.
-- Do other screens say that something is cooking?
 
 ## F. Likes and sorting
 

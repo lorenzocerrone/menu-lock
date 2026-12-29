@@ -263,6 +263,21 @@ describe("a new recipe", () => {
 		expect(h.versions().map(({ recipe }) => recipe)).toEqual(Array(3).fill(save?.recipe));
 	});
 
+	it("has steps that use its new ingredients, and says which step uses one it doesn't have", () => {
+		const h = household();
+		const bake = (ingredient: string) => ({
+			...cookies,
+			steps: ["Mix.", { text: "Melt.", uses: [{ ingredient, share: 0.5 }], time: { minutes: 2 } }],
+		});
+		const wrong = h.ask({ do: "add", recipe: bake("salt"), ingredients: both });
+		expect(wrong.failed).toBe(true);
+		expect(wrong.text).toContain('step 2: "salt" is not among the recipe\'s ingredients');
+		h.ask({ do: "add", recipe: bake("margarine"), ingredients: both });
+		const { id } = h.versions()[0] as { id: string };
+		const key = h.recipe(id).lines.find(({ name }) => name === "Margarine")?.key;
+		expect(h.recipe(id).steps[1]?.uses).toEqual([{ ingredient: key, share: 0.5 }]);
+	});
+
 	it("is saved once when the same call comes again, and never beside one with that title", () => {
 		const h = household();
 		h.ask({ do: "add", recipe: cookies, ingredients: both });
@@ -354,7 +369,7 @@ it("every shared recipe is the same after being written and read again", () => {
 	}
 });
 
-it("steps keep their details when written and read again, and Claude can't write them yet", () => {
+it("steps keep their details when written, sent by Claude and read again", () => {
 	const steps = [
 		"Mix.",
 		{ text: "Fry.", uses: [{ ingredient: "egg", share: 0.5 }], time: { minutes: 5 } },
@@ -367,7 +382,7 @@ it("steps keep their details when written and read again, and Claude can't write
 	const written = toWritten(eggs);
 	expect(written.steps).toEqual(steps);
 	expect(readVersion(JSON.parse(JSON.stringify(written)), "eggs", shared)).toEqual(eggs);
-	expect(writtenSchema.safeParse(written).success).toBe(false);
+	expect(writtenSchema.parse(written).steps).toEqual(steps);
 	const slower = { ...eggs, steps: [{ text: "Mix." }, { ...eggs.steps[1], time: { minutes: 6 } }] };
 	expect(compareRecipes(eggs, slower as typeof eggs)).toEqual(["step 2 changed"]);
 });
