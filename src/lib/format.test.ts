@@ -280,7 +280,7 @@ describe("format", () => {
 			formatStepDetails({
 				text,
 				oven: 200,
-				component: "Potatoes",
+				preparation: "Potatoes",
 				time: { minutes: 35, max_minutes: 40 },
 				until: "golden",
 			}),

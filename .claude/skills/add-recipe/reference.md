@@ -98,7 +98,7 @@ recipe; every detail is optional.
 
 ```json
 {
-	"component": "Ragù",
+	"preparation": "Ragù",
 	"text": "Add the passata and simmer covered on low heat, adding water if it dries out.",
 	"uses": [{ "ingredient": "tomato_passata" }],
 	"tools": ["pot"],
@@ -116,9 +116,10 @@ recipe; every detail is optional.
 - `time`: `minutes`, and `max_minutes` for a range. `hands_off` when nobody has to stay with it
   (simmering, baking, chilling). `timer` is its name on the screen: a word or two.
 - `until`: how to see that it is done, read after "until": `"the pumpkin breaks down"`.
-- `component`: what the step makes, only when several things are made that can overlap (ragù and
-  béchamel; pasta and sauce). Steps of one component go in order; a step without one comes after
-  everything before it.
+- `preparation`: what the step is for, only when several things are made that can overlap (ragù and
+  béchamel; pasta and sauce). Steps of one preparation go in order. A step without one is where they
+  meet: it waits for everything before it, and what comes after waits for it. When to start each one is
+  not written: it follows from the times, so that they are done together.
 
 Recommended. `npm run check` doesn't look at these, so read the recipe through for them:
 
@@ -128,7 +129,9 @@ Recommended. `npm run check` doesn't look at these, so read the recipe through f
 - **Every ingredient is used by some step**, except perhaps salt and pepper. One that isn't is often
   a step that was forgotten.
 - **Nothing is taken for granted**: hot broth, a hot oven and boiling water need a step too.
-- **Don't make up** a time or a temperature. One you estimate goes under Guesses.
+- **With several preparations, give the quick hands-on steps a rough time too** ("whisk in the milk",
+  8 minutes): when to start one is worked out from the times.
+- **Don't pass off a guess as the recipe's**: a time or a temperature you estimate goes under Guesses.
 
 ## Mapping to the dictionary
 

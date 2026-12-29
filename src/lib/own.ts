@@ -88,7 +88,7 @@ const isTool = (tool: unknown): tool is Tool => TOOLS.some((known) => known === 
 /** A step of which a detail can't be read is still the step, without that detail. */
 const lenientStep = z.object({
 	text: step.text,
-	component: step.component.catch(undefined),
+	preparation: step.preparation.catch(undefined),
 	uses: z
 		.array(z.unknown())
 		.transform((uses) =>

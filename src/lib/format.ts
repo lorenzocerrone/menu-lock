@@ -360,7 +360,7 @@ function formatMinutes(from: number, to: number | undefined): string {
 /** What a step says beside its text: "Béchamel · oven 200 °C · 35–40 min · until golden". Empty for most. */
 export function formatStepDetails(step: Step): string {
 	return [
-		step.component ?? "",
+		step.preparation ?? "",
 		step.oven === undefined ? "" : `oven ${step.oven} °C`,
 		step.time === undefined ? "" : formatMinutes(step.time.minutes, step.time.max_minutes),
 		step.until === undefined ? "" : `until ${step.until}`,

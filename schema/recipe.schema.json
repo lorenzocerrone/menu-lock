@@ -98,8 +98,8 @@
           {
             "type": "object",
             "properties": {
-              "component": {
-                "description": "What the step makes, when several things are made for the dish and that can overlap: \"Béchamel\". Steps of the same component go in order. A step without one comes after everything before it.",
+              "preparation": {
+                "description": "What the step is for, when several things are made for the dish and that can overlap: \"Béchamel\". Steps of one preparation go in order. A step without one waits for everything before it, and what comes after waits for it.",
                 "type": "string",
                 "minLength": 1
               },

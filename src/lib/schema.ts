@@ -129,10 +129,10 @@ export const stepTimeSchema = z
 	.describe("How long the step takes, when that matters.");
 
 export const stepDetailsSchema = z.strictObject({
-	component: text
+	preparation: text
 		.optional()
 		.describe(
-			'What the step makes, when several things are made for the dish and that can overlap: "Béchamel". Steps of the same component go in order. A step without one comes after everything before it.',
+			'What the step is for, when several things are made for the dish and that can overlap: "Béchamel". Steps of one preparation go in order. A step without one waits for everything before it, and what comes after waits for it.',
 		),
 	text: text.describe("What to do. Best without what the other fields say."),
 	uses: z.array(stepUseSchema).min(1).optional().describe("The ingredients this step needs."),

@@ -19,7 +19,7 @@ describe("steps", () => {
 			uses: [{ ingredient: "milk", share: 0.5 }],
 			tools: ["baking_dish"],
 			oven: 200,
-			component: "Roast",
+			preparation: "Roast",
 			time: { minutes: 35, max_minutes: 40, hands_off: true, timer: "Roast" },
 			until: "golden",
 		};
