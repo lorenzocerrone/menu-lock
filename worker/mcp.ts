@@ -1,6 +1,6 @@
 /**
  * What an AI app (Claude, or another that speaks MCP) can do here
- * (docs/ROADMAP.md, steps P, E and G): look at the plan and the grocery list, change them, and find
+ * (docs/ROADMAP.md, steps P, E, G and M): look at the plan and the grocery list, change them, and find
  * and change recipes. The login is
  * Cloudflare Access's, which acts as the OAuth server; by the time a request
  * gets here, handle.ts knows who it is, and whether they are on the household's list.
@@ -111,6 +111,14 @@ const CHANGES = { ...ADDS, destructiveHint: true } as const;
 const servings = z.number().int().min(1).max(MAX_SERVINGS).optional();
 const dayInput = z.string().describe('A date such as 2026-12-29, or "today" or "tomorrow"');
 const mealInput = z.string().describe("The planned meal's id, from get_week");
+
+const ingredientInput = z
+	.string()
+	.trim()
+	.min(1)
+	.max(100)
+	.describe('Its name in English, such as "onion"');
+const amountInput = z.string().trim().min(1).max(50);
 
 const newIngredients = z
 	.array(newIngredientSchema)
@@ -270,7 +278,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 			name: "change_recipe",
 			title: "Change a recipe for good",
 			description:
-				"Changes a recipe in menu.lock for good, for this household: everyone sees it at once, and planned meals and the grocery list follow. The recipe as it was is kept and can be brought back. First read it with get_recipe and to_change, then send the whole recipe back with the change in it and everything else as it was, steps included; where a step or the description names an amount that changes, change it there too. An exact change the person asked for: save it straight away and say what changed. Anything you had to choose or guess: show it first and save it when the person agrees. When asked to make a recipe for another number of people, ask whether that is once or for good: once is update_meal, or get_recipe with servings; for good means changing servings and every amount with it. For another amount or ingredient in one planned meal only, don't use this: that is changed in the app, by opening the meal. Look up an ingredient that wasn't in it with find_ingredients; one that isn't there goes in new_ingredients.",
+				"Changes a recipe in menu.lock for good, for this household: everyone sees it at once, and planned meals and the grocery list follow. The recipe as it was is kept and can be brought back. First read it with get_recipe and to_change, then send the whole recipe back with the change in it and everything else as it was, steps included; where a step or the description names an amount that changes, change it there too. An exact change the person asked for: save it straight away and say what changed. Anything you had to choose or guess: show it first and save it when the person agrees. When asked to make a recipe for another number of people, ask whether that is once or for good: once is update_meal, or get_recipe with servings; for good means changing servings and every amount with it. For another amount or ingredient in one planned meal only, use change_meal instead. Look up an ingredient that wasn't in it with find_ingredients; one that isn't there goes in new_ingredients.",
 			input: z.strictObject({
 				version: z
 					.number()
@@ -384,10 +392,59 @@ function toolsFor(recipes: Recipes): Tool[] {
 			run: (change, household, today) => household.change({ do: "update", ...change }, today),
 		}),
 		tool({
+			name: "change_meal",
+			title: "Change the ingredients of one meal",
+			description:
+				"Changes ingredients of one planned meal in menu.lock, for that meal only: leave one out, swap it for another, set how much there is of it, add one, or put one back to what the recipe has. The recipe stays as it is, and the grocery list follows. When it isn't clear whether the person means this once or for good, ask; for good is change_recipe. All quantities are for the servings the meal is planned for, as get_week shows them. An exact change the person asked for: make it straight away and say what changed. Anything you chose, such as what to use instead or how much: suggest it first and make it when the person agrees. Before you swap in or add something, look it up with find_ingredients and use the name of an existing ingredient when it is the same thing to buy. Only when there is none, and the person named it, send it as they said it, with a quantity if they gave one: it is then kept as written, not scaled with the servings and not added up on the grocery list. The steps of the recipe don't change with it: say so when it matters for cooking. If one change can't be made, none is.",
+			input: z.strictObject({
+				meal: mealInput,
+				changes: z
+					.array(
+						z.discriminatedUnion("do", [
+							z.strictObject({ do: z.literal("leave_out"), ingredient: ingredientInput }),
+							z.strictObject({
+								do: z.literal("swap"),
+								ingredient: ingredientInput.describe("The one to replace"),
+								instead: ingredientInput.describe("The one to use instead"),
+								quantity: amountInput
+									.optional()
+									.describe(
+										'How much of the new one, such as "300 g" or "2"; as much as there is in the recipe of the one it replaces if absent',
+									),
+							}),
+							z.strictObject({
+								do: z.literal("set"),
+								ingredient: ingredientInput,
+								quantity: amountInput.describe(
+									'How much there should be altogether, not how much more, such as "300 g", "2" or "to taste"',
+								),
+							}),
+							z.strictObject({
+								do: z.literal("add"),
+								ingredient: ingredientInput,
+								quantity: amountInput
+									.optional()
+									.describe('Such as "300 g" or "2"; to taste if absent'),
+							}),
+							z.strictObject({
+								do: z
+									.literal("put_back")
+									.describe("Undoes the change to this ingredient; one that was added goes"),
+								ingredient: ingredientInput,
+							}),
+						]),
+					)
+					.min(1)
+					.max(50),
+			}),
+			annotations: CHANGES,
+			run: (wanted, household, today) => household.change({ do: "changeMeal", ...wanted }, today),
+		}),
+		tool({
 			name: "remove_meal",
 			title: "Remove a meal from the plan",
 			description:
-				"Takes one planned meal, or an extra on a day, off the plan in menu.lock. One meal the person named, without ingredient changes: remove it straight away. Before removing more than one meal, also when asked to clear the plan, or a meal that get_week shows as changed, always ask first: say which meals would go, with their ingredient changes, and remove them only when the person agrees. Adding a recipe again doesn't bring its ingredient changes back.",
+				"Takes one planned meal, or an extra on a day, off the plan in menu.lock. One meal the person named, without ingredient changes: remove it straight away. Before removing more than one meal, also when asked to clear the plan, or a meal that get_week shows as changed, always ask first: say which meals would go, with their ingredient changes, and remove them only when the person agrees. Adding a recipe again doesn't bring its ingredient changes back by itself.",
 			input: z.strictObject({ meal: mealInput }),
 			annotations: CHANGES,
 			run: ({ meal }, household, today) => household.change({ do: "remove", meal }, today),

@@ -17,6 +17,24 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step M: one meal by Claude (2026-12-29)
+
+[`ROADMAP.md`](ROADMAP.md) has what the user decided. `src/lib/mealChanges.ts` turns what Claude asks
+for into the edits the app makes (`changeMeal`, `resetChange`). Nothing is stored in a new way.
+
+- **One tool with a list of changes**, all or none: "no onion, and tofu instead of the chicken" is one
+  request. When one can't be made, the answer lists what the meal has.
+- **Ingredients go by name**, the meal's own as it is now. The recipe's name also works for one that was
+  left out or swapped.
+- **Amounts are stored for the recipe's own servings**, as the app does: a phone with an older app reads
+  them so.
+- **The same call twice changes nothing**, and nor does an amount that is the same in another unit.
+- **Something that is in the meal already can't be swapped in or added**, as in the app: Claude is told
+  to set how much there should be altogether.
+- **A swapped ingredient can't be "to taste"**: stored without an amount, it takes the recipe's.
+- **What isn't added up on the grocery list is named in the answer**, so a mistyped unit is seen.
+- **Asking first is only asked of Claude**, in the description, as with the other tools.
+
 ## Roadmap step G: groceries by Claude (2026-12-29)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided. Nothing is stored in a new way.

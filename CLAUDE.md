@@ -55,7 +55,8 @@ schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
                  needs, ticks, purchases, history, filters, extras, assistant (what an AI app is told),
-                 planning (what it may change), people (who belongs to the household),
+                 planning (what it may change), mealChanges (one meal's ingredients, for it),
+                 people (who belongs to the household),
                  own (the household's own recipes, laid over the shared ones), recipeChanges (changing
                  one for good, its history, going back),
                  format, stored; fixtures.ts is for tests only

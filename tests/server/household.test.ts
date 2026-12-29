@@ -281,11 +281,20 @@ it("tells every phone what an AI app changes, and a repeated call changes nothin
 	expect(moved?.plan.dates[later]).toEqual([{ id: meal, recipe: "carbonara", servings: 3 }]);
 	expect(moved?.plan.dates).not.toHaveProperty(date);
 
+	const changes = [
+		{ do: "swap", ingredient: "guanciale", instead: "bacon jerky", quantity: "2 bags" },
+	];
+	expect(await use("change_meal", { meal, changes })).toContain("Bacon jerky 2 bags instead of");
+	expect((await told())?.plan.dates[later]?.[0]).toMatchObject({
+		changes: [{ kind: "swapFree", key: "guanciale", name: "Bacon jerky", quantity: "2 bags" }],
+	});
+	expect(await use("change_meal", { meal, changes })).toContain("Already so");
+
 	expect(await use("remove_meal", { meal })).toContain("Removed");
 	expect((await told())?.plan.dates).not.toHaveProperty(later);
 	expect(await use("remove_meal", { meal })).toContain("Nothing to remove");
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toMatchObject({
-		rev: (before?.rev ?? 0) + 3,
+		rev: (before?.rev ?? 0) + 4,
 	});
 });
 
