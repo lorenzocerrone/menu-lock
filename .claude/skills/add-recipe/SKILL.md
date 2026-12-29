@@ -38,6 +38,7 @@ say so instead of working around it.
    - Keep each amount in the recipe's own unit (see reference: amounts and units). Convert
      the recipe's units yourself when needed ("1 cup lentils ≈ 200 g") and list every
      such conversion in the preview.
+     Write the steps too (see reference: steps).
 4. **One preview, then wait.** Keep it compact:
 
    ```
@@ -87,6 +88,8 @@ For "make the carbonara serve 4", "swap the cream for yogurt", "fix step 3":
      `steps` and `description` ("for 2", "add 2 eggs"). Round to sensible values: whole
      pieces and cans, halves for tsp/tbsp, 5 g / 5 ml steps above 50.
    - A new ingredient follows the same mapping rules as when adding.
+   - Steps with details name ingredients, tools and times: when one of those changes, change it
+     in the steps too (see reference: steps).
    - Never rename `id` (shared plan links reference it); a new title is fine.
 3. Preview before → after for the changed fields only, and wait for an ok:
 

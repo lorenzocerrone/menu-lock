@@ -80,7 +80,7 @@ const OWN = JSON.stringify({
 						text: "Boil the spaghetti in lightly salted water.",
 						uses: [{ ingredient: "spaghetti" }],
 						tools: ["pot"],
-						time: { minutes: 9, maxMinutes: 10, handsOff: true, timer: "Spaghetti" },
+						time: { minutes: 9, max_minutes: 10, hands_off: true, timer: "Spaghetti" },
 						until: "al dente",
 					},
 					"Toss everything together.",

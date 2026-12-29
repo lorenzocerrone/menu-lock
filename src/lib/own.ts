@@ -88,7 +88,7 @@ const isTool = (tool: unknown): tool is Tool => TOOLS.some((known) => known === 
 /** A step of which a detail can't be read is still the step, without that detail. */
 const lenientStep = z.object({
 	text: step.text,
-	part: step.part.catch(undefined),
+	component: step.component.catch(undefined),
 	uses: z
 		.array(z.unknown())
 		.transform((uses) =>
@@ -105,8 +105,8 @@ const lenientStep = z.object({
 	time: z
 		.object({
 			minutes: time.minutes,
-			maxMinutes: time.maxMinutes.catch(undefined),
-			handsOff: time.handsOff.catch(undefined),
+			max_minutes: time.max_minutes.catch(undefined),
+			hands_off: time.hands_off.catch(undefined),
 			timer: time.timer.catch(undefined),
 		})
 		.optional()

@@ -19,8 +19,8 @@ describe("steps", () => {
 			uses: [{ ingredient: "milk", share: 0.5 }],
 			tools: ["baking_dish"],
 			oven: 200,
-			part: "Roast",
-			time: { minutes: 35, maxMinutes: 40, handsOff: true, timer: "Roast" },
+			component: "Roast",
+			time: { minutes: 35, max_minutes: 40, hands_off: true, timer: "Roast" },
 			until: "golden",
 		};
 		const { data, problems } = load(["Mix.", roast]);
@@ -48,14 +48,11 @@ describe("steps", () => {
 		expect(problemsOf(uses("milk", 0.5), uses("milk", 0.6), uses("milk", 0.1))).toEqual([
 			'data/recipes/x.json, step 2: the shares of "milk" add up to more than all of it',
 		]);
-		expect(problemsOf(uses("milk", 0.5), uses("milk"))).toEqual([
-			'data/recipes/x.json, step 2: all of "milk", but an earlier step took a share of it',
-		]);
 	});
 
 	it("take longer at most than at least", () => {
-		expect(problemsOf({ text: "Fry.", time: { minutes: 5, maxMinutes: 5 } })).toEqual([
-			'data/recipes/x.json, step 1: "maxMinutes" must be more than "minutes"',
+		expect(problemsOf({ text: "Fry.", time: { minutes: 5, max_minutes: 5 } })).toEqual([
+			'data/recipes/x.json, step 1: "max_minutes" must be more than "minutes"',
 		]);
 		expect(problemsOf({ text: "Fry.", time: { timer: "Egg" } })[0]).toMatch(
 			/step 1, time, minutes: /,

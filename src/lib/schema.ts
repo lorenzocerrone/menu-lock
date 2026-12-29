@@ -119,8 +119,8 @@ export const stepUseSchema = z.strictObject({
 export const stepTimeSchema = z
 	.strictObject({
 		minutes: z.number().positive().describe("How long, or the least."),
-		maxMinutes: z.number().positive().optional().describe('The most: "35 to 40 minutes".'),
-		handsOff: z
+		max_minutes: z.number().positive().optional().describe('The most: "35 to 40 minutes".'),
+		hands_off: z
 			.literal(true)
 			.optional()
 			.describe("It needs nobody meanwhile, but a look now and then: simmering, baking, chilling."),
@@ -129,12 +129,12 @@ export const stepTimeSchema = z
 	.describe("How long the step takes, when that matters.");
 
 export const stepDetailsSchema = z.strictObject({
-	part: text
+	component: text
 		.optional()
 		.describe(
-			'What the step makes, when the dish has parts that can be made at the same time: "Béchamel". The steps of a part go in order. A step without one comes after everything before it.',
+			'What the step makes, when several things are made for the dish and that can overlap: "Béchamel". Steps of the same component go in order. A step without one comes after everything before it.',
 		),
-	text: text.describe("What to do. Without what the other fields say."),
+	text: text.describe("What to do. Best without what the other fields say."),
 	uses: z.array(stepUseSchema).min(1).optional().describe("The ingredients this step needs."),
 	tools: z
 		.array(z.enum(TOOLS))

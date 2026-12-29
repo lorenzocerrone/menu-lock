@@ -280,15 +280,15 @@ describe("format", () => {
 			formatStepDetails({
 				text,
 				oven: 200,
-				part: "Potatoes",
-				time: { minutes: 35, maxMinutes: 40 },
+				component: "Potatoes",
+				time: { minutes: 35, max_minutes: 40 },
 				until: "golden",
 			}),
 		).toBe("Potatoes · oven 200 °C · 35–40 min · until golden");
 		expect(formatStepDetails({ text, time: { minutes: 1.5 } })).toBe("1.5 min");
 		expect(formatStepDetails({ text, time: { minutes: 240 } })).toBe("4 h");
-		expect(formatStepDetails({ text, time: { minutes: 60, maxMinutes: 90 } })).toBe("60–90 min");
-		expect(formatStepDetails({ text, time: { minutes: 60, maxMinutes: 120 } })).toBe("1–2 h");
+		expect(formatStepDetails({ text, time: { minutes: 60, max_minutes: 90 } })).toBe("60–90 min");
+		expect(formatStepDetails({ text, time: { minutes: 60, max_minutes: 120 } })).toBe("1–2 h");
 		expect(
 			formatTools(
 				new Map([

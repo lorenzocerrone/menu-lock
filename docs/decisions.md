@@ -17,6 +17,23 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Cooking mode, 1: steps with details (2026-12-29)
+
+`src/lib/schema.ts` has the fields and `src/lib/steps.ts` the rules. No recipe uses them yet.
+
+- **A share, not an amount** ("half the butter" is 0.5): it stays right when the amount or the servings
+  change. "All of it" may come more than once (broth is heated, then added), so only shares are added up.
+- **`component` says what can overlap**, instead of steps that point at each other: numbers would be
+  wrong after an edit, and a component's name also helps whoever cooks. Its steps go in order; a step
+  without one comes after everything before it.
+- **Tools are a short fixed list**, so that two dishes can be seen to need the same one. The oven is not in
+  it: a step has its temperature, because two dishes can share an oven only at the same one.
+- **Only what can't be right fails the check** (the user): an ingredient that isn't in the recipe or is
+  twice in a step, shares over the whole, a range that ends before it starts. The rest is advice in the
+  `add-recipe` skill.
+- **Phones read a household's steps leniently**: a detail that can't be read is left out, not the recipe.
+- **`change_recipe` and `add_recipe` still take only text**, until every phone has this version.
+
 ## Cooking mode is step K (2026-12-29)
 
 Off hold, after M and before F (the user, from a mock-up). Nothing is built. The app is on a tablet or a

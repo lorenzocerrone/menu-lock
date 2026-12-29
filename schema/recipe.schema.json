@@ -98,15 +98,15 @@
           {
             "type": "object",
             "properties": {
-              "part": {
-                "description": "What the step makes, when the dish has parts that can be made at the same time: \"Béchamel\". The steps of a part go in order. A step without one comes after everything before it.",
+              "component": {
+                "description": "What the step makes, when several things are made for the dish and that can overlap: \"Béchamel\". Steps of the same component go in order. A step without one comes after everything before it.",
                 "type": "string",
                 "minLength": 1
               },
               "text": {
                 "type": "string",
                 "minLength": 1,
-                "description": "What to do. Without what the other fields say."
+                "description": "What to do. Best without what the other fields say."
               },
               "uses": {
                 "description": "The ingredients this step needs.",
@@ -165,12 +165,12 @@
                     "exclusiveMinimum": 0,
                     "description": "How long, or the least."
                   },
-                  "maxMinutes": {
+                  "max_minutes": {
                     "description": "The most: \"35 to 40 minutes\".",
                     "type": "number",
                     "exclusiveMinimum": 0
                   },
-                  "handsOff": {
+                  "hands_off": {
                     "description": "It needs nobody meanwhile, but a look now and then: simmering, baking, chilling.",
                     "type": "boolean",
                     "const": true

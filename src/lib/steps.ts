@@ -10,14 +10,17 @@ export type Step = StepDetails;
 /** Shares are written with two decimals, so three thirds don't add up to exactly 1. */
 const ROUNDING = 0.011;
 
-/** The steps as written. What is wrong with them is added to `problems`. */
+/**
+ * The steps as written. What can't be right is added to `problems`; what is only unusual, like an
+ * ingredient that no step uses, is left to whoever writes the recipe (the add-recipe skill).
+ */
 export function resolveSteps(
 	raw: readonly RawStep[],
 	ingredients: ReadonlySet<string>,
 	where: string,
 	problems: string[],
 ): Step[] {
-	/** How much of each ingredient earlier steps took, of those that say. */
+	/** The shares of each ingredient that earlier steps took. */
 	const taken = new Map<string, number>();
 	return raw.map((written, i) => {
 		if (typeof written === "string") return { text: written };
@@ -29,17 +32,15 @@ export function resolveSteps(
 			if (here.has(ingredient)) problems.push(`${at}: "${ingredient}" is there twice`);
 			here.add(ingredient);
 			const before = taken.get(ingredient) ?? 0;
-			// All of it may come again (broth is heated, then added), but not once a part is gone.
-			if (share === undefined && before > 0)
-				problems.push(`${at}: all of "${ingredient}", but an earlier step took a share of it`);
+			// Only shares count: all of it may come again (broth is heated, then added).
 			const total = before + (share ?? 0);
 			if (before <= 1 + ROUNDING && total > 1 + ROUNDING)
 				problems.push(`${at}: the shares of "${ingredient}" add up to more than all of it`);
 			taken.set(ingredient, total);
 		}
-		const { minutes = 0, maxMinutes } = written.time ?? {};
-		if (maxMinutes !== undefined && maxMinutes <= minutes)
-			problems.push(`${at}: "maxMinutes" must be more than "minutes"`);
+		const { minutes = 0, max_minutes: most } = written.time ?? {};
+		if (most !== undefined && most <= minutes)
+			problems.push(`${at}: "max_minutes" must be more than "minutes"`);
 		return written;
 	});
 }
