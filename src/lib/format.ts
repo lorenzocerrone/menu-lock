@@ -504,6 +504,13 @@ export function formatSpokenTime(ms: number): string {
 	return parts.filter(Boolean).join(" ") || "0 s";
 }
 
+/** In place of that button: "Waits for Ragù and Step 6". */
+export function formatWaitsFor(timers: readonly Timer[]): string {
+	const names = timers.map(({ name }) => name);
+	const last = names.pop() ?? "";
+	return `Waits for ${names.length > 0 ? `${names.join(", ")} and ${last}` : last}`;
+}
+
 /** The button that starts a timer: "Start 18:00". */
 export function formatStartTimer(minutes: number): string {
 	return `Start ${formatClock(minutes * 60_000)}`;

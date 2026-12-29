@@ -48,6 +48,7 @@ import {
 	formatToBuyFor,
 	formatTotalTime,
 	formatUnknownRecipe,
+	formatWaitsFor,
 	formatWeekStart,
 	trimDecimals,
 } from "./format";
@@ -461,6 +462,12 @@ describe("cooking", () => {
 		expect(formatNextTimer([], 0)).toBe("");
 		expect(formatNextTimer(timers, min)).toBe("Rice 4:00 left");
 		expect(formatNextTimer(timers, 6 * min)).toBe("Rice is done");
+	});
+
+	it("a step says which timers it waits for", () => {
+		const timers = ["Ragù", "Step 6", "Step 8"].map((name) => ({ name, ends: 0 }));
+		expect(formatWaitsFor(timers.slice(0, 1))).toBe("Waits for Ragù");
+		expect(formatWaitsFor(timers)).toBe("Waits for Ragù, Step 6 and Step 8");
 	});
 
 	it("a step says where it is and what it takes", () => {

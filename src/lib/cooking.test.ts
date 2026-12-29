@@ -7,6 +7,7 @@ import {
 	stepLines,
 	timerName,
 	viewCooking,
+	waitsFor,
 	withoutTimer,
 	withTimer,
 } from "./cooking";
@@ -142,5 +143,25 @@ describe("timers", () => {
 	it("are called what the recipe says, or after their step", () => {
 		expect(timerName({ text: "Bake.", time: { minutes: 5, timer: "Cake" } }, 3)).toBe("Cake");
 		expect(timerName({ text: "Bake.", time: { minutes: 5 } }, 3)).toBe("Step 3");
+	});
+
+	it("wait for those still running of the steps they need", () => {
+		const step = (preparation: string, timer: string) => ({
+			text: "x",
+			preparation,
+			time: { minutes: 5, timer },
+		});
+		const steps = [step("Ragù", "Ragù"), step("Béchamel", "Milk"), step("Béchamel", "Roux")];
+		const timers = [
+			{ name: "Ragù", ends: 90 * MIN },
+			{ name: "Milk", ends: 5 * MIN },
+			{ name: "Eggs", ends: 90 * MIN }, // of no step
+		];
+		const names = (number: number, now: number) =>
+			waitsFor([...steps, { text: "Layer." }], number, timers, now).map(({ name }) => name);
+		expect(names(2, 0)).toEqual([]);
+		expect(names(3, 0)).toEqual(["Milk"]);
+		expect(names(3, 5 * MIN)).toEqual([]);
+		expect(names(4, 0)).toEqual(["Ragù", "Milk"]);
 	});
 });

@@ -99,3 +99,24 @@ test("another dish is only started after asking, and the sound can be switched o
 	await page.getByRole("button", { name: "Stop cooking" }).click();
 	await expect(page.getByRole("link", { name: /^Spaghetti Carbonara ·/ })).toHaveCount(0);
 });
+
+test("a step's timer waits for the steps it needs, and for no others", async ({ page }) => {
+	await open(page, "/recipe/lasagna");
+	await page.getByRole("button", { name: "Cook", exact: true }).click();
+	const go = async (text: RegExp) => {
+		await page.getByRole("button", { name: "See all steps" }).click();
+		await page.getByRole("button", { name: text }).click();
+	};
+	await go(/Add the passata/);
+	await page.getByRole("button", { name: "Start 1:30:00" }).click();
+	await go(/Warm the milk/); // the béchamel can overlap the ragù
+	await page.getByRole("button", { name: "Start 5:00" }).click();
+	await go(/melt the butter/);
+	await expect(page.getByText("Waits for Step 6", { exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: /^Start/ })).toHaveCount(0);
+	await go(/^10 ?Layer/);
+	await expect(page.getByText("Waits for Ragù and Step 6")).toBeVisible();
+	await go(/melt the butter/);
+	await page.getByRole("button", { name: "Step 6: stop the timer" }).click();
+	await expect(page.getByRole("button", { name: "Start 3:00" })).toBeVisible();
+});

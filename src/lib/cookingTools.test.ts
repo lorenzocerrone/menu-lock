@@ -142,6 +142,22 @@ describe("cooking with an AI app", () => {
 		expect(k.ask({ do: "stopTimer", name: "Step 1" })).toMatchObject({ edits: 0 });
 	});
 
+	it("starts no timer before the steps it needs are done", () => {
+		const k = kitchen();
+		k.ask({ do: "start", recipe: "soup" });
+		k.ask({ do: "goTo", step: 1 });
+		const early = k.ask({ do: "setTimer", name: "Soup" });
+		expect(early).toMatchObject({ edits: 0, failed: true });
+		expect(early.text).toContain("step 2 needs step 1 first, and the cooking is at step 1");
+		k.ask({ do: "setTimer" });
+		expect(k.ask({ do: "goTo", step: 2 }).text).toContain(
+			"Waits for Step 1: not to be started before.",
+		);
+		expect(k.ask({ do: "setTimer" })).toMatchObject({ edits: 0, failed: true });
+		k.ask({ do: "stopTimer", name: "Step 1" });
+		expect(k.ask({ do: "setTimer" }).text).toContain("Started: Soup");
+	});
+
 	it("finishes, and then nothing is being cooked", () => {
 		const k = kitchen();
 		expect(k.see()).toContain("Nothing is being cooked");

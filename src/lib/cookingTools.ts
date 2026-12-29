@@ -14,6 +14,7 @@ import {
 	stepLines,
 	timerName,
 	viewCooking,
+	waitsFor,
 } from "./cooking";
 import type { Data } from "./data";
 import type { IsoDate } from "./dates";
@@ -26,9 +27,10 @@ import {
 	formatStepAmount,
 	formatStepOf,
 	formatStepSetup,
+	formatWaitsFor,
 } from "./format";
 import { day, type EntryId, findMeal, isItem, type RecipeMeal } from "./plan";
-import type { Step } from "./steps";
+import { neededFor, type Step } from "./steps";
 
 export type CookingWish =
 	| {
@@ -68,9 +70,11 @@ export function describeCooking(shared: Shared, { today, now, data }: At, whole 
 	const { recipe, step } = view;
 	const { steps } = recipe;
 	const next = steps[step];
+	const waits = waitsFor(steps, step, cooking.timers, now);
 	const parts = [
 		`${recipe.title}, ${formatServes(cooking.servings)}`,
 		step === 0 ? describeStart(cooking, view) : describeStep(cooking, view, step),
+		waits.length > 0 ? `${formatWaitsFor(waits)}: not to be started before.` : "",
 		describeTimers(cooking, now),
 		whole
 			? steps.map((_, i) => describeStep(cooking, view, i + 1)).join("\n\n")
@@ -174,6 +178,18 @@ export function planCooking(
 				return refused(`No timer was set: say how many minutes "${name}" should have.`);
 			if (known && wish.minutes === undefined && !isDone(known, now))
 				return said(`Already running. ${describeTimers(cooking, now)}`);
+			if (of && index !== undefined && (!known || isDone(known, now))) {
+				const waits = waitsFor(steps, index + 1, cooking.timers, now);
+				if (waits.length > 0)
+					return refused(
+						`No timer was started. ${formatWaitsFor(waits)}. If that is ready early, stop its timer first. ${describeTimers(cooking, now)}`,
+					);
+				const missing = neededFor(steps, index + 1).filter((n) => n >= number && n !== index + 1);
+				if (missing.length > 0)
+					return refused(
+						`No timer was started: step ${index + 1} needs step ${missing[0]} first, and the cooking is at ${number === 0 ? "getting everything out" : `step ${number}`}.`,
+					);
+			}
 			const called = known?.name ?? (of ? timerName(of, (index ?? 0) + 1) : name.trim());
 			const edit: Edit = {
 				do: "setTimer",

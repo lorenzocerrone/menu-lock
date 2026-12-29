@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { isDone, type Timer } from "../lib/cooking";
-import { formatClock, formatStartTimer } from "../lib/format";
+import { formatClock, formatStartTimer, formatWaitsFor } from "../lib/format";
 import { useApp } from "../state/app";
 
 const button =
@@ -96,6 +96,19 @@ export function TimerStart({ name, minutes }: { name: string; minutes: number })
 					+1
 				</button>
 			</div>
+		</section>
+	);
+}
+
+/** In its place while a step it needs is still going. */
+export function TimerWaits({ timers }: { timers: readonly Timer[] }) {
+	return (
+		<section
+			aria-label="Timer"
+			className="rounded-card border border-rule-soft bg-inset px-4 py-3 shadow-card"
+		>
+			<p className="font-medium text-lg leading-tight">{formatWaitsFor(timers)}</p>
+			<p className="mt-1 text-muted">Ready early? Stop its timer.</p>
 		</section>
 	);
 }
