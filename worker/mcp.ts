@@ -21,6 +21,7 @@ import {
 	searchRecipes,
 	showRecipe,
 } from "../src/lib/assistant";
+import { type CookingWish, describeCooking } from "../src/lib/cookingTools";
 import type { Data } from "../src/lib/data";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
@@ -69,6 +70,8 @@ export type HouseholdTools = {
 	recipes(): Promise<Own>;
 	look(): Promise<Look | Stopped>;
 	change(wanted: Wanted, today: IsoDate): Promise<Answer>;
+	/** Changes what is being cooked. */
+	cook(wish: CookingWish, today: IsoDate): Promise<Answer>;
 	/** The stored versions of a recipe, oldest first. */
 	versions(id: string): Promise<Version[]>;
 	/** Changes a recipe for good; `person` is who asked. */
@@ -518,6 +521,98 @@ function toolsFor(recipes: Recipes): Tool[] {
 			}),
 			annotations: CHANGES,
 			run: ({ name }, household, today) => household.change({ do: "removeGrocery", name }, today),
+		}),
+		tool({
+			name: "get_cooking",
+			title: "See what is being cooked",
+			description:
+				"Shows the dish the household is cooking right now in menu.lock: the step it is at with its ingredients and amounts, the timers with the time left, and the next step. Someone may also move on by tapping the screen in the kitchen, so look here before you go by where you think it is. Answer briefly: the person is cooking, and may be listening instead of reading. Give amounts and times as they are here; don't work them out from the recipe.",
+			input: z.strictObject({
+				all_steps: z
+					.boolean()
+					.optional()
+					.describe("true: every step with its amounts, to answer something about another step"),
+			}),
+			annotations: READS,
+			run: async ({ all_steps: whole }, household, today) => {
+				const { shared } = await lookAt(household);
+				return describeCooking(shared, { today, now: Date.now(), data }, whole);
+			},
+		}),
+		tool({
+			name: "start_cooking",
+			title: "Start cooking",
+			description:
+				"Opens a recipe in menu.lock's cooking mode, on every screen of the household, so that the person can follow it step by step with you and without touching anything. Do it straight away when the person wants to cook. It begins with what to get out; go_to_step 1 when they are ready. Give the planned meal's id from get_week when it is one, so that its servings and changed ingredients count; with only a recipe, today's meal of it is used if there is one. The household cooks one dish at a time.",
+			input: z.strictObject({
+				meal: z.string().optional().describe("The planned meal's id, from get_week"),
+				recipe: z.string().optional().describe("Or the recipe's id, from search_recipes"),
+				servings: servings.describe("For how many; as planned if absent"),
+				replace: z
+					.boolean()
+					.optional()
+					.describe("true: stop the other dish that is being cooked. Only when the person agreed"),
+			}),
+			annotations: CHANGES,
+			run: (wish, household, today) => household.cook({ do: "start", ...wish }, today),
+		}),
+		tool({
+			name: "go_to_step",
+			title: "Go to a step",
+			description:
+				'Shows a step of the dish being cooked on every screen, and gives it to you to read out: what to do, with the amounts. For "next" give the number after the one it is at, and for "back" the one before; look with get_cooking if you aren\'t sure where it is. Read out what to do and the amounts in a sentence or two, and offer the timer if the step has one. It starts no timer.',
+			input: z.strictObject({
+				step: z.number().int().min(0).describe("The step's number; 0 is getting everything out"),
+			}),
+			annotations: ADDS,
+			run: ({ step }, household, today) => household.cook({ do: "goTo", step }, today),
+		}),
+		tool({
+			name: "set_timer",
+			title: "Start or change a timer",
+			description:
+				'Starts a timer of the dish being cooked, or gives a running one another time. It shows on every screen and rings on the one in the kitchen; you can\'t tell the person when it ends. Only when the person asks for it or agrees: a timer never starts by itself. With nothing given it starts the timer of the current step. For "2 more minutes", look with get_cooking how much is left and give the new total.',
+			input: z.strictObject({
+				name: z
+					.string()
+					.trim()
+					.min(1)
+					.max(60)
+					.optional()
+					.describe(
+						'Which one, such as "Rice"; the current step\'s if absent. A new name makes a new timer',
+					),
+				minutes: z
+					.number()
+					.positive()
+					.max(24 * 60)
+					.optional()
+					.describe(
+						"How long from now, not how much more; 1.5 is a minute and a half. As the step says if absent",
+					),
+			}),
+			annotations: ADDS,
+			run: (wish, household, today) => household.cook({ do: "setTimer", ...wish }, today),
+		}),
+		tool({
+			name: "stop_timer",
+			title: "Stop a timer",
+			description:
+				"Takes a timer of the dish being cooked away on every screen, and with it the ringing when it is done.",
+			input: z.strictObject({
+				name: z.string().trim().min(1).max(60).describe("Its name, from get_cooking"),
+			}),
+			annotations: CHANGES,
+			run: ({ name }, household, today) => household.cook({ do: "stopTimer", name }, today),
+		}),
+		tool({
+			name: "finish_cooking",
+			title: "Finish cooking",
+			description:
+				"Ends cooking mode on every screen, with its timers. When the person says that the dish is ready or that they stop. If it isn't at the last step, or a timer is running, and they didn't clearly say so, ask first. The plan stays as it is.",
+			input: z.strictObject({}),
+			annotations: CHANGES,
+			run: (_, household, today) => household.cook({ do: "finish" }, today),
 		}),
 	];
 }

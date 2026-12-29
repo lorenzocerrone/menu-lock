@@ -76,6 +76,20 @@ the steps (the user). In the code a resolved recipe keeps `prepTime`, like all o
   not the preparation's name: that would clash with the preparation's long timer.
 - **"Stop cooking" is in the list of steps**, away from Next. It and Done can be undone for a few seconds.
 
+### Cooking with Claude
+
+`src/lib/cookingTools.ts` turns what is asked for into the same edits as a tap.
+
+- **`go_to_step` answers with the step**, amounts included, so "next" is one call and not two: that is
+  what makes it quick enough to talk to.
+- **Every tool says what it becomes** ("step 5", "7 minutes from now"). So Claude has to know where the
+  cooking is: `get_cooking` says so, and someone may have tapped in between.
+- **`set_timer` with nothing given starts the step's own timer**, and does nothing when that runs already.
+- **Naming only the recipe means today's planned meal of it**, if there is one: its changes would
+  otherwise be forgotten without a word.
+- **Another dish is replaced only with `replace`**, which Claude may send once the person agrees.
+- **Claude can't speak up when a timer ends**, and its tools say so: the screen in the kitchen rings.
+
 ## Roadmap step S: what F needs of it (2026-12-29)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided. `src/lib/readShared.ts` reads what the server has

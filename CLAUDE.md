@@ -59,6 +59,7 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  people (who belongs to the household),
                  readShared (what the server stored, leaving out only what can't be read),
                  cooking (the dish being cooked: its step, its timers, what a step uses),
+                 cookingTools (cooking it with an AI app),
                  own (the household's own recipes, laid over the shared ones), recipeChanges (changing
                  one for good, its history, going back), steps (a recipe's steps and their details),
                  format, stored; fixtures.ts is for tests only
@@ -74,7 +75,7 @@ src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, R
 src/routes/      pages: planner (`/`), recipes, recipe, grocery, cook (`/cook`, one step fills the screen); the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
 worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
-                 mcp.ts (the tools an AI app has: read and change the plan, the grocery list and recipes),
+                 mcp.ts (the tools an AI app has: read and change the plan, the grocery list and recipes, and cook),
                  household.ts (the Durable Object: stores and sends; what a change means is
                  src/lib/household.ts)
 tests/server/    the server's tests

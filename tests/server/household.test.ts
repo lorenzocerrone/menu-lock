@@ -692,3 +692,18 @@ it("keeps what is being cooked, sends it to every phone, and forgets it when it 
 	c.send("cook-3", { do: "finishCooking", id: "c1" });
 	expect((await c.next()).cooking).toBeUndefined();
 });
+
+it("lets an AI app cook on every screen, and see what is tapped there", async () => {
+	const a = await phone();
+	await a.next();
+	expect(await use("start_cooking", { recipe: "lasagna" })).toContain("Started.");
+	const { cooking } = await a.next();
+	expect(cooking).toMatchObject({ recipe: "lasagna", step: 0 });
+	a.send("tap", { do: "goToStep", id: cooking?.id ?? "", step: 5 });
+	await a.next();
+	expect(await use("get_cooking")).toContain("Step 5 of 12");
+	expect(await use("set_timer")).toContain("Started: Ragù");
+	expect((await a.next()).cooking?.timers).toMatchObject([{ name: "Ragù" }]);
+	expect(await use("finish_cooking")).toContain("Finished");
+	expect((await a.next()).cooking).toBeUndefined();
+});

@@ -7,6 +7,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { DATA } from "../src/dataset";
 import type { Answer } from "../src/lib/assistant";
+import { type CookingWish, planCooking } from "../src/lib/cookingTools";
 import type { Data } from "../src/lib/data";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import { cookingSchema, purchaseSchema, type Shared } from "../src/lib/edits";
@@ -26,7 +27,7 @@ import {
 import { type Change, NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { isListed, nameOf, type People, readPeople } from "../src/lib/people";
 import { EMPTY_PLAN } from "../src/lib/plan";
-import { NOTHING_SHARED, planChange, type Wanted } from "../src/lib/planning";
+import { NOTHING_SHARED, type Planned, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { type ReadShared, readRows, readShared } from "../src/lib/readShared";
 import { planVersion, type RecipeWish, type Version } from "../src/lib/recipeChanges";
@@ -176,11 +177,21 @@ export class Household extends DurableObject<Env> {
 
 	/** What a tool for AI apps changes (mcp.ts): decided and done in one step, so nothing comes between. */
 	change(wanted: Wanted, today: IsoDate): Answer {
+		return this.decide(today, (shared) => planChange(wanted, shared, today, this.data, newId));
+	}
+
+	/** The same for what is being cooked. */
+	cook(wish: CookingWish, today: IsoDate): Answer {
+		const at = { today, now: Date.now(), data: this.data };
+		return this.decide(today, (shared) => planCooking(wish, shared, at, newId));
+	}
+
+	private decide(today: IsoDate, plan: (shared: Shared) => Planned): Answer {
 		const stored = this.read();
 		if (!stored) return { text: STOPPED_ANSWER, failed: true };
 		const { rev, shared } = stored;
 		if (rev === 0) return NOTHING_SHARED;
-		const { edits, ...answer } = planChange(wanted, shared, today, this.data, newId);
+		const { edits, ...answer } = plan(shared);
 		if (edits.length > 0 && !this.apply({ id: newId(), edits }, today))
 			return { text: "Nothing was changed: the plan is full.", failed: true };
 		return answer;

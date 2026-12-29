@@ -516,7 +516,7 @@ add, put back.
 
 ## K. Cooking mode
 
-Designed with the user on 2026-12-29. Made: steps with details, Claude's recipe tools taking them, and the cooking screen. The mock-up, which can be clicked through:
+Designed with the user on 2026-12-29. Made: steps with details, Claude's recipe tools taking them, the cooking screen, and the tools to run it by talking to Claude. The mock-up, which can be clicked through:
 [Cooking mode for menu.lock](https://claude.ai/artifact/WvJDCUMCeEXVVHFiLr8Svj) (private to the user).
 
 **Decided by the user** (2026-12-29)
@@ -550,7 +550,7 @@ Designed with the user on 2026-12-29. Made: steps with details, Claude's recipe 
 
 - **It opens with everything to get out.** A tap on the progress bar shows all the steps, to jump to one.
 - **Plain-text steps work too**, without ingredients or a timer.
-- **Tools**: `start_cooking`, `get_cooking`, `go_to_step`, `set_timer`, `finish_cooking`. They name what
+- **Tools** (made): `start_cooking`, `get_cooking`, `go_to_step`, `set_timer`, `stop_timer`, `finish_cooking`. They name what
   it becomes ("step 5", "4 minutes left"), never "next" or "2 more", so that a repeated call does
   nothing. Answers can be read aloud: the step with its amounts, and the timers.
 
@@ -575,7 +575,7 @@ saying when to turn the oven on, about 15 minutes ahead. `src/lib/schema.ts` has
 
 **Pull requests**, as proposed: 1. reading steps with details (made); 2. `change_recipe`
 and `add_recipe` taking them, with the first three recipes (made); 3. the session and its screen (made); 4. the
-tools for it; 5. the other recipes, a few at a time.
+tools for it (made); 5. the other recipes, a few at a time.
 
 **Open questions**
 
