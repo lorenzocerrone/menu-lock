@@ -243,6 +243,7 @@ describe("the MCP address", () => {
 			["restore_recipe", false, false, true],
 			["add_meals", false, false, true],
 			["update_meal", false, true, true],
+			["change_meal", false, true, true],
 			["remove_meal", false, true, true],
 			["add_groceries", false, true, true],
 			["remove_grocery", false, true, true],
@@ -301,6 +302,24 @@ describe("the MCP address", () => {
 		const { text } = await use("remove_meal", { meal: "m1" });
 		expect(text).toContain(changed);
 		expect(text).toContain("Its ingredient changes went with it");
+	});
+
+	it("changes the ingredients of one meal, and not the recipe", async () => {
+		plan({ do: "addMeal", id: "m1", date: "2026-12-28", recipe: "carbonara", servings: 2 });
+		const changes = [{ do: "set", ingredient: "guanciale", quantity: "175 g" }];
+		expect((await use("change_meal", { meal: "m1", changes })).text).toContain(
+			"Changed: Spaghetti Carbonara, serves 2, changed (Guanciale 175 g)",
+		);
+		expect((await use("get_groceries")).text).toMatch(/- Guanciale 175 g/);
+		expect((await use("get_recipe", { recipe: "carbonara" })).text).not.toContain("175 g");
+		for (const wrong of [
+			[],
+			[{ do: "set", ingredient: "egg" }],
+			[{ do: "burn", ingredient: "egg" }],
+		])
+			expect(await use("change_meal", { meal: "m1", changes: wrong })).toMatchObject({
+				isError: true,
+			});
 	});
 
 	it("shows the plan, by the day it is in Zurich", async () => {

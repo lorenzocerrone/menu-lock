@@ -151,7 +151,7 @@ describe("changing a meal for an AI app", () => {
 		expect(Object.keys(dates)).toEqual([d(1)]);
 		expect(text).toContain("Removed: DAL, serves 4, changed (Egg 2 instead of Onion) · Sun 25 Oct");
 		expect(text).toContain(
-			"Its ingredient changes went with it: adding the recipe again doesn't bring them back.",
+			"Its ingredient changes went with it: adding the recipe again doesn't bring them back by itself.",
 		);
 		expect(use(plan, { do: "remove", meal: dal }).text).not.toContain("changes");
 	});

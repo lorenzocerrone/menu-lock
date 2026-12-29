@@ -1,5 +1,5 @@
 /**
- * The changes an AI app can make to the plan (docs/ROADMAP.md, steps P and G): what it
+ * The changes an AI app can make to the plan (docs/ROADMAP.md, steps P, G and M): what it
  * asks for becomes ordinary edits, or a reason why not. Asking for the same twice
  * is harmless, because an answer can get lost: a recipe goes on a day only once,
  * a thing is on the grocery list by itself only once, and both are told what to
@@ -14,12 +14,14 @@ import {
 	nameMeal,
 	noSuchRecipe,
 } from "./assistant";
+import { applyChanges } from "./changes";
 import type { Data } from "./data";
 import { addDays, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, type Shared } from "./edits";
 import { readQuantity, toExtra } from "./extras";
 import { formatFullDate, formatLineQuantity, formatServes } from "./format";
 import { type GroceryLine, lineKey, rangeEnd } from "./grocery";
+import { describePlanned, editsForMeal, type WantedChange } from "./mealChanges";
 import { mealNeeds } from "./needs";
 import {
 	day,
@@ -48,6 +50,8 @@ export type Wanted =
 			servings?: number | undefined;
 	  }
 	| { do: "remove"; meal: EntryId }
+	/** Its ingredients, for this meal only. */
+	| { do: "changeMeal"; meal: EntryId; changes: readonly WantedChange[] }
 	| { do: "addGroceries"; items: WantedGrocery[] }
 	| { do: "removeGrocery"; name: string };
 
@@ -84,6 +88,8 @@ export function planChange(
 			return update(wanted, shared.plan, today, data);
 		case "remove":
 			return remove(wanted.meal, shared.plan, today, data);
+		case "changeMeal":
+			return changeMeal(wanted, shared, today, data);
 		case "addGroceries":
 			return addGroceries(wanted.items, shared, today, data, newId);
 		case "removeGrocery":
@@ -177,9 +183,50 @@ function remove(id: EntryId, plan: Plan, today: IsoDate, data: Data): Planned {
 	const { meal, date } = found;
 	const lost =
 		!isItem(meal) && meal.changes?.length
-			? "\nIts ingredient changes went with it: adding the recipe again doesn't bring them back."
+			? "\nIts ingredient changes went with it: adding the recipe again doesn't bring them back by itself."
 			: "";
 	return said(`Removed: ${mealLine(meal, date, data)}${lost}`, [{ do: "remove", ids: [id] }]);
+}
+
+/** All of the changes or, if one can't be made, none. */
+function changeMeal(
+	{ meal: id, changes }: Extract<Wanted, { do: "changeMeal" }>,
+	shared: Shared,
+	today: IsoDate,
+	data: Data,
+): Planned {
+	const found = upcoming(shared.plan, id, today);
+	if (!found) return refused(`Nothing was changed. ${notThere(id)}`);
+	const { meal, date } = found;
+	if (isItem(meal)) return refused("Nothing was changed: an extra has no ingredients.");
+	const recipe = data.recipeById.get(meal.recipe);
+	if (!recipe) return refused(`Nothing was changed. ${nameMeal(meal, data)}`);
+
+	const { edits, problems } = editsForMeal(changes, shared.plan, meal, recipe, data);
+	if (problems.length > 0) {
+		const { lines, skipped } = applyChanges(recipe, meal.changes, data.dictionary);
+		return refused(
+			[
+				"Nothing was changed.",
+				...new Set(problems),
+				`This meal has: ${lines.map((line) => describePlanned(line, meal, recipe)).join(", ")}.`,
+				...(skipped.length > 0 ? [`Left out: ${skipped.map(({ name }) => name).join(", ")}.`] : []),
+			].join("\n"),
+		);
+	}
+	const changed = findMeal(edits.reduce(applyEdit, shared).plan, id)?.meal;
+	const after = changed && !isItem(changed) ? changed : meal;
+	const loose = applyChanges(recipe, after.changes, data.dictionary).lines.filter(
+		(line) => line.change && (line.free || line.aside),
+	);
+	const note =
+		loose.length > 0
+			? `\nOn the grocery list as written, not added up with the rest: ${loose.map((line) => describePlanned(line, after, recipe)).join(", ")}`
+			: "";
+	return said(
+		`${edits.length === 0 ? "Already so" : "Changed"}: ${mealLine(after, date, data)}${note}`,
+		edits,
+	);
 }
 
 /** Each is on the list by itself once: asked for again, it gets the quantity it should have. */
@@ -239,7 +286,7 @@ function removeGrocery(name: string, { plan }: Shared, today: IsoDate, data: Dat
 			[
 				"Nothing was removed: it is on the list only because the plan needs it.",
 				...meals,
-				"An extra on a day goes with remove_meal. An ingredient of a meal is left out, or marked as at home, in the app.",
+				"An extra on a day goes with remove_meal. An ingredient of a meal is left out with change_meal; that it is at home is marked in the app.",
 			].join("\n"),
 		);
 	const loose = [...linesByKey({ dates: {}, extras: plan.extras }, today, today, data).values()];

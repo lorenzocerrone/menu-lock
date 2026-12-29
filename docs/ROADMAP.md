@@ -12,8 +12,9 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. **S is parked**, its first part done:
 the rest waits until a later step needs it. A, B, C, P, E and the names of D are done.
-**Now: G**, built; then M, its open questions first, then F (the user, 2026-12-29). Several households
-wait until someone wants to join (the user, 2026-12-28: nobody does). Keep this line true.
+**Now: G and M**, both built; then the small part of S that is left to do (see there), then F
+(the user, 2026-12-29). Several households wait until someone
+wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
 | ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -73,7 +74,16 @@ account. **Not a product**, and these follow from that:
 
 ## S. Safety
 
-**Parked by the user on 2026-12-27**, after the late changes (1) and the simulation (5):
+**Before F, a small part of it** (the user, 2026-12-29), in one pull request: hearts are a new thing
+that is stored.
+
+- **Check the plan, ticks and extras when reading them.** Leave out only what can't be read, keep the
+  rest, set the original aside and report it. Step E did this for recipes only.
+- **A server that meets data newer than itself leaves it alone** (`shape` in `worker/household.ts`).
+- **An index for forgetting old batches.**
+- Not: copies of the database, a download, or numbered migrations before a stored shape changes.
+
+**The rest was parked by the user on 2026-12-27**, after the late changes (1) and the simulation (5):
 worth keeping in mind, not worth building yet. What brings each part back:
 
 - **Migrations (3)**: before the first change to the shape of what is already stored, once
@@ -480,20 +490,18 @@ before (see "Buying suggestions" under Later), and adding an extra to a day.
 
 ## M. One meal by Claude
 
-"No onion on Thursday", "tofu instead of the chicken tonight". Today Claude has to send the person
-to the app, and could change the recipe for good by mistake. A pull request of its own, after G.
+Built, 2026-12-29; `decisions.md` says how it works. "No onion on Thursday", "tofu instead of the
+chicken tonight": Claude had to send the person to the app, and could change the recipe for good by
+mistake.
 
-- Leave out, swap, add or change the amount of an ingredient in one planned meal, and put it back.
-- `change_recipe`, `update_meal` and `remove_meal` say that this is done in the app, or that it can't
-  be brought back: their descriptions change with it.
+**Tool**: `change_meal`, with one or more changes to a planned meal: leave out, swap, set the amount,
+add, put back.
 
-**Where.** The edits `changeMeal` and `resetChange` exist (`src/lib/edits.ts`,
-`src/lib/changes.ts`).
+**Decided by the user** (2026-12-29)
 
-**Open questions**
-
-- May Claude use something that is not in the dictionary, as the app allows for a planned meal?
-- Are the amounts Claude gives for the servings planned, or for the recipe's own?
+- **Claude may use something that is not in the dictionary**, as the app allows, but only if the person
+  named it and nothing in the dictionary is the same thing.
+- **Amounts are for the servings planned**: "300 g on Thursday" is what is on the table on Thursday.
 
 ## F. Likes and sorting
 
