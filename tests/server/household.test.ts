@@ -670,3 +670,25 @@ it("gives nothing to someone who isn't on the list, or when the list is missing 
 	expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({ id: "ada", name: "Ada" });
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(stored);
 }, 120_000);
+
+it("keeps what is being cooked, sends it to every phone, and forgets it when it is finished", async () => {
+	const [a, b] = await Promise.all([phone(), phone()]);
+	await Promise.all([a.next(), b.next()]);
+	const cooking = { id: "c1", date: today, recipe: "lasagna", servings: 4, step: 0, timers: [] };
+	const ragu = { name: "Ragù", ends: Date.now() + 60_000 };
+	a.send("cook-1", { do: "cook", cooking });
+	expect((await b.next()).cooking).toEqual(cooking);
+	b.send(
+		"cook-2",
+		{ do: "goToStep", id: "c1", step: 5 },
+		{ do: "setTimer", id: "c1", timer: ragu },
+	);
+	await a.next();
+	expect((await a.next()).cooking).toEqual({ ...cooking, step: 5, timers: [ragu] });
+	await stop();
+	await start();
+	const c = await phone();
+	expect((await c.next()).cooking).toEqual({ ...cooking, step: 5, timers: [ragu] });
+	c.send("cook-3", { do: "finishCooking", id: "c1" });
+	expect((await c.next()).cooking).toBeUndefined();
+});

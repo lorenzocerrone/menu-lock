@@ -7,6 +7,7 @@
 import { useMemo } from "react";
 import { useStore } from "zustand";
 import { DATA } from "../dataset";
+import { type CookingView, viewCooking } from "../lib/cooking";
 import { localIsoDate } from "../lib/dates";
 import { type GroceryAisle, progress } from "../lib/grocery";
 import { mealNeeds, type Need } from "../lib/needs";
@@ -40,6 +41,7 @@ const save = ({ base, waiting, grocery }: AppState) =>
 		grocery: { ticks: base.ticks, range: grocery.range },
 		waiting,
 		purchases: base.purchases,
+		...(base.cooking ? { cooking: base.cooking } : {}),
 	});
 save(store.getState());
 store.subscribe((state, before) => {
@@ -73,6 +75,18 @@ export function useGrocery(): { aisles: GroceryAisle[]; left: number; total: num
 	);
 	const { ticks } = grocery;
 	return useMemo(() => ({ aisles, ...progress(aisles, ticks) }), [aisles, ticks]);
+}
+
+/** The dish being cooked, with the changes of the meal it is for; `null` without one, or if it is unknown. */
+export function useCookingView(): CookingView | null {
+	const cooking = useApp((s) => s.cooking);
+	const plan = useApp((s) => s.plan);
+	const past = useApp((s) => s.base.plan);
+	const data = useApp((s) => s.data);
+	return useMemo(
+		() => cooking && viewCooking(cooking, [plan, past], data),
+		[cooking, plan, past, data],
+	);
 }
 
 /** What each planned meal still needs. Whatever days this phone's list covers. */

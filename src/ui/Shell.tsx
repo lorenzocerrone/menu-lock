@@ -6,6 +6,7 @@ import { useApp, useGrocery } from "../state/app";
 import { SIGN_IN, SIGN_OUT, useRefused, useSignedOut, useStopped } from "../state/session";
 import { PREVIEW } from "../state/storage";
 import { useOffline } from "../state/sync";
+import { CookingStrip } from "./CookingStrip";
 import { spring } from "./motion";
 import { Roll } from "./Roll";
 import { Toasts } from "./Toasts";
@@ -31,10 +32,13 @@ export function Shell({ children }: { children?: ReactNode }) {
 	const offline = useOffline();
 	const waiting = useApp((s) => s.waiting.length);
 	// A recipe is read without the tabs: its "Add to week" button takes their place.
-	const tabs = !pathname.startsWith("/recipe/");
+	const cooking = pathname === "/cook";
+	const tabs = !pathname.startsWith("/recipe/") && !cooking;
 	return (
 		<div className="paper-grain min-h-dvh bg-paper text-ink">
-			<div className="mx-auto flex min-h-dvh max-w-3xl flex-col px-4">
+			<div
+				className={`mx-auto flex min-h-dvh flex-col px-4 ${cooking ? "max-w-6xl" : "max-w-3xl"}`}
+			>
 				<header className="flex items-baseline gap-3 pt-4">
 					<h1 className="font-bold font-mono text-sm tracking-tight">
 						menu<span className="text-sienna">.lock</span>
@@ -80,6 +84,8 @@ export function Shell({ children }: { children?: ReactNode }) {
 					</div>
 				) : null}
 
+				{cooking ? null : <CookingStrip />}
+
 				<nav
 					hidden={!tabs}
 					aria-label="Sections"
@@ -119,7 +125,9 @@ export function Shell({ children }: { children?: ReactNode }) {
 					</div>
 				</nav>
 
-				<main className="flex-1 pt-2 pb-28 wide:pb-10">{children ?? <Outlet />}</main>
+				<main className={cooking ? "flex flex-1 flex-col pt-2" : "flex-1 pt-2 pb-28 wide:pb-10"}>
+					{children ?? <Outlet />}
+				</main>
 			</div>
 			<Toasts />
 		</div>

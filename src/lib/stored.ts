@@ -6,12 +6,14 @@
  *
  *   { "version": 1, "plan": <planCodec.ts>,
  *     "grocery": { "ticks": { <line>: { <unit>: amount } }, "range": "all" | { "days": n } },
- *     "waiting": [{ "id", "edits": [<edits.ts>] }], "purchases": [<today's, purchases.ts>] }
+ *     "waiting": [{ "id", "edits": [<edits.ts>] }], "purchases": [<today's, purchases.ts>],
+ *     "cooking": <cooking.ts>, absent when nothing is }
  */
 import { z } from "zod";
+import type { Cooking } from "./cooking";
 import type { Dictionary } from "./data";
 import type { IsoDate } from "./dates";
-import { purchaseSchema } from "./edits";
+import { cookingSchema, purchaseSchema } from "./edits";
 import { DEFAULT_GROCERY, type GroceryState } from "./grocery";
 import { type WaitingBatch, waitingSchema } from "./household";
 import { EMPTY_PLAN, type EntryId, type Plan } from "./plan";
@@ -26,6 +28,7 @@ export type StoredState = {
 	grocery: GroceryState;
 	waiting: WaitingBatch[];
 	purchases: readonly Purchase[];
+	cooking?: Cooking;
 };
 
 export const NOTHING_STORED: StoredState = {
@@ -49,6 +52,7 @@ const stored = z.object({
 	waiting: z.array(z.unknown()).catch([]),
 	// Missing in what was stored before phase 2b.
 	purchases: z.array(purchaseSchema).catch([]),
+	cooking: cookingSchema.optional().catch(undefined),
 });
 
 export function encodeStored(state: StoredState): string {
@@ -58,6 +62,7 @@ export function encodeStored(state: StoredState): string {
 		grocery: state.grocery,
 		waiting: state.waiting,
 		purchases: state.purchases,
+		cooking: state.cooking,
 	});
 }
 
@@ -90,5 +95,6 @@ export function decodeStored(
 			return batch.success ? [batch.data] : [];
 		}),
 		purchases: parsed.data.purchases,
+		...(parsed.data.cooking ? { cooking: parsed.data.cooking } : {}),
 	};
 }

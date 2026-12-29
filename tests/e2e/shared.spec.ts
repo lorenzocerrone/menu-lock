@@ -241,3 +241,19 @@ test("a recipe added through an AI app can be planned and shopped for, and goes 
 	await expect(b.page.getByRole("heading", { name: "Hummus" })).toBeVisible();
 	await expect(card(b)).toHaveCount(0);
 });
+
+test("what is cooked on one phone is followed on the other, also after a break", async () => {
+	await open(a.page, "/recipe/lasagna");
+	await a.page.getByRole("button", { name: "Cook", exact: true }).click();
+	await open(b.page, "/");
+	await b.page.getByRole("link", { name: /^Lasagna · getting ready/ }).click();
+	await b.page.getByRole("button", { name: "Start cooking" }).click();
+	await expect(a.page.getByText("Step 1 of 12 · Ragù")).toBeVisible();
+	await a.cut();
+	await a.page.getByRole("button", { name: "Next" }).click();
+	await a.page.getByRole("button", { name: "Start 10:00" }).click();
+	await expect(b.page.getByText("Step 1 of 12 · Ragù")).toBeVisible();
+	await a.restore();
+	await expect(b.page.getByText("Step 2 of 12 · Ragù")).toBeVisible();
+	await expect(b.page.getByRole("list", { name: "Timers" })).toContainText("Step 2");
+});

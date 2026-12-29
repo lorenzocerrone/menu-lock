@@ -5,6 +5,7 @@
  */
 import { z } from "zod";
 import { withAllServings } from "./changes";
+import { type Cooking, isOver } from "./cooking";
 import type { Data } from "./data";
 import { addDays, daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
@@ -53,6 +54,8 @@ export type ServerMessage =
 			plan: Plan;
 			ticks: Ticks;
 			purchases?: readonly Purchase[];
+			/** Absent when nothing is being cooked, and from an older server. */
+			cooking?: Cooking;
 			recipes?: Own;
 			done?: string;
 	  }
@@ -68,13 +71,20 @@ const oldest = (today: IsoDate) => addDays(today, -KEEP_PAST_DAYS);
 /**
  * Without long past days and past purchases, and without the ticks of what nothing
  * from today on needs. The last two weeks stay, for changes that arrive late. An
- * amount set by hand gets how many it is for, if an older app didn't say.
+ * amount set by hand gets how many it is for, if an older app didn't say. Cooking that was
+ * forgotten ends.
  */
 export function settle(shared: Shared, today: IsoDate, data: Data): Shared {
 	const plan = withAllServings(dropBefore(shared.plan, oldest(today)), data);
 	const ticks = pruneTicks(shared.ticks, everything(plan, today, data));
 	const purchases = keepPurchases(shared.purchases, ({ date }) => date >= today);
-	return same(shared, { plan, ticks, purchases });
+	const { cooking } = shared;
+	return same(shared, {
+		plan,
+		ticks,
+		purchases,
+		...(cooking && !isOver(cooking, today) ? { cooking } : {}),
+	});
 }
 
 const everything = (plan: Plan, today: IsoDate, data: Data) =>
@@ -96,13 +106,15 @@ export function withoutTickedExtras(shared: Shared, today: IsoDate, data: Data):
 	return settle({ ...shared, plan: { ...shared.plan, extras } }, today, data);
 }
 
-/** A purchase can't be from the future, whatever that phone's clock says. */
+/** A purchase can't be from the future, nor cooking, whatever that phone's clock says. */
 export function notLater(edits: readonly Edit[], today: IsoDate): Edit[] {
-	return edits.map((edit) =>
-		edit.do === "buy" && edit.purchase.date > today
-			? { ...edit, purchase: { ...edit.purchase, date: today } }
-			: edit,
-	);
+	return edits.map((edit) => {
+		if (edit.do === "buy" && edit.purchase.date > today)
+			return { ...edit, purchase: { ...edit.purchase, date: today } };
+		if (edit.do === "cook" && edit.cooking.date > today)
+			return { ...edit, cooking: { ...edit.cooking, date: today } };
+		return edit;
+	});
 }
 
 /**

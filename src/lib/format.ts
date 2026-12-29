@@ -4,6 +4,7 @@
  */
 
 import type { PlannedLine } from "./changes";
+import { isDone, type StepLine, type Timer } from "./cooking";
 import type { Dictionary, Recipe, RecipeLine } from "./data";
 import { daysUntil, type IsoDate, MONTH_SHORT, WEEKDAY_SHORT, weekday, ymd } from "./dates";
 import type { GroceryAisle, GroceryLine } from "./grocery";
@@ -393,10 +394,17 @@ export function formatEquipment(steps: readonly Step[]): string {
 	const oven = [...new Set(steps.flatMap(({ oven }) => oven ?? []))];
 	return [
 		...(oven.length > 0 ? [`oven ${oven.join(" and ")} °C`] : []),
-		...[...toolsOf(steps)].map(([tool, n]) =>
-			n === 1 ? TOOL_NAMES[tool][0] : `${n} ${TOOL_NAMES[tool][1]}`,
-		),
-	].join(", ");
+		formatTools(toolsOf(steps)),
+	]
+		.filter(Boolean)
+		.join(", ");
+}
+
+/** "pot, 2 bowls". */
+function formatTools(tools: ReadonlyMap<Tool, number>): string {
+	return [...tools]
+		.map(([tool, n]) => (n === 1 ? TOOL_NAMES[tool][0] : `${n} ${TOOL_NAMES[tool][1]}`))
+		.join(", ");
 }
 
 /** An extra as listed under the grocery list: its name and what was asked for. */
@@ -467,6 +475,60 @@ export function formatChanges(
 /** A recipe opened from a planned meal: "As planned for tomorrow". */
 export function formatPlannedFor(date: IsoDate, today: IsoDate): string {
 	return `As planned for ${formatDayInline(date, today)}`;
+}
+
+/** What a step of the dish being cooked uses of an ingredient: "160 g", "part of 1 bunch". */
+export function formatStepAmount(
+	{ line, share }: StepLine,
+	servings: number,
+	recipeServings: number,
+): string {
+	if (share === 1) return formatPlannedAmount(line, servings, recipeServings);
+	if (line.free) return line.free.quantity ? `part of ${line.free.quantity}` : "";
+	return formatLineAmount(line, servings * share, recipeServings);
+}
+
+/** Time left on a timer: "4:10", "1:30:00"; once it is done, how long ago: "+0:40". */
+export function formatClock(ms: number): string {
+	const seconds = Math.abs(Math.ceil(ms / 1000));
+	const two = (n: number) => String(n).padStart(2, "0");
+	const [h, m, s] = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+	return `${ms <= -1000 ? "+" : ""}${h > 0 ? `${h}:${two(m)}` : m}:${two(s)}`;
+}
+
+/** The button that starts a timer: "Start 18:00". */
+export function formatStartTimer(minutes: number): string {
+	return `Start ${formatClock(minutes * 60_000)}`;
+}
+
+/** Above a step: "Step 3 of 12 · Ragù". */
+export function formatStepOf(number: number, steps: number, preparation = ""): string {
+	return [`Step ${number} of ${steps}`, preparation].filter(Boolean).join(" · ");
+}
+
+/** What to have an eye on in a step: "oven 180 °C · 35–40 min · baking dish". */
+export function formatStepSetup({ oven, time, tools = [] }: Step): string {
+	return [
+		oven === undefined ? "" : `oven ${oven} °C`,
+		time === undefined ? "" : formatMinutes(time.minutes, time.max_minutes),
+		formatTools(toolsOf([{ text: "", tools }])),
+	]
+		.filter(Boolean)
+		.join(" · ");
+}
+
+/** The dish being cooked, on other screens: "Lasagna · step 3". */
+export function formatCookingAt(title: string, step: number): string {
+	return `${title} · ${step === 0 ? "getting ready" : `step ${step}`}`;
+}
+
+/** With it, the timer that matters most: one that is done, or else the first that will be. */
+export function formatNextTimer(timers: readonly Timer[], now: number): string {
+	const [first] = [...timers].sort((a, b) => a.ends - b.ends);
+	if (!first) return "";
+	return isDone(first, now)
+		? `${first.name} is done`
+		: `${first.name} ${formatClock(first.ends - now)} left`;
 }
 
 /** An amount as typed into a field: at most two decimals, no unit. Empty for "to taste". */

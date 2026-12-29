@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { z } from "zod";
 import { type QuerySearch, queryFromSearch, queryToSearch } from "./lib/filters";
+import { CookPage } from "./routes/cook";
 import { GroceryPage } from "./routes/grocery";
 import { NotFoundPage } from "./routes/notFound";
 import { PlannerPage } from "./routes/planner";
@@ -65,8 +66,15 @@ const groceryRoute = createRoute({
 	component: GroceryPage,
 });
 
+/** What the household is cooking, one step at a time. */
+const cookRoute = createRoute({
+	getParentRoute: () => shellRoute,
+	path: "/cook",
+	component: CookPage,
+});
+
 const routeTree = rootRoute.addChildren([
-	shellRoute.addChildren([plannerRoute, recipesRoute, recipeRoute, groceryRoute]),
+	shellRoute.addChildren([plannerRoute, recipesRoute, recipeRoute, groceryRoute, cookRoute]),
 ]);
 
 export const router = createRouter({

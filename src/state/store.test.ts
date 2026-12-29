@@ -423,4 +423,32 @@ describe("the household's own recipes", () => {
 		store.getState().addMeal(TODAY, "bowl-k3f9", 2); // its own servings, so none are stored
 		expect(store.getState().waiting[0]?.edits[0]).not.toHaveProperty("servings");
 	});
+
+	it("shows what is being cooked at once, and keeps it when the server answers", () => {
+		const store = make();
+		const s = () => store.getState();
+		s().goToStep(2); // nothing is being cooked
+		expect(s().waiting).toEqual([]);
+		s().startCooking("dal", 6);
+		s().goToStep(1);
+		s().startTimer("Rice", 10, 1000);
+		expect(s().cooking).toMatchObject({
+			recipe: "dal",
+			servings: 6,
+			step: 1,
+			timers: [{ name: "Rice", ends: 601_000 }],
+		});
+		const cooked = s().cooking;
+		let shared: Shared = s().base;
+		for (const batch of s().waiting) shared = applyBatch(shared, batch, TODAY, data);
+		for (const { id } of s().waiting) s().receive({ type: "state", rev: 1, ...shared, done: id });
+		expect(s().waiting).toEqual([]);
+		expect(s().cooking).toEqual(cooked);
+		s().finishCooking();
+		expect(s().cooking).toBeNull();
+		if (cooked) s().resumeCooking(cooked);
+		expect(s().cooking).toEqual(cooked);
+		s().setToday(d(2));
+		expect(s().cooking).toBeNull();
+	});
 });
