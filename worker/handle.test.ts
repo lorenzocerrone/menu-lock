@@ -205,6 +205,11 @@ describe("the server", () => {
 		const both = [hide, { do: "hide", recipe: "hummus" }];
 		expect(await post(ada, both, app)).toBe(200);
 		expect(calls.pop()).toEqual([both, "ada", "2026-12-27"]);
+		const recipe = { id: "dal", title: "Dal", author: "Ada", servings: 2 };
+		const all = { ...recipe, ingredients: [{ ingredient: "salt" }], steps: ["Cook."] };
+		const change = { do: "change", version: 0, recipe: all };
+		expect(await post(ada, change, app)).toBe(200);
+		expect(calls.pop()).toEqual([[change], "ada", "2026-12-27"]);
 		expect(await post(ada, hide, "https://evil.example")).toBe(403);
 		expect(await post(ada, hide, "")).toBe(403);
 		expect(await post(null, hide, app)).toBe(403);
@@ -215,6 +220,10 @@ describe("the server", () => {
 			[hide, hide],
 			{ ...hide, person: "zoe" },
 			{ do: "restore", recipe: "dal" },
+			{ ...change, version: undefined },
+			{ ...change, recipe },
+			{ ...change, ingredients: [] },
+			[change],
 		])
 			expect(await post(ada, body, app)).toBe(400);
 		expect((await answer(ada, "recipe")).status).toBe(405);

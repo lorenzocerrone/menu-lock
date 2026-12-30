@@ -13,6 +13,7 @@ import {
 	formatStepNumber,
 	formatTiming,
 } from "../lib/format";
+import { canEdit } from "../lib/own";
 import { findMeal, isItem, type RecipeMeal } from "../lib/plan";
 import type { Step } from "../lib/steps";
 import { useApp } from "../state/app";
@@ -122,7 +123,14 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 		<article className="pt-3 pb-24">
 			<div className="flex justify-between gap-3">
 				<BackButton />
-				<RecipeDelete recipe={recipe} mark={mark} />
+				<div className="flex gap-2">
+					{canEdit(mark) ? (
+						<Link to="/recipe/$id/edit" params={{ id: recipe.id }} className={buttonPaper}>
+							Edit
+						</Link>
+					) : null}
+					<RecipeDelete recipe={recipe} mark={mark} />
+				</div>
 			</div>
 			<div
 				className={`mt-4 border border-rule-soft bg-inset p-2 shadow-lift ${mark ? "pb-1" : "pb-4"}`}

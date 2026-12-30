@@ -15,8 +15,10 @@ import {
 	formatEquipment,
 	formatExtra,
 	formatFiltersButton,
+	formatFormChanges,
 	formatGroceryAmount,
 	formatKept,
+	formatKeptDetails,
 	formatLeft,
 	formatLineAmount,
 	formatLineChange,
@@ -33,6 +35,7 @@ import {
 	formatPlannedFor,
 	formatPlannedOn,
 	formatPlannedStay,
+	formatProblems,
 	formatQuantity,
 	formatRange,
 	formatRecipeMeta,
@@ -48,12 +51,15 @@ import {
 	formatStepOf,
 	formatStepSetup,
 	formatStepState,
+	formatSteps,
+	formatStepUses,
 	formatSummary,
 	formatText,
 	formatTiming,
 	formatToBuyFor,
 	formatTotalTime,
 	formatUnknownRecipe,
+	formatUse,
 	formatWaitsFor,
 	formatWeekStart,
 	trimDecimals,
@@ -522,4 +528,51 @@ it("says what a reset took and what it left", () => {
 	expect(formatDropped(3)).toContain("3 changes made on this phone before it heard of that were");
 	expect(formatKept({ cooked: 64, bought: 1 })).toBe("Kept: 64 meals cooked and 1 thing bought.");
 	expect(formatKept(null)).toBe("Kept: the meals you cooked and the things you bought.");
+});
+
+describe("the form that edits a recipe", () => {
+	it("says what a step takes and uses", () => {
+		const { dictionary } = fixtureData([recipeFile("r", 1, [{ ingredient: "egg" }])]);
+		const uses = [{ ingredient: "egg", note: "yolks" }, { ingredient: "gone" }];
+		const time = { minutes: 9, max_minutes: 11, hands_off: true as const };
+		expect(formatStepUses({ text: "Boil.", time, uses }, dictionary)).toBe(
+			"9–11 min, hands-off · Egg, gone",
+		);
+		expect(formatStepUses({ text: "Eat." }, dictionary)).toBe("");
+		expect(formatUse({ ingredient: "egg" })).toBe("");
+		expect(formatUse({ ingredient: "egg", share: 0.33, note: "yolks" })).toBe("yolks, 33%");
+	});
+	it("says what is kept for cooking mode", () => {
+		expect(
+			formatKeptDetails({
+				preparation: "Pasta",
+				tools: ["pot", "bowl", "bowl"],
+				oven: 180,
+				timer: "Pasta",
+				until: "al dente",
+				hold: 0,
+			}),
+		).toEqual([
+			"part of: Pasta",
+			"needs: pot, 2 bowls",
+			"oven: 180 °C",
+			"timer: Pasta",
+			"until: al dente",
+			"can't wait",
+		]);
+		expect(formatKeptDetails({})).toEqual([]);
+	});
+	it("says what would change, and what is wrong", () => {
+		expect([[], [2], [2, 5], [2, 5, 7]].map(formatSteps)).toEqual([
+			"",
+			"step 2",
+			"steps 2 and 5",
+			"steps 2, 5 and 7",
+		]);
+		expect(formatFormChanges([])).toBe("Nothing changed yet");
+		expect(formatFormChanges(["title A → B"])).toBe("1 change: title A → B");
+		expect(formatFormChanges(["a", "b"])).toBe("2 changes: a; b");
+		expect(formatProblems(["No title"])).toBe("No title");
+		expect(formatProblems(["No title", "x", "y"])).toBe("No title (and 2 more)");
+	});
 });

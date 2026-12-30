@@ -10,7 +10,7 @@ import { daysUntil, type IsoDate, MONTH_SHORT, WEEKDAY_SHORT, weekday, ymd } fro
 import type { GroceryAisle, GroceryLine } from "./grocery";
 import type { Mark } from "./own";
 import { type Extra, isItem, type MealEntry } from "./plan";
-import type { CountSpec, Tool } from "./schema";
+import type { CountSpec, StepUse, Tool } from "./schema";
 import { type Step, toolsOf } from "./steps";
 import { labelFor } from "./units";
 
@@ -391,6 +391,60 @@ export function formatStepDetails(step: Step): string {
 	]
 		.filter(Boolean)
 		.join(" · ");
+}
+
+/** The same in the form that edits a recipe: "9–11 min, hands-off · Spaghetti, Salt". */
+export function formatStepUses({ time, uses = [] }: Step, dictionary: Dictionary): string {
+	const minutes = time ? formatMinutes(time.minutes, time.max_minutes) : "";
+	return [
+		[minutes, time?.hands_off && "hands-off"].filter(Boolean).join(", "),
+		uses.map(({ ingredient }) => dictionary.entries.get(ingredient)?.name ?? ingredient).join(", "),
+	]
+		.filter(Boolean)
+		.join(" · ");
+}
+
+/** How much of an ingredient a step uses, when it isn't simply all: "yolks", "50%". */
+export function formatUse({ share, note }: StepUse): string {
+	return [note, share && `${trimDecimals(share * 100, 0)}%`].filter(Boolean).join(", ");
+}
+
+/** What a step has for cooking mode beside its text, time and ingredients: "needs: pot", "until: al dente". */
+export function formatKeptDetails(
+	step: Pick<Step, "preparation" | "tools" | "oven" | "until" | "hold"> & {
+		timer?: string | undefined;
+	},
+): string[] {
+	const { preparation, tools, oven, until, hold, timer } = step;
+	return [
+		preparation && `part of: ${preparation}`,
+		tools && `needs: ${formatTools(toolsOf([{ text: "", tools }]))}`,
+		oven !== undefined && `oven: ${oven} °C`,
+		timer && `timer: ${timer}`,
+		until && `until: ${until}`,
+		hold !== undefined && formatHold(hold),
+	].filter((line): line is string => !!line);
+}
+
+/** Steps by number: "step 2", "steps 2, 5 and 7". */
+export function formatSteps(numbers: readonly number[]): string {
+	const [last, ...before] = numbers.toReversed();
+	if (last === undefined) return "";
+	return before.length === 0
+		? `step ${last}`
+		: `steps ${before.toReversed().join(", ")} and ${last}`;
+}
+
+/** What saving a form would change: "2 changes: Guanciale 150 g → 200 g; step 5 changed". */
+export function formatFormChanges(changes: readonly string[]): string {
+	if (changes.length === 0) return "Nothing changed yet";
+	return `${formatCount(changes.length, "change")}: ${changes.join("; ")}`;
+}
+
+/** What is wrong with a form: the first of it, and how much more there is. */
+export function formatProblems(problems: readonly string[]): string {
+	const [first = "", ...more] = problems;
+	return more.length === 0 ? first : `${first} (and ${more.length} more)`;
 }
 
 const TOOL_NAMES: Record<Tool, readonly [one: string, more: string]> = {

@@ -85,7 +85,7 @@ export const newIngredientSchema = ingredientSchema.extend({
 export type NewIngredient = z.infer<typeof newIngredientSchema>;
 
 /** Far more than any recipe: the longest shared one is 1,700 characters. */
-const MAX_RECIPE = 20_000;
+export const MAX_RECIPE = 20_000;
 
 /** A stored version of a recipe. Version 0 is the shared one and isn't stored. */
 export type Version = {
@@ -121,10 +121,17 @@ export const appWishSchema = z.discriminatedUnion("do", [
 		version: z.number().int().min(0),
 	}),
 ]);
+/** What the form that edits a recipe sends: all of it, made from that version. */
+const appChangeSchema = z.strictObject({
+	do: z.literal("change"),
+	version: z.number().int().min(0),
+	recipe: writtenSchema,
+});
 export type AppWish = z.infer<typeof appWishSchema>;
+export type AppChange = z.infer<typeof appChangeSchema>;
 /** One, or several that are saved together or not at all: then each about another recipe. */
 export const appWishesSchema = z.union([
-	appWishSchema.transform((wish) => [wish]),
+	z.union([appWishSchema, appChangeSchema]).transform((wish) => [wish]),
 	z
 		.array(appWishSchema)
 		.min(1)
