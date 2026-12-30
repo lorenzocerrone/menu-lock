@@ -47,8 +47,15 @@ const addExtra = async (page: Page, text: string) => {
 	await page.getByLabel("Add an extra").fill(text);
 	await page.getByLabel("Add an extra").press("Enter");
 };
-const kept = (page: Page, key: string) =>
-	page.evaluate((name) => localStorage.getItem(name) ?? "", key);
+const kept = async (page: Page, key: string): Promise<string> => {
+	const read = () => page.evaluate((name) => localStorage.getItem(name) ?? "", key);
+	return read().catch(async (error: Error) => {
+		// The app loads itself again when it changes household: ask the new page.
+		if (!/context was destroyed|navigation/.test(error.message)) throw error;
+		await page.waitForLoadState();
+		return read();
+	});
+};
 
 /** What a phone from before there were several households has: a plan, and a change that wasn't sent. */
 const older = (extra: string) => ({
