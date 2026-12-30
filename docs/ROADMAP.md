@@ -617,7 +617,7 @@ made from an old one. The mock-ups are the user's "Managing recipes in menu.lock
 **Pull requests**
 
 1. Deleting, bringing back, and going back to a version or the original. Made; `decisions.md` says how.
-2. Selecting several and deleting them, all or none.
+2. Selecting several and deleting them, all or none. Made; `decisions.md` says how.
 3. The Household page with both resets.
 4. The form that edits a recipe.
 5. New recipes and new ingredients.

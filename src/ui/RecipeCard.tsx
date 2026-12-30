@@ -10,10 +10,41 @@ type Props = {
 	index: number;
 	/** When it is planned ("Fri 31"), written on the tape; empty when it isn't. */
 	planned: string;
+	/** While recipes are being selected: a tap selects this one instead of opening it. */
+	select?: { on: boolean; flip: () => void } | undefined;
 };
 
-/** A recipe as a taped index card, tilted a little; the whole card opens the recipe. */
-export function RecipeCard({ recipe, index, planned }: Props) {
+/** A recipe as a taped index card, tilted a little; the whole card opens the recipe, or selects it. */
+export function RecipeCard({ recipe, index, planned, select }: Props) {
+	const content = (
+		<>
+			<img
+				src={imageUrl(recipe)}
+				alt=""
+				loading="lazy"
+				className={imageCrop}
+				style={imageTransition(recipe)}
+			/>
+			<h3 className="mt-2 font-bold text-sm leading-tight">{recipe.title}</h3>
+			{planned ? <span className="sr-only">planned: {planned}</span> : null}
+			<p className="mt-1 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
+				{formatRecipeMeta(recipe).map((part) => (
+					<span key={part} className="whitespace-nowrap">
+						{part}
+					</span>
+				))}
+			</p>
+			{recipe.tags.length > 0 ? (
+				<p className="mt-0.5 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
+					{recipe.tags.map((tag) => (
+						<span key={tag} className="whitespace-nowrap">
+							{tag}
+						</span>
+					))}
+				</p>
+			) : null}
+		</>
+	);
 	return (
 		<motion.li
 			layout
@@ -33,40 +64,33 @@ export function RecipeCard({ recipe, index, planned }: Props) {
 			) : (
 				<span className="tape -top-2 left-1/2 -translate-x-1/2 -rotate-2" />
 			)}
-			<Link
-				to="/recipe/$id"
-				params={{ id: recipe.id }}
-				// The list's filters stay in the address behind it; the recipe page needs none of them.
-				search={{}}
-				viewTransition
-				className="block p-2 pb-3"
-			>
-				<img
-					src={imageUrl(recipe)}
-					alt=""
-					loading="lazy"
-					className={imageCrop}
-					style={imageTransition(recipe)}
-				/>
-				<h3 className="mt-2 font-bold text-sm leading-tight">{recipe.title}</h3>
-				{planned ? <span className="sr-only">planned: {planned}</span> : null}
-				<p className="mt-1 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
-					{formatRecipeMeta(recipe).map((part) => (
-						<span key={part} className="whitespace-nowrap">
-							{part}
-						</span>
-					))}
-				</p>
-				{recipe.tags.length > 0 ? (
-					<p className="mt-0.5 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
-						{recipe.tags.map((tag) => (
-							<span key={tag} className="whitespace-nowrap">
-								{tag}
-							</span>
-						))}
-					</p>
-				) : null}
-			</Link>
+			{select ? (
+				<button
+					type="button"
+					aria-pressed={select.on}
+					onClick={select.flip}
+					className={`block w-full p-2 pb-3 text-left ${select.on ? "outline-2 outline-sienna" : ""}`}
+				>
+					<span
+						aria-hidden="true"
+						className={`absolute top-3.5 right-3.5 z-1 flex size-7 items-center justify-center rounded-card border-2 border-sienna font-bold font-mono ${select.on ? "bg-sienna text-on-sienna" : "bg-inset"}`}
+					>
+						{select.on ? "✓" : ""}
+					</span>
+					{content}
+				</button>
+			) : (
+				<Link
+					to="/recipe/$id"
+					params={{ id: recipe.id }}
+					// The list's filters stay in the address behind it; the recipe page needs none of them.
+					search={{}}
+					viewTransition
+					className="block p-2 pb-3"
+				>
+					{content}
+				</Link>
+			)}
 		</motion.li>
 	);
 }

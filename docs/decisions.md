@@ -39,6 +39,14 @@ not in the app" (2026-12-27): the hard part, versions and conflicts, was built s
 - **Going back from the list of changes** isn't offered for a version that was deleted, or for the current one.
 - **The deleted recipes are linked under the list of recipes**, until the Household page is there.
 
+**Deleting several** (the second pull request):
+
+- **"Select" turns the cards into things to tick.** What is selected stays so while searching and
+  filtering, so recipes can be gathered from several searches. "Select all" takes the ones shown.
+- **No question first, but an Undo**: selecting is deliberate enough, and the button says how many.
+- **All or none**: `/api/recipe` also takes a list, which the household plans first and saves in one
+  step. So one Undo brings all of them back, and phones get one message.
+
 ## snake_case in the data files (2026-12-29)
 
 `prepTime`, `cookTime` and `perPiece` are now `prep_time`, `cook_time` and `per_piece`, like the fields of

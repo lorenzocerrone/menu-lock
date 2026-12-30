@@ -16,18 +16,21 @@ import {
 	formatCount,
 	formatFiltersButton,
 	formatPlannedOn,
+	formatPlannedStay,
 	formatShown,
 	formatShowRecipes,
 } from "../lib/format";
 import { deletedRecipes } from "../lib/own";
 import { recipeDates } from "../lib/plan";
 import { useApp } from "../state/app";
+import { changeRecipe } from "../state/recipeChanges";
 import { Chip } from "../ui/Chip";
 import { PageTitle } from "../ui/PageTitle";
 import { RecipeCard } from "../ui/RecipeCard";
 import { RecipeFilters } from "../ui/RecipeFilters";
 import { Sheet } from "../ui/Sheet";
-import { buttonPaper, buttonPrimary, input } from "../ui/styles";
+import { buttonPaper, buttonPrimary, buttonRemove, input } from "../ui/styles";
+import { toast } from "../ui/toast";
 
 const route = getRouteApi("/shell/recipes");
 
@@ -56,9 +59,44 @@ export function RecipesPage() {
 	const recipes = filterRecipes(all, query);
 	const active = activeOptions(query);
 
+	/** The ids selected, or `null` when not selecting. Kept while the search and the filters change. */
+	const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+	const [busy, setBusy] = useState(false);
+	const chosen = selected ? all.filter(({ id }) => selected.has(id)) : []; // another phone may delete one
+	const stays = formatPlannedStay(
+		chosen.flatMap(({ id, title }) => {
+			const dates = (planned.get(id) ?? []).filter((date) => date >= today);
+			return dates.length > 0 ? [{ title, dates }] : [];
+		}),
+		today,
+	);
+	const ours = recipes.filter(({ id }) => ["new", "version"].includes(marks.get(id)?.kind ?? ""));
+	const select = (more: readonly { id: string }[]) =>
+		setSelected((now) => new Set([...(now ?? []), ...more.map(({ id }) => id)]));
+	const flip = (id: string) =>
+		setSelected((now) => {
+			const next = new Set(now);
+			if (!next.delete(id)) next.add(id);
+			return next;
+		});
+	const remove = async () => {
+		const ids = chosen.map(({ id }) => id);
+		setBusy(true);
+		const done = await changeRecipe(ids.map((recipe) => ({ do: "hide", recipe })));
+		setBusy(false);
+		if (!done) return;
+		setSelected(null);
+		toast(`${formatCount(ids.length, "recipe")} deleted`, {
+			label: "Undo",
+			run: () => void changeRecipe(ids.map((recipe) => ({ do: "unhide", recipe }))),
+		});
+	};
+
 	return (
 		<>
-			<PageTitle caption={formatShown(recipes.length, all.length)}>Recipes</PageTitle>
+			<PageTitle caption={formatShown(recipes.length, all.length)}>
+				{selected ? `${chosen.length} selected` : "Recipes"}
+			</PageTitle>
 			<div className="flex gap-2">
 				<input
 					type="search"
@@ -74,6 +112,27 @@ export function RecipesPage() {
 				<button type="button" onClick={() => setSheet(true)} className={`${buttonPaper} shrink-0`}>
 					{formatFiltersButton(activeCount(query))}
 				</button>
+			</div>
+			<div className="mt-3 flex flex-wrap gap-2">
+				{selected ? (
+					<>
+						<button type="button" onClick={() => select(recipes)} className={buttonPaper}>
+							Select all {recipes.length}
+						</button>
+						{ours.length > 0 ? (
+							<button type="button" onClick={() => select(ours)} className={buttonPaper}>
+								Select ours
+							</button>
+						) : null}
+						<button type="button" onClick={() => setSelected(null)} className={buttonPaper}>
+							Cancel
+						</button>
+					</>
+				) : (
+					<button type="button" onClick={() => setSelected(new Set())} className={buttonPaper}>
+						Select
+					</button>
+				)}
 			</div>
 			{active.length > 0 ? (
 				<div className="mt-3 flex flex-wrap gap-2">
@@ -112,6 +171,11 @@ export function RecipesPage() {
 								recipe={recipe}
 								index={i}
 								planned={formatPlannedOn(planned.get(recipe.id) ?? [], today)}
+								select={
+									selected
+										? { on: selected.has(recipe.id), flip: () => flip(recipe.id) }
+										: undefined
+								}
 							/>
 						))}
 					</AnimatePresence>
@@ -122,6 +186,26 @@ export function RecipesPage() {
 				<Link to="/deleted" className={`${buttonPaper} mt-7`}>
 					{formatCount(deleted, "deleted recipe")} ›
 				</Link>
+			) : null}
+
+			{selected ? (
+				<>
+					{/* The last cards can be scrolled out from under the bar. */}
+					<div className="h-20" />
+					<div className="fixed inset-x-0 bottom-0 z-20 border-rule-soft border-t bg-panel px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+						<div className="mx-auto max-w-md">
+							{stays ? <p className="mb-2 font-mono text-muted text-xs">{stays}</p> : null}
+							<button
+								type="button"
+								disabled={busy || chosen.length === 0}
+								onClick={remove}
+								className={`${buttonRemove} w-full`}
+							>
+								Delete {formatCount(chosen.length, "recipe")}
+							</button>
+						</div>
+					</div>
+				</>
 			) : null}
 
 			<Sheet

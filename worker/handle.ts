@@ -3,9 +3,10 @@
  * file that Cloudflare serves without running this.
  */
 import { DATA } from "../src/dataset";
-import { isoDateIn } from "../src/lib/dates";
+import type { Answer } from "../src/lib/assistant";
+import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import { readPeople, whoIs } from "../src/lib/people";
-import { appWishSchema } from "../src/lib/recipeChanges";
+import { type AppWish, appWishesSchema } from "../src/lib/recipeChanges";
 import { type FetchKeys, signedInAs } from "./access";
 import { type HouseholdTools, handleMcp, TIME_ZONE } from "./mcp";
 
@@ -15,6 +16,8 @@ export type Env = {
 			fetch(request: Request): Promise<Response>;
 			/** Why phones get nothing now, if so. */
 			stopped(): Promise<string | null>;
+			/** Changes recipes for good, all or none; each another one. `person` is who asked. */
+			changeRecipes(wishes: readonly AppWish[], person: string, today: IsoDate): Promise<Answer>;
 		} & HouseholdTools;
 	};
 	ACCESS_TEAM: string;
@@ -31,7 +34,7 @@ export const PURCHASES = "/api/purchases";
 export const HISTORY = "/api/history";
 /** What was changed in the recipe `id`, by whom and when. */
 export const CHANGES = "/api/recipe-changes";
-/** Where the app changes a recipe (`AppWish`). */
+/** Where the app changes recipes (`AppWish`, or a list of them). */
 const RECIPE = "/api/recipe";
 /** Who is signed in, or why they get nothing; and whether the shared plan is `stopped`. */
 const ME = "/api/me";
@@ -72,12 +75,12 @@ export async function handle(
 		// As below: another site could send this with the visitor's login.
 		if (request.headers.get("Origin") !== url.origin)
 			return new Response("Wrong origin", { status: 403 });
-		const wish = appWishSchema.safeParse(await request.json().catch(() => null));
-		if (!wish.success) return new Response("Not a change to a recipe", { status: 400 });
+		const wishes = appWishesSchema.safeParse(await request.json().catch(() => null));
+		if (!wishes.success) return new Response("Not a change to a recipe", { status: 400 });
 		const today = isoDateIn(new Date(now), TIME_ZONE);
 		// It may still run the code from before this question, for some minutes after a deploy.
 		const answer = await env.HOUSEHOLD.getByName(who.household)
-			.changeRecipe(wish.data, who.id, today)
+			.changeRecipes(wishes.data, who.id, today)
 			.catch(() => null);
 		if (!answer) return new Response("Try again in a minute", { status: 503, headers });
 		return Response.json({ saved: !answer.failed }, { status: answer.failed ? 409 : 200, headers });

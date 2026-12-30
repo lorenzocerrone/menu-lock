@@ -710,3 +710,22 @@ it("lets an AI app cook on every screen, and see what is tapped there", async ()
 	expect(await use("finish_cooking")).toContain("Finished");
 	expect((await a.next()).cooking).toBeUndefined();
 });
+
+it("deletes several recipes together, or none of them", async () => {
+	const a = await phone();
+	await a.next();
+	const change = (...recipes: string[]) =>
+		fetch(`${HTTP}/api/recipe`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Origin: HTTP },
+			body: JSON.stringify(recipes.map((recipe) => ({ do: "hide", recipe }))),
+		});
+	expect((await change("lasagna", "no_such_recipe")).status).toBe(409);
+	expect(await use("search_recipes")).toContain("lasagna");
+	expect((await change("lasagna", "affogato")).status).toBe(200);
+	// Both in one message.
+	const { recipes } = await a.next();
+	for (const id of ["lasagna", "affogato"])
+		expect(recipes?.recipes).toContainEqual(expect.objectContaining({ id, hidden: true }));
+	expect(await use("search_recipes")).not.toContain("lasagna");
+});

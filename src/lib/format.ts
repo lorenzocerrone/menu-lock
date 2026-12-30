@@ -274,6 +274,18 @@ export function formatCount(n: number, singular: string, plural = `${singular}s`
 	return `${n} ${n === 1 ? singular : plural}`;
 }
 
+/** What happens to the planned ones among recipes that are deleted; empty when none is. */
+export function formatPlannedStay(
+	planned: readonly { title: string; dates: readonly IsoDate[] }[],
+	today: IsoDate,
+): string {
+	const [first, ...more] = planned;
+	if (!first) return "";
+	return more.length > 0
+		? `${planned.length} of them are planned: they stay there, with their shopping.`
+		: `${first.title} is planned ${formatPlannedOn(first.dates, today)}: it stays there, with its shopping.`;
+}
+
 /** The recipe list's caption: "12 of 25". */
 export function formatShown(shown: number, total: number): string {
 	return `${shown} of ${total}`;
