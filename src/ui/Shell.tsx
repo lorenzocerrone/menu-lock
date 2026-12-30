@@ -1,7 +1,7 @@
 import { Link, Outlet, useLocation } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
-import { formatOffline } from "../lib/format";
+import { formatDropped, formatOffline } from "../lib/format";
 import { useApp, useGrocery } from "../state/app";
 import { SIGN_IN, SIGN_OUT, useRefused, useSignedOut, useStopped } from "../state/session";
 import { PREVIEW } from "../state/storage";
@@ -31,6 +31,8 @@ export function Shell({ children }: { children?: ReactNode }) {
 	const notice = refused ?? stopped;
 	const offline = useOffline();
 	const waiting = useApp((s) => s.waiting.length);
+	const dropped = useApp((s) => s.dropped);
+	const seenDropped = useApp((s) => s.seenDropped);
 	// A recipe is read without the tabs: its "Add to week" button takes their place.
 	const cooking = pathname === "/cook";
 	const tabs = !pathname.startsWith("/recipe/") && !cooking;
@@ -59,7 +61,30 @@ export function Shell({ children }: { children?: ReactNode }) {
 							{formatOffline(waiting)}
 						</span>
 					) : null}
+					{tabs && pathname !== "/household" ? (
+						<Link
+							to="/household"
+							className="-my-3 ml-auto inline-flex min-h-11 items-center font-mono text-sm"
+						>
+							Household
+						</Link>
+					) : null}
 				</header>
+				{dropped > 0 ? (
+					<div
+						role="alert"
+						className="mt-3 rounded-card border border-rule-soft bg-inset px-4 pt-3 font-mono text-sm shadow-card"
+					>
+						<p>{formatDropped(dropped)}</p>
+						<button
+							type="button"
+							onClick={seenDropped}
+							className="inline-flex min-h-11 items-center text-sienna underline"
+						>
+							OK
+						</button>
+					</div>
+				) : null}
 				{notice && !signedOut ? (
 					<div
 						role="alert"

@@ -20,11 +20,19 @@ import { covers, pruneTicks, type Ticks } from "./ticks";
  * Edits sent together. `id` is the batch's own: a phone that never heard back
  * sends the same batch again, and the server applies it only once. `today` is
  * the date on that phone when it is sent. `first`: a phone's plan from before it
- * was shared, which counts only while the household has nothing yet.
+ * was shared, which counts only while the household has nothing yet. `reset` is the
+ * last reset that phone knew of, "" for none: changes made before a reset don't
+ * count after it. Absent from an older app, whose changes always do.
  */
-export type Batch = { id: string; today: IsoDate; edits: Edit[]; first?: true };
+export type Batch = {
+	id: string;
+	today: IsoDate;
+	edits: Edit[];
+	first?: true;
+	reset?: string;
+};
 /** A batch on the phone, waiting for the server to say it has it. */
-export type WaitingBatch = Omit<Batch, "today">;
+export type WaitingBatch = Omit<Batch, "today" | "reset">;
 
 /** The most edits in a batch. */
 const MAX_EDITS = 1000;
@@ -37,6 +45,7 @@ export const waitingSchema = z.object({
 
 export const batchSchema = waitingSchema.extend({
 	today: z.string().refine(isIsoDate),
+	reset: z.string().exactOptional(),
 }) satisfies z.ZodType<Batch>;
 
 /** What the server sends. */
@@ -46,7 +55,8 @@ export type ServerMessage =
 	 * change and is 0 while nobody has sent any. `done` is the batch this answers.
 	 * `purchases` are today's; a server from before phase 2b sends none. `recipes` are
 	 * the household's own, only when they changed or the phone has others: they come
-	 * with the plan, so that a phone always knows what the plan names.
+	 * with the plan, so that a phone always knows what the plan names. `reset` names the
+	 * last time everything was erased; absent when it never was, and from an older server.
 	 */
 	| {
 			type: "state";
@@ -57,10 +67,18 @@ export type ServerMessage =
 			/** Absent when nothing is being cooked, and from an older server. */
 			cooking?: Cooking;
 			recipes?: Own;
+			reset?: string;
 			done?: string;
 	  }
 	/** The batch can't be applied, now or later: don't send it again. */
 	| { type: "refused"; id: string };
+
+/**
+ * What the app can erase, for everyone: everything but the history, or only the
+ * history (the meals cooked and the things bought).
+ */
+export const eraseSchema = z.strictObject({ erase: z.enum(["everything", "history"]) });
+export type Erase = z.infer<typeof eraseSchema>["erase"];
 
 /** In the address a phone connects to: the `rev` of the own recipes it has. */
 export const RECIPES = "recipes";

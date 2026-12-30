@@ -123,7 +123,7 @@ const CHANGES = [
 	},
 ];
 
-/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `pick`: what is tapped after that. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `pick`: what is tapped after that. `dropped`: a reset took what was changed on this phone. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
@@ -145,6 +145,16 @@ const SCREENS = [
 	{ name: "recipe-own", hash: "#/recipe/carbonara", own: true },
 	{ name: "recipe-changes", hash: "#/recipe/carbonara", own: true, open: /^Your version/ },
 	{ name: "recipe-delete", hash: "#/recipe/carbonara", plan: true, own: true, open: /^Delete$/ },
+	{ name: "household", hash: "#/household", plan: true, own: true },
+	{ name: "household-reset", hash: "#/household", plan: true, own: true, open: /^Reset…/ },
+	{
+		name: "household-history",
+		hash: "#/household",
+		plan: true,
+		own: true,
+		open: /^Delete history/,
+	},
+	{ name: "planner-dropped", hash: "#/", dropped: true },
 	{ name: "deleted", hash: "#/deleted", own: true },
 	{ name: "grocery", hash: "#/grocery", plan: true },
 	{ name: "grocery-meals", hash: "#/grocery", plan: true, open: /^resolved from/ },
@@ -201,6 +211,18 @@ try {
 						route.fulfill({ json: { changes: CHANGES } }),
 					);
 				}
+				if (screen.name.startsWith("household"))
+					for (const [what, n] of [
+						["history", 64],
+						["purchases", 212],
+					] as const)
+						await page.route(`**/api/${what}`, (route) =>
+							route.fulfill({ json: Array.from({ length: n }, () => 0) }),
+						);
+				if ("dropped" in screen)
+					await page.addInitScript(() =>
+						localStorage.setItem("menu-lock.state", '{"version":1,"reset":"r","dropped":3}'),
+					);
 				if ("refused" in screen)
 					await page.route("**/api/me", (route) =>
 						route.fulfill({

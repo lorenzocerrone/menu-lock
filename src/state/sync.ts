@@ -72,11 +72,11 @@ export function startSync(
 
 	const flush = () => {
 		if (!socket || !ready) return;
-		const { waiting, today } = store.getState();
+		const { waiting, today, reset } = store.getState();
 		for (const batch of waiting) {
 			if (sent.has(batch.id)) continue;
 			sent.add(batch.id);
-			socket.send(JSON.stringify({ ...batch, today }));
+			socket.send(JSON.stringify({ ...batch, today, reset }));
 		}
 		if (waiting.length > 0) expectAnswer();
 	};

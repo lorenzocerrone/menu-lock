@@ -1,4 +1,4 @@
-import { getRouteApi, Link } from "@tanstack/react-router";
+import { getRouteApi } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -20,7 +20,6 @@ import {
 	formatShown,
 	formatShowRecipes,
 } from "../lib/format";
-import { deletedRecipes } from "../lib/own";
 import { recipeDates } from "../lib/plan";
 import { useApp } from "../state/app";
 import { changeRecipe } from "../state/recipeChanges";
@@ -55,7 +54,6 @@ export function RecipesPage() {
 	const data = useApp((s) => s.data);
 	const all = data.recipes;
 	const marks = useApp((s) => s.marks);
-	const deleted = useMemo(() => deletedRecipes(data, marks).length, [data, marks]);
 	const recipes = filterRecipes(all, query);
 	const active = activeOptions(query);
 
@@ -181,12 +179,6 @@ export function RecipesPage() {
 					</AnimatePresence>
 				</ul>
 			)}
-
-			{deleted > 0 ? (
-				<Link to="/deleted" className={`${buttonPaper} mt-7`}>
-					{formatCount(deleted, "deleted recipe")} ›
-				</Link>
-			) : null}
 
 			{selected ? (
 				<>

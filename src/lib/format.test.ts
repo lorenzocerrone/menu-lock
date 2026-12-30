@@ -11,10 +11,12 @@ import {
 	formatDate,
 	formatDay,
 	formatDayInline,
+	formatDropped,
 	formatEquipment,
 	formatExtra,
 	formatFiltersButton,
 	formatGroceryAmount,
+	formatKept,
 	formatLeft,
 	formatLineAmount,
 	formatLineChange,
@@ -513,4 +515,11 @@ it("says which of the deleted recipes stay planned", () => {
 		"Dal is planned today +1: it stays there, with its shopping.",
 	);
 	expect(formatPlannedStay([dal, dal], "2025-10-27")).toContain("2 of them are planned");
+});
+
+it("says what a reset took and what it left", () => {
+	expect(formatDropped(1)).toContain("1 change made on this phone before it heard of that was");
+	expect(formatDropped(3)).toContain("3 changes made on this phone before it heard of that were");
+	expect(formatKept({ cooked: 64, bought: 1 })).toBe("Kept: 64 meals cooked and 1 thing bought.");
+	expect(formatKept(null)).toBe("Kept: the meals you cooked and the things you bought.");
 });

@@ -37,7 +37,8 @@ not in the app" (2026-12-27): the hard part, versions and conflicts, was built s
 - **Deleting asks first, and has an Undo.** For the household's version of a shared recipe it offers the
   original instead, as Claude does.
 - **Going back from the list of changes** isn't offered for a version that was deleted, or for the current one.
-- **The deleted recipes are linked under the list of recipes**, until the Household page is there.
+- **The deleted recipes are linked from the Household page** (since the third pull request; before, under
+  the list of recipes).
 
 **Deleting several** (the second pull request):
 
@@ -46,6 +47,26 @@ not in the app" (2026-12-27): the hard part, versions and conflicts, was built s
 - **No question first, but an Undo**: selecting is deliberate enough, and the button says how many.
 - **All or none**: `/api/recipe` also takes a list, which the household plans first and saves in one
   step. So one Undo brings all of them back, and phones get one message.
+
+**Starting over** (the third pull request):
+
+- **`/api/erase` erases everything but the history, or only the history.** Same door as `/api/recipe`. It is
+  not among the tools for AI apps, and a tool can't reach it.
+- **A reset has an id**, kept in the table `erased` with who did it. Phones get it with the state, keep it,
+  and send it with every change. The server ignores a change that names another one, and the phone drops
+  what waits as soon as it hears of a new one. An id, not a time: a phone's clock can be wrong. Not a
+  count either: a database put back to an earlier day would count the same numbers again.
+- **An older app doesn't send it, and its changes count.** The server can't tell whether they were made
+  before the reset; refusing them would stop a phone that still runs the older app from changing anything.
+- **What was dropped is said in a notice that stays until "OK"**, also after closing the app: a toast is gone
+  before a phone that has just come back is looked at.
+- **The history is complete after a reset**: past meals that were only in the plan are recorded first, with
+  the titles of recipes that go. Today's meals don't count as cooked yet, so those go with the plan.
+- **Deleting the history also takes the past days out of the plan**, which would otherwise come back into it.
+  What was bought today stays struck through on the list until midnight.
+- **A plan that can't be read stops both**, as it stops everything else.
+- **No undo in the app**, but Cloudflare can put the database back, up to 30 days ("Restoring the server's
+  data", below). Phones then keep working: they take whatever id the server has.
 
 ## snake_case in the data files (2026-12-29)
 

@@ -14,8 +14,8 @@ export function DeletedPage() {
 	const deleted = deletedRecipes(data, marks);
 	return (
 		<>
-			<Link to="/recipes" className={`${buttonPaper} mt-1 mb-2`}>
-				‹ Recipes
+			<Link to="/household" className={`${buttonPaper} mt-1 mb-2`}>
+				‹ Household
 			</Link>
 			<PageTitle>Deleted recipes</PageTitle>
 			{deleted.length === 0 ? (

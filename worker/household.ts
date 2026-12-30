@@ -16,6 +16,7 @@ import { type CookedMeal, cookedBefore, cookedSchema } from "../src/lib/history"
 import {
 	applyBatch,
 	batchSchema,
+	type Erase,
 	notLater,
 	passed,
 	phoneDay,
@@ -26,7 +27,7 @@ import {
 } from "../src/lib/household";
 import { type Change, NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { isListed, nameOf, type People, readPeople } from "../src/lib/people";
-import { EMPTY_PLAN } from "../src/lib/plan";
+import { dropBefore, EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, type Planned, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
 import { type ReadShared, readRows, readShared } from "../src/lib/readShared";
@@ -91,7 +92,9 @@ export class Household extends DurableObject<Env> {
 			-- What is being cooked, if anything: apart from the plan, so that nothing in it can stop the plan.
 			CREATE TABLE IF NOT EXISTS cooking (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
 			CREATE TABLE IF NOT EXISTS meals (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
-			-- Every version of the household's own recipes; only ever added to. No json: the shared recipe.
+			-- When everything was erased, or the history, and by whom. The id tells a phone what it did before.
+			CREATE TABLE IF NOT EXISTS erased (id TEXT PRIMARY KEY, at INTEGER NOT NULL, person TEXT NOT NULL, what TEXT NOT NULL);
+			-- Every version of the household's own recipes; only ever added to, but for a reset. No json: the shared recipe.
 			CREATE TABLE IF NOT EXISTS recipe_versions (
 				id TEXT NOT NULL,
 				version INTEGER NOT NULL,
@@ -161,9 +164,15 @@ export class Household extends DurableObject<Env> {
 			const id = typeof sent === "object" && sent && "id" in sent ? String(sent.id) : "";
 			return this.refuse(phone, id);
 		}
-		const { id, first } = batch.data;
+		const { id, first, reset } = batch.data;
 
 		const { rev } = stored;
+		const last = this.lastReset();
+		// Made before everything was erased. What it is told now makes the phone forget it, and say so.
+		if (reset !== undefined && last !== undefined && reset !== last) {
+			phone.send(JSON.stringify(this.message()));
+			return;
+		}
 		const seen =
 			this.ctx.storage.sql.exec("SELECT 1 FROM batches WHERE id = ?", id).toArray().length > 0;
 		if (seen || (first && rev > 0)) {
@@ -260,6 +269,53 @@ export class Household extends DurableObject<Env> {
 		return answer;
 	}
 
+	/**
+	 * Erases for everyone, for good: everything but the history, or only that. `false`, and nothing
+	 * is erased, when what is stored can't be read.
+	 */
+	erase(what: Erase, person: string, today: IsoDate): boolean {
+		const stored = this.read();
+		if (!stored) return false;
+		const { rev, shared, missing } = stored;
+		const { sql } = this.ctx.storage;
+		this.ctx.storage.transactionSync(() => {
+			if (what === "everything") {
+				// The last two weeks are only in the plan, and are named by recipes that go too.
+				this.record(cookedBefore(shared.plan, today, this.data));
+				// Empty, and not gone: while there is none, the next phone's plan is the household's.
+				this.write(rev, JSON.stringify({ plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [] }), []);
+				for (const table of ["cooking", "recipe_versions", "ingredients", "set_aside"])
+					sql.exec(`DELETE FROM ${table}`);
+			} else {
+				for (const table of ["meals", "purchases"]) sql.exec(`DELETE FROM ${table}`);
+				const { cooking: _, ...rest } = shared;
+				// The past days still in the plan count as history. What was bought today stays struck through.
+				const plan = dropBefore(rest.plan, today);
+				if (rev > 0) this.write(rev, JSON.stringify({ ...rest, plan }), missing);
+			}
+			sql.exec(
+				"INSERT INTO erased (id, at, person, what) VALUES (?, ?, ?, ?)",
+				newId(),
+				Date.now(),
+				person,
+				what,
+			);
+		});
+		this.readRecipes();
+		const message = this.message();
+		this.tell(message && (what === "everything" ? { ...message, recipes: this.own } : message));
+		return true;
+	}
+
+	/** The id of the last time everything was erased, if it ever was. */
+	private lastReset(): string | undefined {
+		return this.ctx.storage.sql
+			.exec<{ id: string }>(
+				"SELECT id FROM erased WHERE what = 'everything' ORDER BY rowid DESC LIMIT 1",
+			)
+			.toArray()[0]?.id;
+	}
+
 	/** The stored versions of a recipe, oldest first. */
 	versions(id: string): Version[] {
 		return this.ctx.storage.sql
@@ -320,31 +376,14 @@ export class Household extends DurableObject<Env> {
 
 		this.ctx.storage.transactionSync(() => {
 			sql.exec("DELETE FROM set_aside WHERE at < ?", now - KEEP_ASIDE_MS);
-			if (missing.length > 0)
-				sql.exec(
-					"INSERT INTO set_aside (at, shape, rev, json, missing) SELECT ?, shape, rev, json, ? FROM state",
-					now,
-					JSON.stringify(missing),
-				);
-			sql.exec(
-				"INSERT OR REPLACE INTO state (id, shape, rev, json) VALUES (1, ?, ?, ?)",
-				SHAPE,
-				rev + 1,
-				json,
-			);
+			this.write(rev, json, missing);
 			if (cooking)
 				sql.exec(
 					"INSERT OR REPLACE INTO cooking (id, json) VALUES (1, ?)",
 					JSON.stringify(cooking),
 				);
 			else sql.exec("DELETE FROM cooking");
-			for (const meal of cooked)
-				sql.exec(
-					"INSERT OR IGNORE INTO meals (id, date, json) VALUES (?, ?, ?)",
-					meal.id,
-					meal.date,
-					JSON.stringify(meal),
-				);
+			this.record(cooked);
 			for (const edit of edits) {
 				if (edit.do === "buy")
 					sql.exec(
@@ -360,6 +399,34 @@ export class Household extends DurableObject<Env> {
 			sql.exec("DELETE FROM batches WHERE at < ?", now - REMEMBER_MS);
 		});
 		return true;
+	}
+
+	/** Puts a new state in the place of the one with `rev`, which is set aside if some of it was `missing`. */
+	private write(rev: number, json: string, missing: readonly string[]): void {
+		const { sql } = this.ctx.storage;
+		if (missing.length > 0)
+			sql.exec(
+				"INSERT INTO set_aside (at, shape, rev, json, missing) SELECT ?, shape, rev, json, ? FROM state",
+				Date.now(),
+				JSON.stringify(missing),
+			);
+		sql.exec(
+			"INSERT OR REPLACE INTO state (id, shape, rev, json) VALUES (1, ?, ?, ?)",
+			SHAPE,
+			rev + 1,
+			json,
+		);
+	}
+
+	/** Puts meals in the history; one that is there already stays as it is. */
+	private record(cooked: readonly CookedMeal[]): void {
+		for (const meal of cooked)
+			this.ctx.storage.sql.exec(
+				"INSERT OR IGNORE INTO meals (id, date, json) VALUES (?, ?, ?)",
+				meal.id,
+				meal.date,
+				JSON.stringify(meal),
+			);
 	}
 
 	/** Sends a message to every phone. */
@@ -551,7 +618,14 @@ export class Household extends DurableObject<Env> {
 		const stored = this.read();
 		if (!stored) return null;
 		const { rev, shared } = stored;
-		return { type: "state", rev, ...shared, ...(done === undefined ? {} : { done }) };
+		const reset = this.lastReset();
+		return {
+			type: "state",
+			rev,
+			...shared,
+			...(reset === undefined ? {} : { reset }),
+			...(done === undefined ? {} : { done }),
+		};
 	}
 }
 

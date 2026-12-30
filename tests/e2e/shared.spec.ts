@@ -17,7 +17,7 @@ async function phone(browser: Browser, baseURL: string | undefined) {
 	const page = await context.newPage();
 	let connected = true;
 	const connections = new Set<WebSocketRoute>();
-	await page.routeWebSocket("**/api/household", (socket) => {
+	await page.routeWebSocket(/\/api\/household(\?|$)/, (socket) => {
 		if (!connected) return void socket.close();
 		connections.add(socket);
 		socket.connectToServer();
@@ -278,7 +278,8 @@ test("a recipe deleted on one phone goes from both, and comes back; so does an o
 
 	await card(a).click();
 	await remove();
-	await b.page.getByRole("link", { name: /deleted recipes? ›/ }).click();
+	await b.page.getByRole("link", { name: "Household", exact: true }).click();
+	await b.page.getByRole("link", { name: /^Deleted recipes/ }).click();
 	await b.page.getByRole("button", { name: "Bring back Tiramisù" }).click();
 	await expect(card(a)).toBeVisible();
 
@@ -318,4 +319,55 @@ test("several recipes are deleted at once, and come back at once", async () => {
 	await a.page.getByRole("button", { name: "Undo" }).click();
 	for (const phone of [a, b])
 		for (const name of ["Lasagna", "Affogato"]) await expect(card(phone, name)).toBeVisible();
+});
+
+test("a reset empties both phones, and drops what one of them changed without a connection", async () => {
+	for (const { page } of [a, b]) {
+		await page.goto("/#/grocery");
+		await addExtra(page, "Balloons");
+	}
+	await a.cut();
+	await addExtra(a.page, "Fireworks");
+	await expect(a.page.getByRole("banner").getByRole("status")).toHaveText("offline · 1 to send");
+
+	await b.page.getByRole("link", { name: "Household", exact: true }).click();
+	await b.page.getByRole("button", { name: "Reset…" }).click();
+	const sheet = b.page.getByRole("dialog");
+	await expect(sheet).toContainText(/Kept: \d+ meals? cooked and \d+ things? bought/);
+	const reset = sheet.getByRole("button", { name: "Reset", exact: true });
+	await expect(reset).toBeDisabled();
+	await sheet.getByLabel("Type RESET to go on").fill("reset");
+	await reset.click();
+	await expect(b.page.getByTestId("toast")).toHaveText("Everything was reset");
+	await expect(b.page.getByRole("alert")).toHaveCount(0);
+
+	await expect(row(a.page, "Fireworks")).toBeVisible();
+	await a.restore();
+	await expect(a.page.getByRole("alert")).toContainText("1 change made on this phone");
+	await a.page.reload(); // it stays until it was seen
+	await a.page.getByRole("alert").getByRole("button", { name: "OK" }).click();
+	await expect(a.page.getByRole("alert")).toHaveCount(0);
+	await b.page.goto("/#/grocery");
+	for (const { page } of [a, b])
+		for (const name of ["Balloons", "Fireworks"]) await expect(row(page, name)).toHaveCount(0);
+	await addExtra(a.page, "Confetti"); // and it goes on from there
+	await expect(row(b.page, "Confetti")).toBeVisible();
+});
+
+test("the history is deleted without touching the list", async () => {
+	await row(b.page, "Confetti").click();
+	await addExtra(b.page, "Streamers");
+	await expect
+		.poll(async () => (await b.page.request.get("/api/purchases")).json())
+		.not.toEqual([]);
+	await b.page.getByRole("link", { name: "Household", exact: true }).click();
+	await b.page.getByRole("button", { name: "Delete history…" }).click();
+	const sheet = b.page.getByRole("dialog");
+	await expect(sheet).toContainText(/Things bought[1-9]/);
+	await sheet.getByLabel("Type DELETE to go on").fill("DELETE");
+	await sheet.getByRole("button", { name: "Delete", exact: true }).click();
+	await expect(b.page.getByTestId("toast")).toHaveText("The history was deleted");
+	for (const what of ["purchases", "history"])
+		expect(await (await b.page.request.get(`/api/${what}`)).json()).toEqual([]);
+	await expect(row(a.page, "Streamers")).toBeVisible();
 });

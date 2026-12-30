@@ -267,5 +267,14 @@ export function deletedRecipes(
 		.sort((a, b) => byTitle(a.recipe, b.recipe));
 }
 
+/** How many recipes only this household has, and how many shared ones it changed or deleted. */
+export function countOwn(marks: ReadonlyMap<string, Mark>): { own: number; changed: number } {
+	const all = [...marks.values()];
+	return {
+		own: all.filter(({ shared }) => !shared).length,
+		changed: all.filter(({ shared, kind }) => shared && kind !== "original").length,
+	};
+}
+
 /** The first field that is wrong: enough to find it, without what was written there. */
 const where = (error: z.ZodError) => `check ${error.issues[0]?.path.join(".") || "all of it"}`;
