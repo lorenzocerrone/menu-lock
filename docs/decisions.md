@@ -17,6 +17,28 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step R: recipes in the app (started 2026-12-30)
+
+[`ROADMAP.md`](ROADMAP.md) has what the user decided. It reverses "recipes are edited through an AI app,
+not in the app" (2026-12-27): the hard part, versions and conflicts, was built since.
+
+**Deleting, bringing back, going back** (the first pull request):
+
+- **The app sends a change to `/api/recipe`**, not as an `Edit`: an edit waits on the phone and is sent
+  later, and a recipe's change must be decided against the versions there are now. It goes through the
+  same `planVersion` as Claude's, so both make the same versions.
+- **Only from the app's own address** (`Origin`), as for the live connection: another site could otherwise
+  send it with the visitor's login. The person comes from the login.
+- **The answer only says whether it was saved.** The recipe itself arrives over the live connection, as on
+  every other phone, so there is one way in.
+- **Bringing back is a change of its own (`unhide`)**, not going back to the version before: that could
+  take back what someone changed meanwhile.
+- **The app says "deleted"** where Claude's tools say "hidden". Versions made before this still say "Hidden".
+- **Deleting asks first, and has an Undo.** For the household's version of a shared recipe it offers the
+  original instead, as Claude does.
+- **Going back from the list of changes** isn't offered for a version that was deleted, or for the current one.
+- **The deleted recipes are linked under the list of recipes**, until the Household page is there.
+
 ## snake_case in the data files (2026-12-29)
 
 `prepTime`, `cookTime` and `perPiece` are now `prep_time`, `cook_time` and `per_piece`, like the fields of

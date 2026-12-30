@@ -106,8 +106,22 @@ export type RecipeWish =
 	| { do: "add"; recipe: z.infer<typeof newRecipeSchema>; ingredients?: NewIngredient[] }
 	/** Out of the list and the picker. */
 	| { do: "hide"; recipe: string }
+	/** Among the recipes again, as it was. */
+	| { do: "unhide"; recipe: string }
 	/** 0: the shared recipe. */
 	| { do: "restore"; recipe: string; version: number };
+
+/** What the app itself may ask for (worker/handle.ts). `recipe` is an id. */
+export const appWishSchema = z.discriminatedUnion("do", [
+	z.strictObject({ do: z.literal("hide"), recipe: z.string() }),
+	z.strictObject({ do: z.literal("unhide"), recipe: z.string() }),
+	z.strictObject({
+		do: z.literal("restore"),
+		recipe: z.string(),
+		version: z.number().int().min(0),
+	}),
+]);
+export type AppWish = z.infer<typeof appWishSchema>;
 
 /** A version to save. */
 type NewVersion = Pick<Version, "version" | "what" | "hidden"> & {
@@ -164,6 +178,8 @@ function plan(wish: RecipeWish, now: RecipesNow): Planned {
 			return restore(wish, now);
 		case "hide":
 			return hide(wish.recipe, now);
+		case "unhide":
+			return unhide(wish.recipe, now);
 	}
 }
 
@@ -255,9 +271,30 @@ function hide(name: string, { data, versionsOf, plan, today }: RecipesNow): Plan
 		save: {
 			id,
 			version: at + 1,
-			what: "Hidden",
+			what: "Deleted",
 			hidden: true,
 			recipe: current?.recipe ?? null,
+			ingredients: {},
+		},
+		edits: [],
+	};
+}
+
+/** Unlike going back to the version before, this can't take anyone's change with it. */
+function unhide(name: string, { data, versionsOf }: RecipesNow): Planned {
+	const recipe = findRecipe(name, data);
+	if (!recipe) return refused(`Nothing was changed. ${noSuchRecipe(name, data)}`);
+	const { id, title } = recipe;
+	const current = versionsOf(id).at(-1);
+	if (!current?.hidden) return { text: `Already among the recipes: ${title}`, edits: [] };
+	return {
+		text: `${title} is among the recipes again.`,
+		save: {
+			id,
+			version: current.version + 1,
+			what: "Brought back",
+			hidden: false,
+			recipe: current.recipe,
 			ingredients: {},
 		},
 		edits: [],

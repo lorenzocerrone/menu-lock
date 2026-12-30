@@ -7,6 +7,7 @@ import {
 import { z } from "zod";
 import { type QuerySearch, queryFromSearch, queryToSearch } from "./lib/filters";
 import { CookPage } from "./routes/cook";
+import { DeletedPage } from "./routes/deleted";
 import { GroceryPage } from "./routes/grocery";
 import { NotFoundPage } from "./routes/notFound";
 import { PlannerPage } from "./routes/planner";
@@ -60,6 +61,13 @@ const recipeRoute = createRoute({
 	}),
 });
 
+/** The deleted recipes, to bring back. */
+const deletedRoute = createRoute({
+	getParentRoute: () => shellRoute,
+	path: "/deleted",
+	component: DeletedPage,
+});
+
 const groceryRoute = createRoute({
 	getParentRoute: () => shellRoute,
 	path: "/grocery",
@@ -74,7 +82,14 @@ const cookRoute = createRoute({
 });
 
 const routeTree = rootRoute.addChildren([
-	shellRoute.addChildren([plannerRoute, recipesRoute, recipeRoute, groceryRoute, cookRoute]),
+	shellRoute.addChildren([
+		plannerRoute,
+		recipesRoute,
+		recipeRoute,
+		deletedRoute,
+		groceryRoute,
+		cookRoute,
+	]),
 ]);
 
 export const router = createRouter({

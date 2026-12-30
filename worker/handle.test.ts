@@ -51,6 +51,7 @@ const list = (...people: object[]) => JSON.stringify({ people });
 
 let reached = 0;
 let stopped: () => Promise<string | null> = async () => null;
+let changeRecipe: ReturnType<Env["HOUSEHOLD"]["getByName"]>["changeRecipe"];
 /** Which household was asked, and for whom. */
 let asked: (string | null)[] = [];
 const env: Env = {
@@ -67,7 +68,7 @@ const env: Env = {
 			change: () => Promise.reject(new Error("not in these tests")),
 			cook: () => Promise.reject(new Error("not in these tests")),
 			versions: () => Promise.reject(new Error("not in these tests")),
-			changeRecipe: () => Promise.reject(new Error("not in these tests")),
+			changeRecipe: (...call) => changeRecipe(...call),
 		}),
 	},
 	ACCESS_TEAM: TEAM,
@@ -159,12 +160,17 @@ describe("the server", () => {
 		path: string,
 		more: Partial<Env> = {},
 		body?: object,
+		origin = "",
 	) => {
 		reached = 0;
 		const url = URL_.replace("household", path);
 		const init = body ? { method: "POST", body: JSON.stringify(body) } : {};
 		const request = new Request(url, init);
-		const headers = { "Content-Type": "application/json", [PERSON]: "somebody" };
+		const headers = {
+			"Content-Type": "application/json",
+			[PERSON]: "somebody",
+			...(origin ? { Origin: origin } : {}),
+		};
 		Object.defineProperty(request, "headers", {
 			value: new Headers({ ...headers, ...(jwt ? { "Cf-Access-Jwt-Assertion": jwt } : {}) }),
 		});
@@ -178,6 +184,34 @@ describe("the server", () => {
 		expect(asked).toEqual(["home", "zoe"]);
 		const me = await answer(await token(), "me");
 		expect([me.status, await me.json()]).toEqual([200, { id: "ada", name: "ada the cook" }]);
+	});
+
+	it("changes a recipe for the app itself, in the name of who is signed in", async () => {
+		const calls: unknown[] = [];
+		changeRecipe = async (...call) => {
+			calls.push(call);
+			return { text: "Done" };
+		};
+		const hide = { do: "hide", recipe: "dal" };
+		const app = new URL(URL_).origin;
+		const post = async (jwt: string | null, body: object, origin: string) =>
+			(await answer(jwt, "recipe", {}, body, origin)).status;
+		const ada = await token();
+		expect(await post(ada, hide, app)).toBe(200);
+		expect(calls).toEqual([[hide, "ada", "2026-12-27"]]);
+		expect(await post(ada, hide, "https://evil.example")).toBe(403);
+		expect(await post(ada, hide, "")).toBe(403);
+		expect(await post(null, hide, app)).toBe(403);
+		expect(await post(await token({ email: "eve@example.com" }), hide, app)).toBe(403);
+		for (const body of [{}, { ...hide, person: "zoe" }, { do: "restore", recipe: "dal" }])
+			expect(await post(ada, body, app)).toBe(400);
+		expect((await answer(ada, "recipe")).status).toBe(405);
+		expect(calls).toHaveLength(1);
+
+		changeRecipe = async () => ({ text: "No", failed: true });
+		expect(await post(ada, hide, app)).toBe(409);
+		changeRecipe = () => Promise.reject(new Error("older code"));
+		expect(await post(ada, hide, app)).toBe(503);
 	});
 
 	it("tells the app when the shared plan can't be read, and does without a household that can't say", async () => {

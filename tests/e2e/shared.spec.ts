@@ -260,3 +260,38 @@ test("what is cooked on one phone is followed on the other, also after a break",
 		await expect(page.getByRole("timer", { name: /^Soften the vegetables/ })).toBeVisible();
 	}
 });
+
+test("a recipe deleted on one phone goes from both, and comes back; so does an older version", async () => {
+	const card = ({ page }: Phone) => page.getByRole("heading", { name: "Tiramisù" });
+	await b.page.goto("/#/recipes");
+	await a.page.goto("/#/recipes");
+	await card(a).click();
+	const remove = async () => {
+		await a.page.getByRole("button", { name: "Delete", exact: true }).click();
+		await a.page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+		await expect(card(b)).toHaveCount(0);
+	};
+	await remove();
+	await expect(a.page).toHaveURL(/#\/recipes$/);
+	await a.page.getByRole("button", { name: "Undo" }).click();
+	for (const phone of [a, b]) await expect(card(phone)).toBeVisible();
+
+	await card(a).click();
+	await remove();
+	await b.page.getByRole("link", { name: /deleted recipes? ›/ }).click();
+	await b.page.getByRole("button", { name: "Bring back Tiramisù" }).click();
+	await expect(card(a)).toBeVisible();
+
+	await card(a).click();
+	const text = await use("get_recipe", { recipe: "tiramisu", to_change: true });
+	const recipe = JSON.parse(text.slice(text.lastIndexOf("\n") + 1));
+	await use("change_recipe", { version: 4, recipe: { ...recipe, title: "Our Tiramisù" } });
+	await a.page.getByRole("button", { name: /^Your version/ }).click();
+	const back = a.page.getByRole("dialog").getByRole("button", { name: "Go back to this" });
+	// Two of the versions before are the deleted ones, which it doesn't go back to this way.
+	await expect(back).toHaveCount(3);
+	await back.last().click();
+	await expect(
+		a.page.getByRole("dialog").getByText("Back to the original: title Our Tiramisù → Tiramisù"),
+	).toBeVisible();
+});
