@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
-import { foodsOf, lookup } from "../lib/data";
+import { type Dictionary, foodsOf, lookup } from "../lib/data";
 import { suggest } from "../lib/extras";
 import { capitalize } from "../lib/grocery";
-import { useApp } from "../state/app";
 import { input, rowButton } from "./styles";
 
 type SearchProps = {
@@ -12,9 +11,13 @@ type SearchProps = {
 	exclude: ReadonlySet<string>;
 	/** What those say: "in this meal". */
 	taken: string;
+	/** What there is. */
+	dictionary: Dictionary;
 	onPick: (key: string) => void;
 	/** Use what was typed as it is: an ingredient that is not in the list. Left out where it must be in it. */
 	onFree?: (name: string) => void;
+	/** Make an ingredient of what was typed. */
+	onNew?: (name: string) => void;
 	autoFocus?: boolean;
 };
 
@@ -24,8 +27,8 @@ type SearchProps = {
  * already has is shown as such, so a search never comes up empty for no reason.
  */
 export function IngredientSearch(props: SearchProps) {
-	const { label, exclude, taken, onPick, onFree, autoFocus = false } = props;
-	const dictionary = useApp((s) => s.data.dictionary);
+	const { label, exclude, taken, dictionary, onPick, onFree, onNew } = props;
+	const autoFocus = props.autoFocus ?? false;
 	// Toilet paper doesn't go in a stew.
 	const foods = useMemo(() => foodsOf(dictionary), [dictionary]);
 	const [text, setText] = useState("");
@@ -34,7 +37,7 @@ export function IngredientSearch(props: SearchProps) {
 	// Already in the list under that very name: no need to offer it as typed.
 	const listed = typed !== "" && lookup(foods, typed) !== null;
 	const unlisted = typed !== "" && !listed;
-	const free = unlisted && onFree;
+	const free = unlisted && (onFree ?? onNew);
 	return (
 		<div>
 			<input
@@ -82,21 +85,21 @@ export function IngredientSearch(props: SearchProps) {
 								onClick={() => free(typed)}
 								className={`${rowButton} last:border-b-0`}
 							>
-								<span className="min-w-0 truncate">Use “{typed}”</span>
-								<span className="shrink-0 font-mono text-muted text-xs">as typed</span>
+								<span className="min-w-0 truncate">
+									{onNew ? "New: " : "Use "}“{typed}”
+								</span>
+								<span className="shrink-0 font-mono text-muted text-xs">
+									{onNew ? "not in the list" : "as typed"}
+								</span>
 							</button>
 						</li>
 					) : null}
 				</ul>
 			) : null}
-			{free ? (
+			{unlisted && onFree ? (
 				<p className="mt-2 font-mono text-muted text-xs">
 					Not in the ingredient list: it goes on the grocery list as typed, under Other, and is not
 					added up.
-				</p>
-			) : unlisted && found.length === 0 ? (
-				<p className="mt-2 font-mono text-muted text-xs">
-					Not in the ingredient list. For now, only Claude can add a new ingredient.
 				</p>
 			) : null}
 		</div>

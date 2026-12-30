@@ -83,7 +83,22 @@ not in the app" (2026-12-27): the hard part, versions and conflicts, was built s
   version. Versions that end up with the same recipe (deleted and brought back) are no clash.
 - **Replacing or removing an ingredient does so in the steps too**, but not in their text, and it says so.
 - **Not for a version this app can't read**: a newer app wrote it, and saving would replace it unseen.
-- **An ingredient that isn't in the list can't be added yet**: that is the fifth pull request.
+
+**New recipes and new ingredients** (the fifth pull request):
+
+- **A new recipe is the same form, starting empty**, sent as `add`: the one Claude's `add_recipe` goes
+  through. What isn't filled in yet is said, but not in red: it is no mistake.
+- **No second recipe with a title that is there**, also a deleted one: nobody could tell them apart. The
+  form says so while typing.
+- **An ingredient that isn't in the list is made in the form** and saved with the recipe, for every recipe
+  after it. The nearest ones are offered first: two for the same thing would split the grocery list.
+- **How it is bought and its aisle have to be chosen**, none is chosen to begin with: once saved they
+  can't be changed, as amounts in plans and recipes count on them. Until then they can.
+- **"Made from meat or fish"** is asked where the aisle doesn't say so (gelatin): a recipe is vegetarian
+  or not by its ingredients.
+- **What a piece is called ("clove") isn't asked**: Claude can say it, the form keeps to what most need.
+- **After saving, the new recipe opens.** Its id is made by the server, so the phone waits until it has
+  arrived over the live connection.
 
 ## snake_case in the data files (2026-12-29)
 

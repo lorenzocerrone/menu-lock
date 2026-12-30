@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { askSession } from "./session";
 
-const FINE = { signedOut: false, refused: null, stopped: null };
+const FINE = { signedOut: false, refused: null, stopped: null, name: null };
 const answering = (answer: { type?: string; status: number; json?: () => Promise<unknown> }) =>
 	(async () => ({
 		json: () => Promise.reject(new SyntaxError()),
@@ -41,7 +41,7 @@ describe("askSession", () => {
 			answering({ type: "basic", status: 200, json: async () => body });
 		const stopped = "Not right now";
 		expect(await askSession(said({ id: "ada", stopped }))).toEqual({ ...FINE, stopped });
-		expect(await askSession(said({ id: "ada", name: "Ada" }))).toEqual(FINE);
+		expect(await askSession(said({ id: "ada", name: "Ada" }))).toEqual({ ...FINE, name: "Ada" });
 	});
 
 	it("can't tell offline", async () => {

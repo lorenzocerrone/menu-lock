@@ -27,6 +27,7 @@ import {
 	formatMealDetails,
 	formatMovedTo,
 	formatNeeds,
+	formatNewRecipe,
 	formatNextTimer,
 	formatOffline,
 	formatOption,
@@ -572,6 +573,7 @@ describe("the form that edits a recipe", () => {
 		expect(formatFormChanges([])).toBe("Nothing changed yet");
 		expect(formatFormChanges(["title A → B"])).toBe("1 change: title A → B");
 		expect(formatFormChanges(["a", "b"])).toBe("2 changes: a; b");
+		expect(formatNewRecipe(1, 3)).toBe("New recipe: 1 ingredient, 3 steps");
 		expect(formatProblems(["No title"])).toBe("No title");
 		expect(formatProblems(["No title", "x", "y"])).toBe("No title (and 2 more)");
 	});

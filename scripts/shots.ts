@@ -147,7 +147,7 @@ const DRAFT = JSON.stringify({
 	},
 });
 
-/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `pick`: what is tapped after that. `draft`: with a form that wasn't saved. `full`: what opens is no sheet. `dropped`: a reset took what was changed on this phone. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `type`: what is typed in it. `pick`: what is tapped after that. `draft`: with a form that wasn't saved. `full`: what opens is no sheet. `dropped`: a reset took what was changed on this phone. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
@@ -180,6 +180,14 @@ const SCREENS = [
 		full: true,
 	},
 	{ name: "edit-leave", hash: "#/recipe/carbonara/edit", own: true, draft: true, open: /^Cancel$/ },
+	{ name: "new-recipe", hash: "#/recipe/new" },
+	{
+		name: "new-ingredient",
+		hash: "#/recipe/new",
+		open: /^\+ Ingredient$/,
+		type: "smoked bacon jam",
+		pick: [/^New:/, /^grams$/, /^Pantry$/],
+	},
 	{ name: "household", hash: "#/household", plan: true, own: true },
 	{ name: "household-reset", hash: "#/household", plan: true, own: true, open: /^Reset…/ },
 	{
@@ -285,6 +293,7 @@ try {
 				});
 				const sheet = "open" in screen && screen.open;
 				if (sheet) await page.getByRole("button", { name: sheet }).first().click();
+				if ("type" in screen) await page.getByRole("dialog").getByRole("textbox").fill(screen.type);
 				if ("pick" in screen)
 					for (const name of screen.pick) await page.getByRole("button", { name }).click();
 				await page.waitForTimeout(sheet ? 800 : 400); // let entrance animations settle

@@ -126,12 +126,19 @@ const appChangeSchema = z.strictObject({
 	do: z.literal("change"),
 	version: z.number().int().min(0),
 	recipe: writtenSchema,
+	ingredients: z.array(newIngredientSchema).optional(),
+});
+/** And for a recipe that isn't there yet. */
+const appAddSchema = z.strictObject({
+	do: z.literal("add"),
+	recipe: newRecipeSchema,
+	ingredients: z.array(newIngredientSchema).optional(),
 });
 export type AppWish = z.infer<typeof appWishSchema>;
-export type AppChange = z.infer<typeof appChangeSchema>;
+export type AppChange = z.infer<typeof appChangeSchema> | z.infer<typeof appAddSchema>;
 /** One, or several that are saved together or not at all: then each about another recipe. */
 export const appWishesSchema = z.union([
-	z.union([appWishSchema, appChangeSchema]).transform((wish) => [wish]),
+	z.union([appWishSchema, appChangeSchema, appAddSchema]).transform((wish) => [wish]),
 	z
 		.array(appWishSchema)
 		.min(1)
@@ -510,7 +517,7 @@ function check(
 }
 
 /** The same thing to buy, whatever its other names are. */
-const sameEntry = (a: Ingredient, b: Ingredient) =>
+export const sameEntry = (a: Ingredient, b: Ingredient) =>
 	a.name === b.name &&
 	a.unit === b.unit &&
 	a.aisle === b.aisle &&
@@ -531,7 +538,7 @@ export function readVersion(stored: unknown, id: string, data: Data): Recipe | n
  * Keys of the ingredients a name could mean: what typing it would find, then those that share a
  * word with it, the last word first ("white sugar" is Sugar).
  */
-function nearest(dictionary: Dictionary, name: string, max: number): string[] {
+export function nearest(dictionary: Dictionary, name: string, max: number): string[] {
 	const typed = suggest(dictionary, name, max).map(({ key }) => key);
 	const nameOf = (key: string) => dictionary.entries.get(key)?.name ?? key;
 	const sharing = (name.match(/[\p{L}]{3,}/gu) ?? [])

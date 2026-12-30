@@ -8,7 +8,7 @@ import { z } from "zod";
 import { type QuerySearch, queryFromSearch, queryToSearch } from "./lib/filters";
 import { CookPage } from "./routes/cook";
 import { DeletedPage } from "./routes/deleted";
-import { EditRecipePage } from "./routes/editRecipe";
+import { EditRecipePage, NewRecipePage } from "./routes/editRecipe";
 import { GroceryPage } from "./routes/grocery";
 import { HouseholdPage } from "./routes/household";
 import { NotFoundPage } from "./routes/notFound";
@@ -70,6 +70,13 @@ const editRecipeRoute = createRoute({
 	component: EditRecipePage,
 });
 
+/** The same form for a recipe that isn't there yet. No recipe has the id "new". */
+const newRecipeRoute = createRoute({
+	getParentRoute: () => shellRoute,
+	path: "/recipe/new",
+	component: NewRecipePage,
+});
+
 /** The household's things that are on no other page: its deleted recipes, and starting over. */
 const householdRoute = createRoute({
 	getParentRoute: () => shellRoute,
@@ -103,6 +110,7 @@ const routeTree = rootRoute.addChildren([
 		recipesRoute,
 		recipeRoute,
 		editRecipeRoute,
+		newRecipeRoute,
 		householdRoute,
 		deletedRoute,
 		groceryRoute,

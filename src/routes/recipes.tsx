@@ -1,4 +1,4 @@
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -127,9 +127,18 @@ export function RecipesPage() {
 						</button>
 					</>
 				) : (
-					<button type="button" onClick={() => setSelected(new Set())} className={buttonPaper}>
-						Select
-					</button>
+					<>
+						<Link to="/recipe/new" className={`${buttonPaper} flex-1`}>
+							+ New recipe
+						</Link>
+						<button
+							type="button"
+							onClick={() => setSelected(new Set())}
+							className={`${buttonPaper} flex-1`}
+						>
+							Select
+						</button>
+					</>
 				)}
 			</div>
 			{active.length > 0 ? (
