@@ -13,9 +13,15 @@ let seeds = 0;
 /**
  * Open a route on a phone that already has a plan (as src/lib/planCodec.ts
  * stores it; ids may be left out): `open(page, "/grocery", { dates: … })`.
+ * `more` is what else it has stored (src/lib/stored.ts).
  * These flows have no server: the app works on what it has.
  */
-export async function open(page: Page, route: string, plan?: unknown): Promise<void> {
+export async function open(
+	page: Page,
+	route: string,
+	plan?: unknown,
+	more: object = {},
+): Promise<void> {
 	if (plan !== undefined) {
 		// Before the app starts, and only once: a reload keeps what it stored since.
 		await page.addInitScript(
@@ -28,7 +34,7 @@ export async function open(page: Page, route: string, plan?: unknown): Promise<v
 					// about:blank has no storage
 				}
 			},
-			[`seed-${++seeds}`, JSON.stringify({ version: 1, plan })] as const,
+			[`seed-${++seeds}`, JSON.stringify({ version: 1, plan, ...more })] as const,
 		);
 		await page.goto("about:blank"); // a new hash alone would not start the app again
 	}

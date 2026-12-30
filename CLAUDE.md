@@ -124,6 +124,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   session's id, so it does nothing once another dish is cooked.
 - **Hearts** (roadmap, step F): `Shared.hearts`, in a table of its own. An `Edit` about one names the person, and
   the server takes only those of who is signed in. Names come with the first message of a connection (`you`, `people`).
+- **When a recipe was last cooked**: `useLastCooked`, from the server's `cooked` and the past days of `base.plan`. What a list
+  of recipes shows, and in which order, is `useFound`.
 - Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.
 - Colours and fonts come from `src/styles/tokens.css` (Tailwind utilities `bg-paper`,
   `text-ink`, `font-mono`, `shadow-card`, `h-line`, breakpoint `wide:` = 720px). No

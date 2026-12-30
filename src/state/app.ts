@@ -8,11 +8,15 @@ import { useMemo } from "react";
 import { useStore } from "zustand";
 import { DATA } from "../dataset";
 import { type CookingView, viewCooking } from "../lib/cooking";
-import { localIsoDate } from "../lib/dates";
+import type { Recipe } from "../lib/data";
+import { type IsoDate, localIsoDate } from "../lib/dates";
+import { filterRecipes, type RecipeQuery, sortRecipes } from "../lib/filters";
 import { type GroceryAisle, progress } from "../lib/grocery";
+import { likedBy } from "../lib/hearts";
+import { cookedBefore, lastCooked } from "../lib/history";
 import { mealNeeds, type Need } from "../lib/needs";
 import { withOwn } from "../lib/own";
-import type { EntryId } from "../lib/plan";
+import { type EntryId, recipeDates } from "../lib/plan";
 import { NOTHING_STORED } from "../lib/stored";
 import { NO_TICKS } from "../lib/ticks";
 import { newId } from "./newId";
@@ -35,7 +39,7 @@ export const store = createAppStore(
 );
 
 /** What the server last sent and what it still has to get, not what is shown: that follows from them. */
-const save = ({ base, waiting, grocery, you, people, reset, dropped }: AppState) =>
+const save = ({ base, waiting, grocery, cooked, you, people, reset, dropped }: AppState) =>
 	saveStored(storage, {
 		plan: base.plan,
 		grocery: { ticks: base.ticks, range: grocery.range },
@@ -43,6 +47,7 @@ const save = ({ base, waiting, grocery, you, people, reset, dropped }: AppState)
 		purchases: base.purchases,
 		...(base.cooking ? { cooking: base.cooking } : {}),
 		...(base.hearts ? { hearts: base.hearts } : {}),
+		cooked,
 		...(you === null ? {} : { you }),
 		people,
 		reset,
@@ -80,6 +85,31 @@ export function useGrocery(): { aisles: GroceryAisle[]; left: number; total: num
 	);
 	const { ticks } = grocery;
 	return useMemo(() => ({ aisles, ...progress(aisles, ticks) }), [aisles, ticks]);
+}
+
+/** The day each recipe was last cooked: the last two weeks are still in the household's plan. */
+export function useLastCooked(): ReadonlyMap<string, IsoDate> {
+	const cooked = useApp((s) => s.cooked);
+	const plan = useApp((s) => s.base.plan);
+	const today = useApp((s) => s.today);
+	const data = useApp((s) => s.data);
+	return useMemo(
+		() => lastCooked(cookedBefore(plan, today, data), cooked),
+		[cooked, plan, today, data],
+	);
+}
+
+/** The recipes that fit the search and the filters, in the order asked for. */
+export function useFound(recipes: readonly Recipe[], query: RecipeQuery): Recipe[] {
+	const plan = useApp((s) => s.plan);
+	const hearts = useApp((s) => s.hearts);
+	const people = useApp((s) => s.people);
+	const cooked = useLastCooked();
+	return useMemo(() => {
+		const likes = (recipe: string) => likedBy(hearts, recipe, people).length;
+		const by = { likes, cooked, planned: recipeDates(plan) };
+		return sortRecipes(filterRecipes(recipes, query), query.sort, by);
+	}, [recipes, query, plan, hearts, people, cooked]);
 }
 
 /** The dish being cooked, with the changes of the meal it is for; `null` without one, or if it is unknown. */

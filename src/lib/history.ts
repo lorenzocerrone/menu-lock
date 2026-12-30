@@ -46,3 +46,16 @@ export function cookedBefore(plan: Plan, before: IsoDate, data: Data): CookedMea
 			}),
 		);
 }
+
+/** The day each recipe was last cooked, by recipe. */
+export type CookedOn = Readonly<Record<string, IsoDate>>;
+
+/** The day each recipe was last cooked: in these meals, or as `known` already. */
+export function lastCooked(
+	meals: readonly Pick<CookedMeal, "recipe" | "date">[],
+	known: CookedOn = {},
+): Map<string, IsoDate> {
+	const last = new Map(Object.entries(known));
+	for (const { recipe, date } of meals) if (date > (last.get(recipe) ?? "")) last.set(recipe, date);
+	return last;
+}

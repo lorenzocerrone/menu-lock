@@ -44,7 +44,7 @@ const recipesRoute = createRoute({
 	getParentRoute: () => shellRoute,
 	path: "/recipes",
 	component: RecipesPage,
-	// The recipe search and filters (q, diet, by, cuisine, tag, time), cleaned of anything unreadable.
+	// The recipe search and filters (q, diet, by, cuisine, tag, time, sort), cleaned of anything unreadable.
 	validateSearch: (search: Record<string, unknown>): QuerySearch =>
 		queryToSearch(queryFromSearch(search)),
 });

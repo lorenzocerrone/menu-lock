@@ -11,7 +11,7 @@ import { addDays, daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
 import { aggregate, allLines, lineKey, rangeEnd } from "./grocery";
 import type { Hearts, Names } from "./hearts";
-import { type CookedMeal, cookedBefore } from "./history";
+import { type CookedMeal, type CookedOn, cookedBefore } from "./history";
 import type { Own } from "./own";
 import { day, dropBefore, isItem, KEEP_PAST_DAYS, type Plan, plannedDates } from "./plan";
 import { keepPurchases, type Purchase } from "./purchases";
@@ -69,6 +69,8 @@ export type ServerMessage =
 			cooking?: Cooking;
 			/** Absent when nobody likes any recipe, and from an older server. */
 			hearts?: Hearts;
+			/** When each recipe was last cooked, of what is no longer in the plan. Absent when nothing was, and from an older server. */
+			cooked?: CookedOn;
 			/** On connecting: the id of whose phone this is, and what everyone is called. */
 			you?: string;
 			people?: Names;

@@ -13,21 +13,21 @@
 import { z } from "zod";
 import {
 	type Answer,
+	describeCooked,
 	describeGroceries,
 	describeWeek,
 	findRecipe,
-	lastCooked,
 	noSuchRecipe,
 	searchRecipes,
 	showRecipe,
 } from "../src/lib/assistant";
 import { type CookingWish, describeCooking } from "../src/lib/cookingTools";
 import type { Data } from "../src/lib/data";
-import { type IsoDate, isoDateIn } from "../src/lib/dates";
+import { type IsoDate, isIsoDate, isoDateIn } from "../src/lib/dates";
 import type { Shared } from "../src/lib/edits";
 import { facets } from "../src/lib/filters";
 import { formatMissing } from "../src/lib/format";
-import { type CookedMeal, cookedBefore } from "../src/lib/history";
+import { type CookedMeal, cookedBefore, lastCooked } from "../src/lib/history";
 import { NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
 import { MAX_SERVINGS } from "../src/lib/planCodec";
 import { MAX_DAYS_AHEAD, type Wanted } from "../src/lib/planning";
@@ -121,6 +121,7 @@ const CHANGES = { ...ADDS, destructiveHint: true } as const;
 
 const servings = z.number().int().min(1).max(MAX_SERVINGS).optional();
 const dayInput = z.string().describe('A date such as 2026-12-29, or "today" or "tomorrow"');
+const pastDay = z.string().refine(isIsoDate, "Not a date such as 2026-12-21");
 const mealInput = z.string().describe("The planned meal's id, from get_week");
 
 const ingredientInput = z
@@ -153,11 +154,15 @@ function withMissing({ text }: Answer, { missing = [] }: Look): Answer {
 	return { text: [text, formatMissing([...new Set(missing)])].filter(Boolean).join("\n\n") };
 }
 
+/** Every meal cooked, oldest first: the recorded ones, and the last days of the plan. */
+const cookedIn = ({ shared, recorded }: Look, today: IsoDate, data: Data): CookedMeal[] =>
+	[...recorded, ...cookedBefore(shared.plan, today, data)].sort((a, b) =>
+		a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
+	);
+
 /** When each recipe was last cooked, and what is planned. */
-function datesIn({ shared, recorded }: Look, today: IsoDate, data: Data) {
-	const { plan } = shared;
-	const cooked = lastCooked([...recorded, ...cookedBefore(plan, today, data)]);
-	return { cooked, planned: plan, today };
+function datesIn(look: Look, today: IsoDate, data: Data) {
+	return { cooked: lastCooked(cookedIn(look, today, data)), planned: look.shared.plan, today };
 }
 
 /** The recipes a caller can use. */
@@ -226,6 +231,29 @@ function toolsFor(recipes: Recipes): Tool[] {
 				const look = await lookAt(household);
 				const range = days === undefined ? "all" : { days };
 				return withMissing(describeGroceries(look.shared, range, today, data), look);
+			},
+		}),
+		tool({
+			name: "get_history",
+			title: "See what was cooked",
+			description:
+				"Shows what the household cooked, from menu.lock's records: each past day with its meals, servings and ingredient changes, and how often each recipe was made in that time. A planned meal counts as cooked once its day has passed. With nothing given it shows the last two weeks. Work out days such as \"last week\" (Monday to Sunday) from today's date, which get_week says. What is planned for today and later is in get_week; how a recipe itself was changed is in recipe_history.",
+			input: z.strictObject({
+				from: pastDay.optional().describe("The first day, such as 2026-12-21"),
+				to: pastDay.optional().describe("The last day, included; yesterday if absent"),
+				recipe: z
+					.string()
+					.trim()
+					.min(1)
+					.optional()
+					.describe(
+						"Only this recipe, by its id or title; as far back as the records go if there is no from",
+					),
+			}),
+			annotations: READS,
+			run: async (wish, household, today) => {
+				const look = await lookAt(household);
+				return describeCooked(wish, cookedIn(look, today, data), today, data);
 			},
 		}),
 		tool({

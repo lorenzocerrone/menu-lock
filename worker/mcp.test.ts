@@ -253,6 +253,7 @@ describe("the MCP address", () => {
 		expect(hints).toEqual([
 			["get_week", true, false, undefined],
 			["get_groceries", true, false, undefined],
+			["get_history", true, false, undefined],
 			["search_recipes", true, false, undefined],
 			["get_recipe", true, false, undefined],
 			["find_ingredients", true, false, undefined],
@@ -278,7 +279,7 @@ describe("the MCP address", () => {
 			expect(title && description).toBeTruthy();
 			expect(inputSchema).toMatchObject({ type: "object", additionalProperties: false });
 		}
-		expect(tools[2].inputSchema.properties.tags.items.enum).toContain("quick");
+		expect(tools[3].inputSchema.properties.tags.items.enum).toContain("quick");
 	});
 
 	it("cooks a recipe step by step", async () => {
@@ -393,6 +394,18 @@ describe("the MCP address", () => {
 		expect((await use("search_recipes", { words: "tiramisu" })).text).toContain(
 			"last cooked Mon 2 Nov 2026",
 		);
+	});
+
+	it("says what was cooked, from the records and the last days of the plan", async () => {
+		plan({ do: "addMeal", id: "old", date: "2026-12-27", recipe: "lasagna", servings: 2 });
+		household.recorded = [
+			{ id: "y", date: "2026-11-01", recipe: "lasagna", title: "Lasagna", servings: 6 },
+		];
+		const { text } = await use("get_history", { recipe: "lasagna" });
+		expect(text).toContain("2 meals cooked");
+		expect(text).toContain("Lasagna, serves 2");
+		expect((await use("get_history")).text).toContain("1 meal cooked");
+		expect((await use("get_history", { from: "last week" })).isError).toBe(true);
 	});
 
 	it("explains a mistake so that it can be corrected", async () => {

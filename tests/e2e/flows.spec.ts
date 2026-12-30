@@ -36,6 +36,40 @@ test("1. recipe filters live in the address and survive a reload and a visit to 
 	await expect(page).toHaveURL(/q=fennel/);
 });
 
+test("1b. recipes are put in order by who likes them, or by when they were last cooked", async ({
+	page,
+}) => {
+	const all = page.getByRole("main").getByRole("listitem").getByRole("heading");
+	await open(
+		page,
+		"/recipes",
+		{ dates: { [iso(-3)]: ["affogato"], [iso(1)]: ["hummus"] } },
+		{
+			hearts: { tiramisu: ["ada"], lasagna: ["ada", "bob"], hummus: ["gone"] },
+			people: { ada: "Ada", bob: "Bob" },
+			cooked: { lasagna: "2025-10-06", affogato: "2025-10-06" },
+		},
+	);
+	await expect(all.first()).toHaveText("Affogato");
+	await page.getByRole("button", { name: "Filters" }).click();
+	await page.getByRole("button", { name: "liked first" }).click();
+	await page.getByRole("button", { name: "Show 39 recipes" }).click();
+	await expect(all.nth(0)).toHaveText("Lasagna");
+	await expect(all.nth(1)).toHaveText(/^Tiramis/);
+	await expect(all.nth(2)).toHaveText("Affogato");
+
+	await page.getByRole("button", { name: "Filters · 1" }).click();
+	await page.getByRole("button", { name: "not cooked lately" }).click();
+	await page.getByRole("button", { name: "Show 39 recipes" }).click();
+	await expect(page).toHaveURL(/sort=longest/);
+	await expect(all.nth(36)).toHaveText("Lasagna");
+	await expect(all.nth(37)).toHaveText("Affogato"); // three days ago
+	await expect(all.nth(38)).toHaveText("Hummus"); // tomorrow
+	await expect(page.getByText("last cooked Mon 6 Oct 2025")).toBeVisible();
+	await page.getByRole("button", { name: "Remove filter not cooked lately" }).click();
+	await expect(all.first()).toHaveText("Affogato");
+});
+
 test("2. a recipe rescales with its servings and is added to the week at them", async ({
 	page,
 }) => {

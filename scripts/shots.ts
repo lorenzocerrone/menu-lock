@@ -53,6 +53,7 @@ const PLAN = JSON.stringify({
 		beef_stew_wine_olives: ["ada", "zoe"],
 		hummus: ["ada"],
 	},
+	cooked: { affogato: "2026-01-06", carbonara: "2026-02-11", hummus: "2025-11-30" },
 	you: "ada",
 	people: { ada: "Ada", zoe: "Zoe" },
 });
@@ -165,6 +166,9 @@ const SCREENS = [
 	{ name: "recipes", hash: "#/recipes", plan: true },
 	{ name: "planner-picker", hash: "#/", plan: true, open: /^Add a meal on/ },
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
+	{ name: "recipes-liked", hash: "#/recipes?sort=liked", plan: true },
+	{ name: "recipes-longest", hash: "#/recipes?sort=longest&time=20", plan: true },
+	{ name: "recipes-filters", hash: "#/recipes?sort=liked", plan: true, open: /^Filters/ },
 	{
 		name: "recipes-select",
 		hash: "#/recipes",

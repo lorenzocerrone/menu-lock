@@ -34,6 +34,19 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **Tapped on the recipe's page only.** In the lists the names show beside a small heart: a card is one
   link, and a heart to tap in it would be hit by mistake.
 
+**Sorting and the history** (the second pull request):
+
+- **The order is chosen in the filter sheet, like a filter**: it has a chip that removes it, is in the
+  address, and works when picking a recipe for a day too. Without one the recipes are by title.
+- **"Liked first" goes by how many people like a recipe**, so what everyone likes is on top.
+- **"Not cooked lately" starts with what there is no record of**, then what was cooked longest ago. What is
+  planned counts as cooked on its day, or it would suggest tomorrow's dinner. The cards say when each was last cooked.
+- **The server sends the day each recipe was last cooked** with every message, a small list, and not the
+  history itself. The last two weeks a phone knows from the plan. It keeps both, so this works offline.
+- **`get_history` for Claude**: the past days with their meals and changes, and how often each was made; the
+  last two weeks unless asked otherwise. It says where the records start, so that "never" isn't
+  concluded from a short history. At most 100 meals are listed, all are counted.
+
 ## Roadmap step R: recipes in the app (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided. It reverses "recipes are edited through an AI app,

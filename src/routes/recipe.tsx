@@ -6,6 +6,7 @@ import type { IsoDate } from "../lib/dates";
 import {
 	formatAddedTo,
 	formatEquipment,
+	formatLastCooked,
 	formatLineChange,
 	formatPlannedAmount,
 	formatPlannedFor,
@@ -16,7 +17,7 @@ import {
 import { canEdit } from "../lib/own";
 import { findMeal, isItem, type RecipeMeal } from "../lib/plan";
 import type { Step } from "../lib/steps";
-import { useApp } from "../state/app";
+import { useApp, useLastCooked } from "../state/app";
 import { wakeSound } from "../state/sound";
 import { DayPicker } from "../ui/DayPicker";
 import { HeartButton, LikedBy } from "../ui/Hearts";
@@ -118,6 +119,7 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 		navigate({ to: "/cook" });
 	};
 	const equipment = formatEquipment(recipe.steps);
+	const cooked = useLastCooked().get(recipe.id);
 	const facts = [recipe.cuisine, formatTiming(recipe)].filter(Boolean);
 
 	return (
@@ -151,6 +153,9 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 					) : null}
 					{recipe.tags.length > 0 ? (
 						<p className="mt-1 font-mono text-muted text-xs">{recipe.tags.join(" · ")}</p>
+					) : null}
+					{cooked ? (
+						<p className="mt-1 font-mono text-muted text-xs">{formatLastCooked(cooked)}</p>
 					) : null}
 					{mark ? <RecipeMark id={recipe.id} mark={mark} /> : null}
 				</div>

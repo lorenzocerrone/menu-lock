@@ -7,6 +7,7 @@ import {
 	optionCount,
 	optionLabel,
 	type RecipeQuery,
+	SORTS,
 	TIME_CAPS,
 	toggle,
 } from "../lib/filters";
@@ -21,12 +22,13 @@ type Props = {
 };
 
 /**
- * The filter sections: diet, author (with two or more), cuisine, time, tags.
- * Each option says how many recipes it would give; one that gives none is dimmed.
+ * The order, and the filter sections: diet, author (with two or more), cuisine, time, tags.
+ * Each filter says how many recipes it would give; one that gives none is dimmed.
  */
 export function RecipeFilters({ recipes, query, onChange }: Props) {
 	const found = facets(recipes);
 	const sections: { name: string; options: FilterOption[] }[] = [
+		{ name: "Order", options: SORTS.map((value) => ({ kind: "sort", value })) },
 		{ name: "Diet", options: DIETS.map((value) => ({ kind: "diet", value })) },
 		...(found.authors.length >= 2
 			? [
@@ -51,6 +53,15 @@ export function RecipeFilters({ recipes, query, onChange }: Props) {
 						</h3>
 						<div className="mt-2 flex flex-wrap gap-2">
 							{section.options.map((option) => {
+								if (option.kind === "sort")
+									return (
+										<Chip
+											key={option.value}
+											label={optionLabel(option)}
+											on={isOn(query, option)}
+											onClick={() => onChange(toggle(query, option))}
+										/>
+									);
 								const count = optionCount(recipes, query, option);
 								return (
 									<Chip
