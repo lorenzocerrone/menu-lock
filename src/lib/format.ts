@@ -699,10 +699,10 @@ export function formatNotListed(
 	mistakes: number[],
 ): string {
 	const reason = {
-		missing: "the list of who belongs to this household is missing",
-		unreadable: "the list of who belongs to this household can't be read",
-		unclear: "two people on this household's list have that address",
-		unlisted: "that address is not on this household's list",
+		missing: "the list of people is missing",
+		unreadable: "the list of people can't be read",
+		unclear: "two people on the list have that address",
+		unlisted: "that address is not on the list of people",
 	}[why];
 	const where =
 		mistakes.length === 0

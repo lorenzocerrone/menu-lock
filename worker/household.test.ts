@@ -15,11 +15,12 @@ const phone = (attached: unknown) => ({
 });
 
 /** The household wakes up with these phones connected and this list. */
-function wake(phones: ReturnType<typeof phone>[], PEOPLE?: string, state?: object) {
+function wake(phones: ReturnType<typeof phone>[], PEOPLE?: string, state?: object, name = "home") {
 	const exec = vi.fn((query: string) => ({
 		toArray: () => (state && query.endsWith("FROM state") ? [state] : []),
 	}));
 	const ctx = {
+		id: name ? { name } : {},
 		storage: { sql: { exec }, transactionSync: (work: () => void) => work() },
 		getWebSockets: () => phones,
 		setWebSocketAutoResponse: () => {},
@@ -57,6 +58,32 @@ it("closes the phones of whoever left the list when it wakes, and takes nothing 
 	expect(exec).not.toHaveBeenCalled();
 	await household.webSocketMessage(ada as unknown as WebSocket, "not json");
 	expect(ada.send).toHaveBeenCalledOnce();
+});
+
+it("closes the phones of whoever is in another household now", async () => {
+	const PEOPLE = JSON.stringify({
+		households: [{ id: "mill", name: "Mill Street", time_zone: "Europe/London" }],
+		people: [
+			person("ada", "ada@example.com"),
+			{ ...person("eve", "eve@example.com"), household: "mill" },
+		],
+	});
+	const batch = JSON.stringify({ id: "b", today: "2026-12-28", edits: [] });
+	const ada = phone({ person: "ada", household: "home" });
+	const moved = phone({ person: "eve", household: "home" });
+	const { household } = wake([ada, moved], PEOPLE);
+	expect(ada.close).not.toHaveBeenCalled();
+	expect(moved.close).toHaveBeenCalledOnce();
+	await household.webSocketMessage(moved as unknown as WebSocket, batch);
+	expect(moved.send).not.toHaveBeenCalled();
+
+	// Woken by a phone, and not told its own name: the phone knows.
+	const mill = [
+		phone({ person: "eve", household: "mill" }),
+		phone({ person: "ada", household: "mill" }),
+	];
+	wake(mill, PEOPLE, undefined, "");
+	expect(mill.map(({ close }) => close.mock.calls.length)).toEqual([0, 1]);
 });
 
 it.each([

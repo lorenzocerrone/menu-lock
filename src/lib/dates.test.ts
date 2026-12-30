@@ -4,6 +4,7 @@ import {
 	daysUntil,
 	isIsoDate,
 	isoDateIn,
+	isTimeZone,
 	localIsoDate,
 	planDays,
 	weekday,
@@ -23,6 +24,12 @@ describe("dates", () => {
 	});
 
 	it("knows the date somewhere else, in summer and winter", () => {
+		expect(["Europe/Zurich", "UTC", "Zurich", ""].map(isTimeZone)).toEqual([
+			true,
+			true,
+			false,
+			false,
+		]);
 		const zurich = (time: string) => isoDateIn(new Date(time), "Europe/Zurich");
 		expect(zurich("2026-12-31T22:59:59Z")).toBe("2026-12-31");
 		expect(zurich("2026-12-31T23:00:00Z")).toBe("2027-01-01");

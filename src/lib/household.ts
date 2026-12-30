@@ -71,7 +71,8 @@ export type ServerMessage =
 			hearts?: Hearts;
 			/** When each recipe was last cooked, of what is no longer in the plan. Absent when nothing was, and from an older server. */
 			cooked?: CookedOn;
-			/** On connecting: the id of whose phone this is, and what everyone is called. */
+			/** On connecting: which household this is, the id of whose phone this is, and what everyone in it is called. */
+			household?: { id: string; name: string };
 			you?: string;
 			people?: Names;
 			recipes?: Own;

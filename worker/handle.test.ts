@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { NO_OWN } from "../src/lib/own";
-import { type Env, handle, PERSON } from "./handle";
+import { type Env, HOUSEHOLD, handle, PERSON } from "./handle";
 
 const TEAM = "https://team.cloudflareaccess.com";
 const NOW = Date.UTC(2026, 11, 27, 12);
@@ -47,6 +47,7 @@ const person = (id: string, household = "home") => ({
 	emails: [`${id}@example.com`],
 	household,
 });
+const HOME_ = { id: "home", name: "Home" };
 const list = (...people: object[]) => JSON.stringify({ people });
 
 let reached = 0;
@@ -55,12 +56,15 @@ let changeRecipes: ReturnType<Env["HOUSEHOLD"]["getByName"]>["changeRecipes"];
 let erase: ReturnType<Env["HOUSEHOLD"]["getByName"]>["erase"];
 /** Which household was asked, and for whom. */
 let asked: (string | null)[] = [];
+/** Which household it was told it is. */
+let told: string | null = null;
 const env: Env = {
 	HOUSEHOLD: {
 		getByName: (household) => ({
 			fetch: async (request) => {
 				reached++;
 				asked = [household, request.headers.get(PERSON)];
+				told = request.headers.get(HOUSEHOLD);
 				return new Response("the plan");
 			},
 			stopped: () => stopped(),
@@ -186,7 +190,93 @@ describe("the server", () => {
 		await answer(await token({ email: "Zoe@Example.com" }), "household");
 		expect(asked).toEqual(["home", "zoe"]);
 		const me = await answer(await token(), "me");
-		expect([me.status, await me.json()]).toEqual([200, { id: "ada", name: "ada the cook" }]);
+		expect([me.status, await me.json()]).toEqual([
+			200,
+			{ id: "ada", name: "ada the cook", household: HOME_ },
+		]);
+	});
+
+	describe("with several households", () => {
+		const MILL = { id: "mill", name: "Mill Street", time_zone: "Pacific/Auckland" };
+		const PEOPLE = JSON.stringify({
+			households: [MILL],
+			people: [person("ada"), person("eve", "mill")],
+		});
+		const app = new URL(URL_).origin;
+		const live = { Upgrade: "websocket", Origin: app };
+		const as = (who: string) => token({ email: `${who}@example.com` });
+
+		it("asks only the one the person is in, and tells it which it is", async () => {
+			for (const [who, household] of [
+				["ada", "home"],
+				["eve", "mill"],
+			] as const) {
+				await ask(
+					await as(who),
+					{ ...live, [HOUSEHOLD]: "other" },
+					{ PEOPLE },
+					`${URL_}?household=${household}`,
+				);
+				expect(asked).toEqual([household, who]);
+				expect(told).toBe(household);
+			}
+			const me = await (await answer(await as("eve"), "me?household=home", { PEOPLE })).json();
+			expect(me).toEqual({
+				id: "eve",
+				name: "eve the cook",
+				household: { id: "mill", name: "Mill Street" },
+			});
+		});
+
+		it("does nothing for an app that shows another one, and takes one that doesn't say for the first", async () => {
+			const calls: unknown[] = [];
+			changeRecipes = async (...call) => {
+				calls.push(call);
+				return { text: "Done" };
+			};
+			erase = async (...call) => {
+				calls.push(call);
+				return true;
+			};
+			const hide = { do: "hide", recipe: "dal" };
+			for (const [who, showing, ok] of [
+				["ada", "", true],
+				["ada", "?household=home", true],
+				["ada", "?household=mill", false],
+				["ada", "?household=", false],
+				["eve", "", false], // an older app: what it has is of the first household
+				["eve", "?household=home", false],
+				["eve", "?household=mill", true],
+			] as const) {
+				const jwt = await as(who);
+				const status = ok ? 200 : 412;
+				expect(await ask(jwt, live, { PEOPLE }, URL_ + showing)).toEqual([status, ok ? 1 : 0]);
+				calls.length = 0;
+				for (const [path, body] of [
+					["recipe", hide],
+					["erase", { erase: "everything" }],
+				] as const)
+					expect((await answer(jwt, path + showing, { PEOPLE }, body, app)).status).toBe(status);
+				expect(calls).toHaveLength(ok ? 2 : 0);
+				// Reading by hand needs no more than the login.
+				const read = await ask(jwt, {}, { PEOPLE }, URL_ + showing);
+				expect(read[0]).toBe(ok || showing === "" ? 200 : 412);
+			}
+		});
+
+		it("goes by the day it is where the household is", async () => {
+			const days: string[] = [];
+			erase = async (_, __, today) => {
+				days.push(today);
+				return true;
+			};
+			for (const [who, at] of [
+				["ada", "home"],
+				["eve", "mill"],
+			] as const)
+				await answer(await as(who), `erase?household=${at}`, { PEOPLE }, { erase: "history" }, app);
+			expect(days).toEqual(["2026-12-27", "2026-12-28"]);
+		});
 	});
 
 	it("changes a recipe for the app itself, in the name of who is signed in", async () => {
@@ -274,9 +364,14 @@ describe("the server", () => {
 	it("tells the app when the shared plan can't be read, and does without a household that can't say", async () => {
 		const me = async () => (await answer(await token(), "me")).json();
 		stopped = async () => "Not right now";
-		expect(await me()).toEqual({ id: "ada", name: "ada the cook", stopped: "Not right now" });
+		expect(await me()).toEqual({
+			id: "ada",
+			name: "ada the cook",
+			household: HOME_,
+			stopped: "Not right now",
+		});
 		stopped = () => Promise.reject(new Error("no such method"));
-		expect(await me()).toEqual({ id: "ada", name: "ada the cook" });
+		expect(await me()).toEqual({ id: "ada", name: "ada the cook", household: HOME_ });
 		stopped = async () => null;
 	});
 

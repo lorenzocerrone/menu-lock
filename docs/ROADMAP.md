@@ -12,10 +12,9 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. A, B, C, P, E, G, M and the names of D are
 done, and so is what S needed before F; the rest of S is parked until a later step needs it.
-Cooking mode (K) is done but for saying when to start each preparation.
-**Now: recipes in the app** (R, the user, 2026-12-30), then F. Several
-households wait until someone
-wants to join (the user, 2026-12-28: nobody does). Keep this line true.
+Cooking mode (K) is done but for saying when to start each preparation. So are recipes in the app (R)
+and likes and sorting (F).
+**Now: several households**, the rest of D (the user, 2026-12-30: someone wants to try it). Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
 | ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -307,55 +306,41 @@ says what is left to buy, `src/lib/filters.ts` filters recipes, `src/lib/history
 
 ## D. People and households
 
-**The names are done**, 2026-12-28; `decisions.md` says how they work and the README how the list
-is kept. What follows is the plan as it was; the rest of it is about several households.
+**The names were first**, 2026-12-28. **Several households: started 2026-12-30**, when someone outside
+the household wanted to try the app. `decisions.md` says how both work and the README how the list is kept.
 
-- **For E**: `handleMcp` (`worker/mcp.ts`) gets the person's id with every call, and
-  a phone's connection has it attached (`worker/household.ts`). Neither is recorded yet.
-  Store the id; show the name the list has for it, or the id when the person has left.
-- **For several households**: `HOUSEHOLDS` in `src/lib/people.ts` takes only "home", because
-  another word would open an empty household and the phone would drop its plan.
+**Decided by the user** (2026-12-30)
 
-**In two parts** (2026-12-28). First only who someone is: the list below, with everyone in
-"home". It is needed for E, and has the household from the start. Several households, with all
-that phones must do when theirs changes, wait until someone wants to join. The user is fine
-with a list kept by hand in Cloudflare.
+- **Everyone is in exactly one household at a time**, and nobody is in none. Someone who can sign in but
+  isn't on the list gets nothing, and is told so.
+- **A household has a private id and a name that is shown.** The id is what its data is stored under: it
+  never changes and is never shown. The user's own is "home".
+- **Everything is per household**: plan, grocery list, recipe changes, hearts, history, cooking, and any
+  numbers made from them. Only the recipes in the repo are for everyone, with the author they name.
+- **Neither ever sees anything of the other**, names included.
+- **The list stays by hand in Cloudflare**: no sign-up, no invitations. It also says which households there
+  are, so that a typo can't open an empty one, and in which time zone each is.
+- **When someone is moved to another household**, their phone puts what it had aside instead of
+  dropping it, neither shows nor sends it, and says so once. If the move was a mistake, it is still there.
+- **Their hearts and history stay with the household they left**, which then shows their id, not their name.
+- **The Household page says what it is called and who is in it.** A new household sees the shared recipes, an
+  empty plan and a short welcome.
 
-- **Who belongs where is a private setting in Cloudflare** (a Worker secret): each email,
-  a short name for the person and their household. Emails stay out of this public repo.
-  Hearts and edits are kept under the short name, so an email can change. Adding someone
-  means two steps, there and in the Access rule; the README will say how.
-- The server reads the email from the login it already checks (`worker/access.ts`) and
-  opens that household's Durable Object, never one the phone asks for. Someone who can log
-  in but is in no household is told so and gets no data. The list must be in place
-  **before** this is deployed, or everyone is locked out.
-- Removing someone from the list closes their household to them at once. The Access rule
-  alone doesn't: a login lasts a month.
-- The present household stays under its name, "home", so its data doesn't move.
-- **Each household is its own Durable Object**, with its own database, live connection and
-  30 days of restore points. No query can reach another's data by mistake.
-- **The server says which household it is, and the phone remembers it.** When that
-  changes, the phone drops what it had. Otherwise its unsent changes would go to the wrong
-  one, and an empty household would take over the old one's plan, as the first phone's
-  plan does today.
+**Pull requests**
 
-**Where.** `HOUSEHOLD` in `worker/handle.ts` is the fixed name "home"; the login's email is
-in the token `worker/access.ts` reads. What a phone keeps is in `src/lib/stored.ts` and
-`src/state/storage.ts`; the first phone's plan is the `first` batch in
-`src/lib/household.ts`.
+1. The server: the list, each household apart, and an app that shows another one gets nothing. Made;
+   `decisions.md` says how.
+2. The phone: it remembers which household its data is of, says so when it asks for anything, and
+   changes over when that person was moved. **Until then nobody may be put in a second household**: the app
+   can't connect there.
+3. What people see: the Household page, the welcome, the notice after a move; and the README's steps for
+   adding someone.
 
-**To get right**
+**To get right in 2**
 
-- The login is checked when a phone connects, not after. Removing someone must also close
-  a connection that is open.
-- Phones already in use have no household stored: they are "home", and must lose nothing.
-- Previews and `NO_LOGIN` (tests, local) need a made-up person and household.
-
-**Open questions**
-
-- What does someone in no household see, and what does the app show of the household and
-  its people?
-- Can a person be in two households? One is assumed; two needs a way to switch.
+- What a phone keeps is more than its state: its own recipes and every draft have keys of their own.
+- What a phone has today is "home"'s, and stays under the keys it has.
+- The server answers 412 to an app that shows another household; `/api/me` says which one it is.
 
 ## E. Household recipes
 

@@ -88,6 +88,16 @@ export function localIsoDate(now: Date): IsoDate {
 	return fromYmd(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
+/** Whether this names a time zone, such as "Europe/Zurich". */
+export function isTimeZone(name: string): boolean {
+	try {
+		new Intl.DateTimeFormat("en", { timeZone: name });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 /** The calendar date in a time zone ("Europe/Zurich"), for the server, whose own clock is in UTC. */
 export function isoDateIn(now: Date, timeZone: string): IsoDate {
 	const parts = new Intl.DateTimeFormat("en", {
