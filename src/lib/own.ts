@@ -133,10 +133,13 @@ const lenientUse = z.object({
 	...stepUseSchema.shape,
 	note: stepUseSchema.shape.note.catch(undefined),
 });
-/** A step of which a detail can't be read is still the step, without that detail. */
+/**
+ * A step of which a detail can't be read is still the step, without that detail. In the order of
+ * `stepDetailsSchema`: steps are compared as JSON (recipeChanges.ts).
+ */
 const lenientStep = z.object({
-	text: step.text,
 	preparation: step.preparation.catch(undefined),
+	text: step.text,
 	uses: z
 		.array(z.unknown())
 		.transform((uses) => uses.flatMap((use) => lenientUse.safeParse(use).data ?? []))

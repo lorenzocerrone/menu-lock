@@ -436,6 +436,15 @@ it("compareRecipes says each difference in a few words", () => {
 	]);
 });
 
+it("a recipe that was stored and read again is the same: nothing in it counts as changed", () => {
+	for (const recipe of DATA.recipes) {
+		const stored = { id: recipe.id, version: 1, hidden: false, recipe: toWritten(recipe) };
+		const { data } = withOwn(DATA, { rev: "1", recipes: [stored], ingredients: {} });
+		const read = data.recipeById.get(recipe.id);
+		expect(read && compareRecipes(read, recipe), recipe.id).toEqual([]);
+	}
+});
+
 it("the history has every version, newest first, and the original", () => {
 	const h = household();
 	expect(describeHistory(h.recipe(), [], shared).text).toMatch(/^PASTA was never changed/);
