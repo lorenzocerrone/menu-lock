@@ -173,6 +173,7 @@ describe("what menu.lock added to the wire", () => {
 		plan = setChanges(plan, d(0), 0, [
 			{ kind: "swap", key: "scallion", for: "onion" },
 			{ kind: "swap", key: "garlic", for: "lemon", amount: 1 },
+			{ kind: "swap", key: "flour", for: "egg", toTaste: true },
 			{ kind: "skip", key: "salt" },
 			{ kind: "set", key: "olive_oil", amount: 1, unit: "tbsp", servings: 4 },
 			{ kind: "set", key: "egg" },
@@ -182,7 +183,7 @@ describe("what menu.lock added to the wire", () => {
 		const json = JSON.stringify(toWire(plan));
 		expect(json).toBe(
 			'{"dates":{"2026-10-25":[{"recipe":"dal","servings":6,"changes":[' +
-				'{"swap":"scallion","for":"onion"},{"swap":"garlic","for":"lemon","amount":1},{"skip":"salt"},' +
+				'{"swap":"scallion","for":"onion"},{"swap":"garlic","for":"lemon","amount":1},{"swap":"flour","for":"egg","toTaste":true},{"skip":"salt"},' +
 				'{"set":"olive_oil","amount":1,"unit":"tbsp","servings":4},{"set":"egg"},{"add":"milk","amount":0.5,"unit":"l"}]}]}}',
 		);
 		expect(read(json)).toEqual(bare(plan));

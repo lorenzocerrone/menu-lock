@@ -18,8 +18,19 @@ import type { IsoDate } from "./dates";
 export type MealChange =
 	/** Leave the ingredient out. */
 	| { kind: "skip"; key: string }
-	/** Use another ingredient instead. No amount: the recipe's, if it converts. */
-	| { kind: "swap"; key: string; for: string; amount?: number; unit?: string; servings?: number }
+	/**
+	 * Use another ingredient instead. No amount: the recipe's, if it converts; or none at all
+	 * with `toTaste`, which an app from before it doesn't know and takes for the recipe's.
+	 */
+	| {
+			kind: "swap";
+			key: string;
+			for: string;
+			amount?: number;
+			unit?: string;
+			servings?: number;
+			toTaste?: true;
+	  }
 	/** More or less of it. */
 	| { kind: "set"; key: string; amount?: number; unit?: string; servings?: number }
 	/** An ingredient the recipe doesn't have. */

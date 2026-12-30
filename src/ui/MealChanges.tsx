@@ -176,7 +176,13 @@ function LineEditor(props: EditorProps & { recipe: Recipe; servings: number }) {
 		}
 		if (line.change === "add") onChange({ kind: "add", key: line.key, ...quantity });
 		else if (line.instead)
-			onChange({ kind: "swap", key: line.instead.key, for: line.key, ...quantity });
+			onChange({
+				kind: "swap",
+				key: line.instead.key,
+				for: line.key,
+				// Without an amount a swap has the recipe's, so an emptied one has to be said.
+				...(number === undefined ? { toTaste: true } : quantity),
+			});
 		else onChange({ kind: "set", key: line.key, ...quantity });
 		onDone();
 	};

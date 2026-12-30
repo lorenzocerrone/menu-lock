@@ -462,7 +462,7 @@ function toolsFor(recipes: Recipes): Tool[] {
 								quantity: amountInput
 									.optional()
 									.describe(
-										'How much of the new one, such as "300 g" or "2"; as much as there is in the recipe of the one it replaces if absent',
+										'How much of the new one, such as "300 g", "2" or "to taste"; as much as there is in the recipe of the one it replaces if absent',
 									),
 							}),
 							z.strictObject({

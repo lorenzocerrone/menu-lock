@@ -148,9 +148,7 @@ function editsFor(
 			return [
 				change({ kind: there.change === "add" ? "add" : "set", key: there.key, ...quantity }),
 			];
-		// A swap without an amount takes the recipe's.
-		if (quantity.amount === undefined) return noTaste(there.name);
-		return [change({ kind: "swap", key: instead.key, for: there.key, ...quantity })];
+		return [change({ kind: "swap", key: instead.key, for: there.key, ...swapped(quantity) })];
 	};
 	const addNew = (name: string, text: string | undefined): Edit[] | string => {
 		const known = lookup(foods, name);
@@ -210,13 +208,14 @@ function editsFor(
 			if (text === undefined) return [change({ kind: "swap", key, for: known.key })];
 			const quantity = quantityFor(text, known.key);
 			if (typeof quantity === "string") return quantity;
-			if (quantity.amount === undefined) return noTaste(known.ingredient.name);
-			return [change({ kind: "swap", key, for: known.key, ...quantity })];
+			return [change({ kind: "swap", key, for: known.key, ...swapped(quantity) })];
 		}
 	}
 }
 
 const TO_TASTE = "to taste";
 const isToTaste = (text: string) => text.trim().toLowerCase() === TO_TASTE;
-const noTaste = (name: string) => `${name} replaces another ingredient, so it needs an amount.`;
+/** For a swap, which has the recipe's amount unless it says otherwise. */
+const swapped = (quantity: { amount?: number; unit?: string }) =>
+	quantity.amount === undefined ? { toTaste: true as const } : quantity;
 const tidy = (name: string) => capitalize(name.trim());

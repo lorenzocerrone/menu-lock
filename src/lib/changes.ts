@@ -164,9 +164,9 @@ export function applyChanges(
 			);
 			lines.push(made ? { ...made, change: "set" } : line);
 		} else if (change.kind === "swap") {
-			// No amount given: the recipe's own quantity, carried over to the new ingredient.
+			// No amount given, nor "to taste": the recipe's own quantity, carried over to the new ingredient.
 			const made =
-				change.amount === undefined
+				change.amount === undefined && !change.toTaste
 					? carryOver(dictionary, line, change.for, recipe.servings, keep)
 					: makeLine(
 							dictionary,
