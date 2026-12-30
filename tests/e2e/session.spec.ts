@@ -61,3 +61,26 @@ test("everyone is told when the server can't read the plan, and keeps what they 
 	await page.evaluate(() => window.dispatchEvent(new Event("online")));
 	await expect(notice).toHaveCount(0);
 });
+
+test("a browser that keeps nothing says why another household can't be opened, and doesn't load for ever", async ({
+	page,
+}) => {
+	let asked = 0;
+	const household = { id: "mill", name: "Mill Street" };
+	await page.route("**/api/me", (route) => {
+		asked++;
+		return route.fulfill({ json: { id: "eve", name: "Eve", household } });
+	});
+	await page.addInitScript(() => {
+		Storage.prototype.setItem = () => {
+			throw new DOMException("full", "QuotaExceededError");
+		};
+	});
+	let loads = 0;
+	page.on("load", () => loads++);
+	await page.goto("/");
+	await expect(page.getByRole("alert")).toContainText("can't open your household");
+	await page.evaluate(() => window.dispatchEvent(new Event("online")));
+	await expect.poll(() => asked).toBeGreaterThan(1);
+	expect(loads).toBe(1);
+});

@@ -271,7 +271,7 @@ try {
 						["history", 64],
 						["purchases", 212],
 					] as const)
-						await page.route(`**/api/${what}`, (route) =>
+						await page.route(`**/api/${what}?*`, (route) =>
 							route.fulfill({ json: Array.from({ length: n }, () => 0) }),
 						);
 				if ("draft" in screen)

@@ -693,6 +693,10 @@ export function formatMissing(missing: readonly string[]): string {
  * Told to someone who is signed in but gets nothing, in the app and by an AI app.
  * `mistakes`: the entries of the list that have one, for whoever keeps it.
  */
+/** Why someone sees nothing of their household when their phone can't keep which one it is. */
+export const CANT_MOVE =
+	"This browser doesn't let menu.lock keep anything, so it can't open your household. Allow it to store data for this site, and open it again.";
+
 export function formatNotListed(
 	email: string,
 	why: "missing" | "unreadable" | "unclear" | "unlisted",

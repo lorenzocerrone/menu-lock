@@ -80,7 +80,7 @@ worker/          the server on Cloudflare: handle.ts (the door), access.ts (chec
                  src/lib/household.ts)
 tests/server/    the server's tests
 tests/e2e/       Playwright flows (helpers.ts puts a plan on the phone); shared.spec.ts has two
-                 phones and the real server, the others have no server
+                 phones and the real server, households.spec.ts two households on it, the others have no server
 scripts/         shots.ts, gen-schema.ts, gen-icons.ts, the one-off migration
 ```
 
@@ -107,7 +107,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   "home". Everyone is in one, by the list `PEOPLE`. Neither may see anything of another, names included: look
   people up with `nameOf`, `namesOf` and `isMember`, which take the household. The app says which one it shows
   (`?household=`), and the server does nothing when the login says another; an app that doesn't say is an older
-  one, of "home". A household's "today" is in its own time zone.
+  one, of "home". On a phone each household has storage keys of its own (`src/state/storage.ts`): derive every new
+  key from `STORAGE_KEY`, and every address from `api()` (`src/state/api.ts`). A household's "today" is in its own time zone.
 - **Closed-world ingredients in recipes**: every recipe line references a
   dictionary key (or one of the household's own), or validation fails. Its amount may be in any unit: what converts
   into the ingredient's shopping unit is added up on the grocery list, what doesn't is

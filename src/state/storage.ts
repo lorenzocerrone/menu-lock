@@ -5,22 +5,24 @@
  */
 import type { Dictionary } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
+import { HOME } from "../lib/household";
 import { NO_OWN, type Own, readOwn } from "../lib/own";
 import { decodeStored, encodeStored, type StoredState } from "../lib/stored";
 import { newId } from "./newId";
 
 /**
  * The key this build stores its state under. A preview gets its own, so it never
- * touches the live app's data even where the two share an origin.
+ * touches the live app's data even where the two share an origin. So does each household
+ * but the first: what a phone has of one is never shown in another, nor sent there, and
+ * is still there if that person comes back.
  */
-export function storageKey(preview: string | undefined): string {
-	return preview ? `menu-lock.${preview}.state` : "menu-lock.state";
+export function storageKey(preview: string | undefined, household: string = HOME): string {
+	const app = preview ? `menu-lock.${preview}` : "menu-lock";
+	return household === HOME ? `${app}.state` : `${app}.in.${household}.state`;
 }
 
 /** The branch in a preview build, undefined otherwise. */
 export const PREVIEW: string | undefined = import.meta.env.VITE_PREVIEW || undefined;
-
-export const STORAGE_KEY = storageKey(PREVIEW);
 
 /** The browser's localStorage, or `null` where it is refused (private mode, blocked site data). */
 export function browserStorage(): Storage | null {
@@ -30,6 +32,26 @@ export function browserStorage(): Storage | null {
 		return null;
 	}
 }
+
+/** Where it is kept which household this phone shows. */
+const SHOWN_KEY = storageKey(PREVIEW).replace(/state$/, "household");
+
+/** The household this phone shows, by id. Without a word about it, it is the first: phones had no other before. */
+export function loadShown(storage: Pick<Storage, "getItem"> | null): string {
+	const id = storage && read(storage, SHOWN_KEY);
+	return id && /^[a-z][a-z0-9-]*$/.test(id) ? id : HOME;
+}
+
+/** Show another one from the next start on; `false` when this phone can't keep that. */
+export function saveShown(storage: Storage | null, household: string): boolean {
+	write(storage, SHOWN_KEY, household);
+	return loadShown(storage) === household;
+}
+
+/** The household on this page, for as long as it is open: another one means loading the page again. */
+export const SHOWN = loadShown(browserStorage());
+
+export const STORAGE_KEY = storageKey(PREVIEW, SHOWN);
 
 function read(storage: Pick<Storage, "getItem">, key: string): string | null {
 	try {

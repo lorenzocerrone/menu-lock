@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import type { Erase } from "../lib/household";
 import { toast } from "../ui/toast";
+import { api } from "./api";
 import { post } from "./post";
 import { checkSession } from "./session";
 
@@ -19,8 +20,7 @@ export type HistorySize = { cooked: number; bought: number };
 /** `null` when there is no telling. */
 export async function askHistorySize(fetcher: typeof fetch): Promise<HistorySize | null> {
 	const count = async (what: string) => {
-		const url = `${import.meta.env.BASE_URL}api/${what}`;
-		const response = await fetcher(url, { cache: "no-store", redirect: "manual" });
+		const response = await fetcher(api(what), { cache: "no-store", redirect: "manual" });
 		const all: unknown = response.ok ? await response.json() : null;
 		if (!Array.isArray(all)) throw new Error("no list");
 		return all.length;
