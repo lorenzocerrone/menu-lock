@@ -17,6 +17,30 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step D, second part: several households (started 2026-12-30)
+
+[`ROADMAP.md`](ROADMAP.md) has what the user decided.
+
+**The server** (the first pull request):
+
+- **The list names the households** (`households`: id, name, time zone), and a person's must be one of them.
+  This replaces "only home": a typo still shuts out one person and opens nothing. "home" needs no entry,
+  so the list from before is still right, and a mistake in its entry never shuts anyone out.
+- **An older server reads the new list too**: it ignores `households` and refuses who isn't in "home".
+- **Each household knows its own id** (`ctx.id.name`) and looks people up only among its own: names,
+  who changed a recipe, whose connection may stay open.
+- **The app says which household it shows** (`?household=`), and the login says which it is. When they
+  differ the server does nothing and answers 412, also to a reset or a recipe's change: those would
+  otherwise land in the household someone was just moved to, while the old one is on their screen.
+- **An app that doesn't say is from before this, so what it has is of "home"**: there it goes on as
+  before, with what waited. Any other household refuses its connection without an answer, which it takes
+  for being offline, so it forgets nothing and sends its plan to nobody.
+- **An address opened by hand to read** (`/api/history`) needs no `household`.
+- **"Today" is the household's**, for AI apps and for the date of a recipe's change. The app itself goes by the phone.
+- **A household's id is never used again**: its data stays in Cloudflare when its last person leaves.
+- **Tested with several people signed in at once** (`tests/server/households.test.ts`): the test signs
+  logins as Cloudflare Access does, so nothing in the server is different for it.
+
 ## Roadmap step F: likes and sorting (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided.

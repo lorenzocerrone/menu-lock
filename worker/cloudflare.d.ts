@@ -3,6 +3,8 @@
  * types. `npx wrangler types` generates all of them (over 10,000 lines).
  */
 type DurableObjectState = {
+	/** The name it was asked for by (`getByName`). */
+	id: { name?: string };
 	storage: {
 		sql: {
 			exec<Row = Record<string, unknown>>(

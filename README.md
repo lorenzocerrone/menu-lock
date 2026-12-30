@@ -69,7 +69,7 @@ One-time setup, in the Cloudflare dashboard:
 
 The emails are entered in Cloudflare only, never in this repo.
 
-### Who belongs to the household
+### Who belongs to which household
 
 The Access policy says who can sign in; a list says who they are. It is a secret named
 `PEOPLE`, in JSON (`schema/people.schema.json`):
@@ -86,9 +86,14 @@ The Access policy says who can sign in; a list says who they are. It is a secret
 - **`id`** is what gets stored, so it never changes and is never given to someone else. Lower-case
   letters without accents, digits and hyphens, at most 20.
 - **`name`** is what is shown and **`emails`** are what they sign in with; both can change.
-  `household` is always `home` for now.
+- **`household`** is the id of the one household they are in. `home` is there without saying so. Any other
+  has to be listed too, beside `people`, or its people are refused:
+  `"households": [{ "id": "mill", "name": "Mill Street", "time_zone": "Europe/London" }]`. Its `id` is
+  never shown, never changes and is never used for another household; its `name` can change. `home` can
+  have an entry as well, to give it another name or time zone.
+  **Don't add a second household yet**: the app can't connect to one until step D of the roadmap is done.
 - **Check it first**: save it as `people.json` in this folder (git ignores that file) and run
-  `npm run people`. A missing comma shuts everyone out; any other mistake only the person it is
+  `npm run people`: it shows who will share a plan with whom. A missing comma shuts everyone out; any other mistake only the person it is
   about, and the app tells them which entry it is.
 - **Where**: the Worker → **Settings → Variables and Secrets**, type **Secret**. **Production** is
   the live app. **Previews Base** is copied into each new preview; one that exists keeps its own.
@@ -97,7 +102,7 @@ The Access policy says who can sign in; a list says who they are. It is a secret
 - **Adding someone**: the Access policy and the list. **Removing someone**: both too. The list
   shuts them out within minutes; the login alone would last up to a month. Their phone keeps
   the last plan it had.
-- **To check**, open `/api/me` on the app's address: it says your id and name.
+- **To check**, open `/api/me` on the app's address: it says your id, name and household.
 
 ## The old static version
 

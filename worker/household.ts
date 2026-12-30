@@ -34,7 +34,15 @@ import {
 	withoutTickedExtras,
 } from "../src/lib/household";
 import { type Change, NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
-import { isListed, nameOf, namesOf, type People, readPeople } from "../src/lib/people";
+import {
+	HOME,
+	householdOf,
+	isMember,
+	nameOf,
+	namesOf,
+	type People,
+	readPeople,
+} from "../src/lib/people";
 import { dropBefore, EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, type Planned, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
@@ -42,8 +50,8 @@ import { type ReadShared, readRows, readShared } from "../src/lib/readShared";
 import { planVersion, type RecipeWish, type Version } from "../src/lib/recipeChanges";
 import { NO_TICKS } from "../src/lib/ticks";
 import { newId } from "../src/state/newId";
-import { CHANGES, type Env, HISTORY, PERSON, PURCHASES } from "./handle";
-import { type Look, type Stopped, TIME_ZONE } from "./mcp";
+import { CHANGES, type Env, HISTORY, HOUSEHOLD, PERSON, PURCHASES } from "./handle";
+import type { Look, Stopped } from "./mcp";
 
 /** Far more than any plan; a stored row may be 2 MB. */
 const MAX_STATE = 1_000_000;
@@ -64,17 +72,21 @@ const SHAPE = 2;
 /** Goes up when what is sent of a recipe changes, so that every phone gets them again. */
 const RECIPES_SHAPE = 2;
 
-/** What is kept with a connection: whose phone it is. */
-type Attached = { person: string };
+/** What is kept with a connection: whose phone it is, and of which household; without one it is from before there were several. */
+type Attached = { person: string; household?: string };
 type Stored = ReadShared & { rev: number };
 
 export class Household extends DurableObject<Env> {
 	private readonly people: People;
+	/** Which household this is: its id in the list of people. */
+	private readonly id: string;
 	/** Its own recipes and ingredients, and all there are with them: what its plan is about. */
 	private own: Own = NO_OWN;
 	private data: Data = DATA;
 	/** When each recipe was last cooked, of the recorded meals; `null` until it is asked for again. */
 	private cookedOn: CookedOn | null = null;
+	/** Where the household is, for the day something was changed. */
+	private readonly timeZone: string;
 	/** What the log was told since this object woke up, so that it is told once. */
 	private readonly reported = new Set<string>();
 
@@ -120,13 +132,16 @@ export class Household extends DurableObject<Env> {
 			CREATE TABLE IF NOT EXISTS ingredients (key TEXT PRIMARY KEY, at INTEGER NOT NULL, person TEXT NOT NULL, json TEXT NOT NULL);
 		`);
 		this.people = readPeople(env.PEOPLE);
+		// Cloudflare doesn't promise the name when a message from a phone wakes this object: then the phone has it.
+		this.id = ctx.id.name ?? attached(ctx.getWebSockets()[0])?.household ?? HOME;
+		this.timeZone = householdOf(this.id, this.people).timeZone;
 		this.readRecipes();
 		// Answered without waking this object, so an open phone costs nothing.
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
 
 		// A phone stays connected while this object sleeps, also when the list of people
 		// changes meanwhile. So each time it wakes, before it sends or takes anything, it
-		// closes the phones of any person who is gone, and any from before connections had one. A
+		// closes the phones of any person who is gone or in another household now, and any from before connections had one. A
 		// phone connects again by itself, is checked at the door, and sends again.
 		const stopped = this.read() === null;
 		for (const phone of ctx.getWebSockets())
@@ -157,9 +172,15 @@ export class Household extends DurableObject<Env> {
 		const { 0: phone, 1: server } = new WebSocketPair();
 		this.ctx.acceptWebSocket(server);
 		const person = request.headers.get(PERSON) ?? "";
-		server.serializeAttachment({ person } satisfies Attached);
+		const household = request.headers.get(HOUSEHOLD) ?? this.id;
+		server.serializeAttachment({ person, household } satisfies Attached);
 		const has = searchParams.get(RECIPES) ?? "";
-		const who = { you: person, people: namesOf(this.people) };
+		const { id, name } = householdOf(this.id, this.people);
+		const who = {
+			household: { id, name },
+			you: person,
+			people: namesOf(this.id, this.people),
+		};
 		server.send(JSON.stringify({ ...message, ...who, ...this.unless(has) }));
 		return new Response(null, { status: 101, webSocket: phone });
 	}
@@ -194,7 +215,7 @@ export class Household extends DurableObject<Env> {
 		}
 
 		const today = phoneDay(batch.data.today, utcDate(Date.now()));
-		const { person } = phone.deserializeAttachment() as Attached; // it is known: see above
+		const { person } = attached(phone) as Attached; // it is known: see above
 		const edits = signedBy(batch.data.edits, person);
 		if (!this.apply({ id, edits }, today)) this.refuse(phone, id);
 	}
@@ -349,8 +370,8 @@ export class Household extends DurableObject<Env> {
 			.toArray()
 			.map(({ version, at, person, what, hidden, json }) => ({
 				version,
-				date: isoDateIn(new Date(at), TIME_ZONE),
-				by: nameOf(person, this.people),
+				date: isoDateIn(new Date(at), this.timeZone),
+				by: nameOf(person, this.id, this.people),
 				what,
 				hidden: hidden !== 0,
 				recipe: readJson(json),
@@ -468,9 +489,9 @@ export class Household extends DurableObject<Env> {
 		}
 	}
 
-	/** Whether the person whose phone this is is on the list. */
+	/** Whether the person whose phone this is is in this household. */
 	private knows(phone: WebSocket): boolean {
-		return isListed((phone.deserializeAttachment() as Attached | null)?.person, this.people);
+		return isMember(attached(phone)?.person, this.id, this.people);
 	}
 
 	private refuse(phone: WebSocket, id: string): void {
@@ -581,8 +602,8 @@ export class Household extends DurableObject<Env> {
 				version,
 				hidden: hidden !== 0,
 				recipe: readJson(json),
-				date: isoDateIn(new Date(at), TIME_ZONE),
-				by: nameOf(person, this.people),
+				date: isoDateIn(new Date(at), this.timeZone),
+				by: nameOf(person, this.id, this.people),
 			}),
 		);
 		this.own = {
@@ -670,6 +691,9 @@ export class Household extends DurableObject<Env> {
 		};
 	}
 }
+
+const attached = (phone?: WebSocket) =>
+	phone?.deserializeAttachment() as Attached | null | undefined;
 
 /** For the id of something new: four of 36 letters and digits. */
 const ending = () =>

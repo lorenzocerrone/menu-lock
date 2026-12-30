@@ -1,6 +1,6 @@
 # menu.lock: agent guide
 
-A phone-first web app for a household that cooks at home: a **plan** for the coming days
+A phone-first web app for households that cook at home: a **plan** for the coming days
 (what it opens on), the **recipes** it is made from, and the **grocery list** resolved from it. The household shares one live plan:
 a small server (`worker/`, a Cloudflare Durable Object behind an email login) holds it, and
 every phone shows it, changes it, and keeps working without a connection.
@@ -56,7 +56,7 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
                  needs, ticks, purchases, history, hearts (who likes which recipe), filters, extras, assistant (what an AI app is told),
                  planning (what it may change), mealChanges (one meal's ingredients, for it),
-                 people (who belongs to the household),
+                 people (who belongs to which household),
                  readShared (what the server stored, leaving out only what can't be read),
                  cooking (the dish being cooked: which steps are done, which can be done now, its timers),
                  cookingTools (cooking it with an AI app),
@@ -103,6 +103,11 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
   household is the secret `PEOPLE` in Cloudflare (README); what is stored uses the person's id.
 - **Never remove or rename a shared recipe or ingredient**, or change an ingredient's unit or piece
   size: plans and households' own recipes use them, and the repo can't see those. A test guards it.
+- **Several households** (roadmap, step D): one Durable Object each, named by the household's id; the first is
+  "home". Everyone is in one, by the list `PEOPLE`. Neither may see anything of another, names included: look
+  people up with `nameOf`, `namesOf` and `isMember`, which take the household. The app says which one it shows
+  (`?household=`), and the server does nothing when the login says another; an app that doesn't say is an older
+  one, of "home". A household's "today" is in its own time zone.
 - **Closed-world ingredients in recipes**: every recipe line references a
   dictionary key (or one of the household's own), or validation fails. Its amount may be in any unit: what converts
   into the ingredient's shopping unit is added up on the grocery list, what doesn't is

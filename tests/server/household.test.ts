@@ -3,9 +3,7 @@
  * data in a folder of its own. What edits do is tested in src/lib; this is about
  * storing, sending and sending again.
  */
-import { type ChildProcess, spawn } from "node:child_process";
-import { globSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { globSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
@@ -14,102 +12,15 @@ import type { Edit } from "../../src/lib/edits";
 import type { CookedMeal } from "../../src/lib/history";
 import type { ServerMessage } from "../../src/lib/household";
 import type { Purchase } from "../../src/lib/purchases";
+import { add, callTool, closePhones, connect, extras, localServer, today } from "./server";
 
-const PORT = 8799;
-const HTTP = `http://localhost:${PORT}`;
-const today = new Date().toISOString().slice(0, 10);
-const data = mkdtempSync(join(tmpdir(), "menu-lock-server-"));
-let server: ChildProcess;
-
-/** With `vars`, over the made-up person and list that `npm run dev:server` has. */
-async function start(vars: Record<string, string> = {}): Promise<void> {
-	const args = `run dev:server -- --port ${PORT} --persist-to ${data}`.split(" ");
-	for (const [name, value] of Object.entries(vars)) args.push("--var", `${name}:${value}`);
-	server = spawn("npm", args, { stdio: "ignore", detached: true });
-	for (let i = 0; i < 200; i++) {
-		const up = await fetch(`${HTTP}/api/me`).catch(() => null);
-		if (up?.ok || up?.status === 403) return;
-		await new Promise((done) => setTimeout(done, 250));
-	}
-	throw new Error("the server did not start; try `npm run dev:server`");
-}
-async function stop(): Promise<void> {
-	const group = server?.pid;
-	if (!group) return;
-	try {
-		process.kill(-group, "SIGTERM"); // npm, wrangler and the runtime
-		// npm goes first; the runtime holds the data until it is gone too.
-		for (let i = 0; i < 200; i++) {
-			await new Promise((done) => setTimeout(done, 50));
-			process.kill(-group, 0);
-		}
-	} catch {
-		return; // none of them is left
-	}
-	throw new Error("the server did not stop");
-}
+const { http: HTTP, data, start, stop, remove } = localServer(8799);
 beforeAll(() => start());
-afterAll(async () => {
-	await stop();
-	rmSync(data, { recursive: true, force: true });
-});
+afterAll(remove);
+afterEach(closePhones);
 
-const open = new Set<WebSocket>();
-afterEach(() => {
-	for (const socket of open) socket.close();
-	open.clear();
-});
-
-/** A phone: what it sends, and what it is told, in order. */
-async function phone(origin = HTTP, query = "") {
-	const inbox: unknown[] = [];
-	const waiting: ((message: unknown) => void)[] = [];
-	// Node's WebSocket takes headers, unlike a browser's.
-	const socket = new WebSocket(`${HTTP.replace("http", "ws")}/api/household${query}`, {
-		headers: { Origin: origin },
-	} as never);
-	open.add(socket);
-	socket.onmessage = ({ data }) => {
-		const message = data === "pong" ? data : JSON.parse(data);
-		const next = waiting.shift();
-		if (next) next(message);
-		else inbox.push(message);
-	};
-	await new Promise((done, failed) => {
-		socket.onopen = done;
-		socket.onerror = () => failed(new Error("refused"));
-	});
-	const next = <T = Extract<ServerMessage, { type: "state" }>>() =>
-		new Promise<T>((done) => {
-			if (inbox.length > 0) done(inbox.shift() as T);
-			else waiting.push(done as (message: unknown) => void);
-		});
-	const send = (id: string, ...edits: Edit[]) => socket.send(JSON.stringify({ id, today, edits }));
-	return { next, send, raw: (text: string) => socket.send(text) };
-}
-const add = (id: string): Edit => ({
-	do: "addExtra",
-	id,
-	item: { kind: "custom", name: id, quantity: null },
-});
-const extras = (state: { plan: { extras: { id: string }[] } }) =>
-	state.plan.extras.map((e) => e.id);
-
-/** What an AI app is told when it uses a tool. */
-async function use(name: string, args: object = {}): Promise<string> {
-	const response = await fetch(`${HTTP}/api/mcp`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
-		body: JSON.stringify({
-			jsonrpc: "2.0",
-			id: 1,
-			method: "tools/call",
-			params: { name, arguments: args },
-		}),
-	});
-	const { result } = (await response.json()) as { result: { content: [{ text: string }] } };
-	return result.content[0].text;
-}
+const phone = (origin = HTTP, query = "") => connect(HTTP, query, { Origin: origin });
+const use = (name: string, args: object = {}) => callTool(HTTP, name, args);
 
 const carbonara = (day: string) => ({ meals: [{ recipe: "carbonara", day, servings: 2 }] });
 
@@ -121,6 +32,7 @@ it("starts empty, takes the first phone's plan, and tells every phone", async ()
 		plan: { dates: {}, extras: [] },
 		ticks: {},
 		purchases: [],
+		household: { id: "home", name: "Home" },
 		you: "ada",
 		people: { ada: "Ada" },
 	});
@@ -628,6 +540,7 @@ it("leaves alone what is from a newer version or can't be read at all, and carri
 		expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({
 			id: "ada",
 			name: "Ada",
+			household: { id: "home", name: "Home" },
 			stopped: expect.stringContaining("can't be read"),
 		});
 		for (const said of [
@@ -650,7 +563,7 @@ it("gives nothing to someone who isn't on the list, or when the list is missing 
 	const list = (...people: unknown[]) => JSON.stringify({ people });
 	const eve = { NO_LOGIN: "eve@example.com" };
 	for (const [vars, why] of [
-		[eve, "not on this household's list"],
+		[eve, "not on the list of people"],
 		[{ PEOPLE: "" }, "is missing"],
 		[{ PEOPLE: list({ ...ada, household: "hmoe" }) }, "a mistake in entry 1"],
 		[{ PEOPLE: `${list(ada)},` }, "can't be read"],
@@ -669,7 +582,11 @@ it("gives nothing to someone who isn't on the list, or when the list is missing 
 	// A mistake about someone else shuts out nobody, and all is as it was.
 	await stop();
 	await start({ PEOPLE: list("nonsense", ada) });
-	expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({ id: "ada", name: "Ada" });
+	expect(await (await fetch(`${HTTP}/api/me`)).json()).toEqual({
+		id: "ada",
+		name: "Ada",
+		household: { id: "home", name: "Home" },
+	});
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(stored);
 }, 120_000);
 

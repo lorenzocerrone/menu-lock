@@ -52,9 +52,6 @@ const VERSIONS = ["2025-11-25", "2025-06-18"];
 /** Web pages that may call this; Claude itself calls from its servers. */
 const ORIGINS = ["https://claude.ai", "https://claude.com"];
 
-/** An AI app doesn't say which day it is where it is asked, so it is the household's. */
-export const TIME_ZONE = "Europe/Zurich";
-
 /** The household as a tool sees it: what it shares, and the meals that are no longer in the plan. */
 export type Look = {
 	shared: Shared;
@@ -78,8 +75,13 @@ export type HouseholdTools = {
 	changeRecipe(wish: RecipeWish, person: string, today: IsoDate): Promise<Answer>;
 };
 
-/** Who is asking (their id), by their login; or why they get nothing, which every tool then answers. */
-export type Caller = { person: string; household: HouseholdTools } | { refused: string };
+/**
+ * Who is asking (their id), by their login, and their household; or why they get nothing, which every
+ * tool then answers. An AI app doesn't say which day it is where it is asked, so it is the household's.
+ */
+export type Caller =
+	| { person: string; household: HouseholdTools; timeZone: string }
+	| { refused: string };
 
 type Tool = {
 	name: string;
@@ -776,6 +778,6 @@ export async function handleMcp(
 	const { id, method, params = {} } = message.data;
 	// Something it only tells us: nothing to answer.
 	if (id === undefined || method === undefined) return new Response(null, { status: 202 });
-	const today = isoDateIn(new Date(now), TIME_ZONE);
+	const today = isoDateIn(new Date(now), "refused" in caller ? "UTC" : caller.timeZone);
 	return json(await reply(method, params, caller, shared, today), id);
 }

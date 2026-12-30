@@ -85,10 +85,17 @@ async function send(
 	Object.defineProperty(request, "headers", { value: new Headers({ ...JSON_TYPE, ...headers }) });
 	const text = typeof body === "string" ? body : JSON.stringify(body);
 	Object.defineProperty(request, "json", { value: async () => JSON.parse(text) });
-	const response = await handleMcp(request, { person: "ada", household: tools }, data, NOW);
+	const response = await handleMcp(
+		request,
+		{ person: "ada", household: tools, timeZone },
+		data,
+		NOW,
+	);
 	const answer = await response.text();
 	return { status: response.status, answer: answer.startsWith("{") ? JSON.parse(answer) : answer };
 }
+/** Where the household asking is. */
+let timeZone = "Europe/Zurich";
 const ask = (method: string, params?: object) => ({ jsonrpc: "2.0", id: 7, method, params });
 
 async function use(name: string, args?: object): Promise<{ text: string; isError: boolean }> {
@@ -373,6 +380,12 @@ describe("the MCP address", () => {
 		expect(text).toContain("Today is Mon 28 Dec 2026 (2026-12-28).");
 		expect(text).toContain("Spaghetti Carbonara, serves 2 · 6 of 6 to buy: Guanciale 75 g");
 		expect(text).not.toContain("Lasagna");
+	});
+
+	it("goes by the day it is where the household is", async () => {
+		timeZone = "America/New_York";
+		expect((await use("get_week")).text).toContain("Today is Sun 27 Dec 2026");
+		timeZone = "Europe/Zurich";
 	});
 
 	it("says that the plan ends with the groceries for no day, and shows them", async () => {
