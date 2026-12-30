@@ -41,9 +41,134 @@
     }
   ],
   "steps": [
-    "Whisk the yolks with the sugar until pale, then fold in the mascarpone.",
-    "Whip the whites to stiff peaks and fold them gently into the mascarpone cream.",
-    "Dip the ladyfingers quickly in the coffee and lay them in a dish; cover with cream. Repeat.",
-    "Chill for at least 4 hours and dust with cocoa before serving."
+    {
+      "preparation": "Coffee",
+      "text": "Make the coffee and leave it to cool.",
+      "uses": [
+        {
+          "ingredient": "espresso"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 30,
+        "hands_off": true,
+        "timer": "Coffee"
+      },
+      "hold": 240
+    },
+    {
+      "preparation": "Cream",
+      "text": "Separate the eggs.",
+      "uses": [
+        {
+          "ingredient": "egg"
+        }
+      ],
+      "tools": ["bowl", "bowl"],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Cream",
+      "text": "Whisk the yolks with the sugar.",
+      "uses": [
+        {
+          "ingredient": "egg",
+          "note": "yolks"
+        },
+        {
+          "ingredient": "sugar"
+        }
+      ],
+      "tools": ["bowl", "mixer"],
+      "time": {
+        "minutes": 4
+      },
+      "until": "pale"
+    },
+    {
+      "preparation": "Cream",
+      "text": "Fold in the mascarpone.",
+      "uses": [
+        {
+          "ingredient": "mascarpone"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Cream",
+      "text": "Whip the whites with a clean whisk.",
+      "uses": [
+        {
+          "ingredient": "egg",
+          "note": "whites"
+        }
+      ],
+      "tools": ["bowl", "mixer"],
+      "time": {
+        "minutes": 4
+      },
+      "until": "they form stiff peaks"
+    },
+    {
+      "preparation": "Cream",
+      "text": "Fold the whites gently into the mascarpone cream.",
+      "uses": [
+        {
+          "ingredient": "egg",
+          "note": "whites"
+        }
+      ],
+      "tools": ["bowl", "bowl"],
+      "time": {
+        "minutes": 2
+      },
+      "hold": 15
+    },
+    {
+      "text": "Dip the ladyfingers in the coffee quickly, lay them in a dish and cover them with cream. Repeat.",
+      "uses": [
+        {
+          "ingredient": "ladyfingers"
+        },
+        {
+          "ingredient": "espresso"
+        }
+      ],
+      "tools": ["baking_dish", "bowl", "bowl"],
+      "time": {
+        "minutes": 10
+      }
+    },
+    {
+      "preparation": "Chilling",
+      "text": "Chill, longer if you like.",
+      "tools": ["baking_dish"],
+      "time": {
+        "minutes": 240,
+        "hands_off": true,
+        "timer": "Tiramisù"
+      },
+      "hold": 1440
+    },
+    {
+      "text": "Dust with the cocoa before serving.",
+      "uses": [
+        {
+          "ingredient": "cocoa_powder"
+        }
+      ],
+      "tools": ["baking_dish"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 30
+    }
   ]
 }

@@ -52,8 +52,82 @@
     }
   ],
   "steps": [
-    "Warm the oil with the garlic, add the tomatoes, crushed, the oregano and salt. Simmer for 10 minutes.",
-    "Lay the beef in the sauce in one layer, add the capers, and cook for 3–5 minutes, turning once, until just done.",
-    "Serve with basil and bread for the sauce."
+    {
+      "text": "Crush the tomatoes.",
+      "uses": [
+        {
+          "ingredient": "peeled_tomatoes"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Warm the oil with the garlic.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "garlic"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Add the tomatoes, oregano and salt, and simmer.",
+      "uses": [
+        {
+          "ingredient": "peeled_tomatoes"
+        },
+        {
+          "ingredient": "oregano"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Sauce"
+      }
+    },
+    {
+      "text": "Lay the beef in the sauce in one layer, add the capers and cook, turning the slices once.",
+      "uses": [
+        {
+          "ingredient": "beef_steak"
+        },
+        {
+          "ingredient": "capers"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 3,
+        "max_minutes": 5,
+        "timer": "Beef"
+      },
+      "until": "just done"
+    },
+    {
+      "text": "Serve with the basil, and with bread for the sauce.",
+      "uses": [
+        {
+          "ingredient": "basil"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 5
+    }
   ]
 }

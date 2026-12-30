@@ -45,8 +45,151 @@
     }
   ],
   "steps": [
-    "Cut the asparagus into short pieces, keeping the tips apart.",
-    "Crisp the guanciale in the oil, add the asparagus stems and cook for 5 minutes, then the tips for 2 more.",
-    "Boil the pasta in salted water, toss it in the pan with a ladle of its water, and finish with pecorino and pepper."
+    {
+      "preparation": "Asparagus",
+      "text": "Break off the woody ends of the asparagus and cut the rest into short pieces, keeping the tips apart.",
+      "uses": [
+        {
+          "ingredient": "asparagus"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Asparagus",
+      "text": "Cut the guanciale into strips.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Asparagus",
+      "text": "Cook the guanciale in the oil.",
+      "uses": [
+        {
+          "ingredient": "guanciale"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 6
+      },
+      "until": "crisp"
+    },
+    {
+      "preparation": "Asparagus",
+      "text": "Add the asparagus stems.",
+      "uses": [
+        {
+          "ingredient": "asparagus",
+          "note": "stems"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5,
+        "timer": "Stems"
+      }
+    },
+    {
+      "preparation": "Asparagus",
+      "text": "Add the asparagus tips.",
+      "uses": [
+        {
+          "ingredient": "asparagus",
+          "note": "tips"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2,
+        "timer": "Tips"
+      },
+      "hold": 10
+    },
+    {
+      "preparation": "Pecorino",
+      "text": "Grate the pecorino.",
+      "uses": [
+        {
+          "ingredient": "pecorino"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the pasta. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "max_minutes": 12,
+        "hands_off": true,
+        "timer": "Pasta"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Toss the pasta in the pan with a ladle of its water.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Finish with the pecorino and pepper.",
+      "uses": [
+        {
+          "ingredient": "pecorino"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

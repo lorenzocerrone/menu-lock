@@ -47,9 +47,103 @@
     }
   ],
   "steps": [
-    "Heat the oven to 175 °C and butter a 22 cm tin.",
-    "Beat the eggs and sugar until pale, then mix in the ricotta, lemon zest and juice.",
-    "Fold in the flour and baking powder.",
-    "Bake for 40–45 minutes, until set and golden. Cool in the tin."
+    {
+      "text": "Butter a 22 cm tin.",
+      "uses": [
+        {
+          "ingredient": "butter"
+        }
+      ],
+      "tools": ["cake_tin"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Grate the zest of the lemon and juice it.",
+      "uses": [
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Beat the eggs and sugar.",
+      "uses": [
+        {
+          "ingredient": "egg"
+        },
+        {
+          "ingredient": "sugar"
+        }
+      ],
+      "tools": ["bowl", "mixer"],
+      "time": {
+        "minutes": 4
+      },
+      "until": "pale"
+    },
+    {
+      "text": "Mix in the ricotta, lemon zest and juice.",
+      "uses": [
+        {
+          "ingredient": "ricotta"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Fold in the flour and baking powder.",
+      "uses": [
+        {
+          "ingredient": "flour"
+        },
+        {
+          "ingredient": "baking_powder"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Pour the batter into the tin.",
+      "tools": ["bowl", "cake_tin"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Bake.",
+      "tools": ["cake_tin"],
+      "oven": 175,
+      "time": {
+        "minutes": 40,
+        "max_minutes": 45,
+        "hands_off": true,
+        "timer": "Cake"
+      },
+      "until": "set and golden"
+    },
+    {
+      "text": "Leave it to cool in the tin.",
+      "tools": ["cake_tin"],
+      "time": {
+        "minutes": 60,
+        "hands_off": true,
+        "timer": "Cooling"
+      },
+      "hold": 2880
+    }
   ]
 }

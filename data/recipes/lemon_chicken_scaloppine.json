@@ -56,9 +56,124 @@
     }
   ],
   "steps": [
-    "Season the chicken and dust it in flour, shaking off the excess.",
-    "Brown it in the oil and half the butter, 2 minutes a side, and set aside.",
-    "Pour in the wine and lemon juice, scrape the pan, then add the rest of the butter.",
-    "Return the chicken and turn it in the sauce for a minute until it thickens. Finish with parsley."
+    {
+      "text": "Juice the lemon and chop the parsley.",
+      "uses": [
+        {
+          "ingredient": "lemon"
+        },
+        {
+          "ingredient": "parsley"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Slice the chicken thinly and pound it.",
+      "uses": [
+        {
+          "ingredient": "chicken_breast"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Season the chicken with salt and pepper and dust it in flour, shaking off the excess.",
+      "uses": [
+        {
+          "ingredient": "chicken_breast"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "black_pepper"
+        },
+        {
+          "ingredient": "flour"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Brown the chicken in the oil and half of the butter, turning it halfway, and set it aside.",
+      "uses": [
+        {
+          "ingredient": "chicken_breast"
+        },
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "butter",
+          "share": 0.5
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 4,
+        "timer": "Chicken"
+      }
+    },
+    {
+      "text": "Pour in the wine and lemon juice and scrape the pan.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Add the rest of the butter.",
+      "uses": [
+        {
+          "ingredient": "butter",
+          "share": 0.5
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "until": "it has melted"
+    },
+    {
+      "text": "Return the chicken and turn it in the sauce.",
+      "uses": [
+        {
+          "ingredient": "chicken_breast"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "until": "the sauce thickens"
+    },
+    {
+      "text": "Finish with the parsley.",
+      "uses": [
+        {
+          "ingredient": "parsley"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 5
+    }
   ]
 }

@@ -42,7 +42,68 @@
     }
   ],
   "steps": [
-    "Arrange the fennel and orange on a plate, scatter with the olives and onion.",
-    "Dress with the oil, salt and pepper just before serving."
+    {
+      "text": "Slice the fennel and onion thinly.",
+      "uses": [
+        {
+          "ingredient": "fennel"
+        },
+        {
+          "ingredient": "red_onion"
+        }
+      ],
+      "time": {
+        "minutes": 6
+      }
+    },
+    {
+      "text": "Peel and slice the oranges.",
+      "uses": [
+        {
+          "ingredient": "orange"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Arrange the fennel and orange on a plate, and scatter the olives and onion over them.",
+      "uses": [
+        {
+          "ingredient": "fennel"
+        },
+        {
+          "ingredient": "orange"
+        },
+        {
+          "ingredient": "olives"
+        },
+        {
+          "ingredient": "red_onion"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Dress with the oil, salt and pepper just before serving.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "salt"
+        },
+        {
+          "ingredient": "black_pepper"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

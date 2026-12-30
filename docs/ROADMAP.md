@@ -12,7 +12,7 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. A, B, C, P, E, G, M and the names of D are
 done, and so is what S needed before F; the rest of S is parked until a later step needs it.
-**Now: cooking mode** (K, started), then F (the user, 2026-12-29). Several
+**Now: cooking mode** (K: all but saying when to start each preparation), then F (the user, 2026-12-29). Several
 households wait until someone
 wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
@@ -516,7 +516,7 @@ add, put back.
 
 ## K. Cooking mode
 
-Designed with the user on 2026-12-29. Made: steps with details, Claude's recipe tools taking them, the cooking screen, and the tools to run it by talking to Claude. The mock-up, which can be clicked through:
+Designed with the user on 2026-12-29. Made: steps with details in every shared recipe, Claude's recipe tools taking them, the cooking screen, and the tools to run it by talking to Claude. The mock-up, which can be clicked through:
 [Cooking mode for menu.lock](https://claude.ai/artifact/WvJDCUMCeEXVVHFiLr8Svj) (private to the user).
 
 **Decided by the user** (2026-12-29)
@@ -577,7 +577,7 @@ saying when to turn the oven on, about 15 minutes ahead. `src/lib/schema.ts` has
 
 **Pull requests**, as proposed: 1. reading steps with details (made); 2. `change_recipe`
 and `add_recipe` taking them, with the first three recipes (made); 3. the session and its screen (made); 4. the
-tools for it (made); 5. the other recipes, a few at a time.
+tools for it (made); 5. the other 36 recipes (made, all at once: the user, 2026-12-29).
 
 **Open questions**
 

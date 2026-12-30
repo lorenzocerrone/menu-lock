@@ -49,7 +49,76 @@
     }
   ],
   "steps": [
-    "Mash the avocados with the lime juice and salt, leaving some chunks.",
-    "Stir in the tomato, onion, cilantro and chili. Serve at once with the chips."
+    {
+      "text": "Finely dice the tomato, and chop the onion and cilantro.",
+      "uses": [
+        {
+          "ingredient": "tomato"
+        },
+        {
+          "ingredient": "red_onion"
+        },
+        {
+          "ingredient": "cilantro"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "text": "Juice the lime.",
+      "uses": [
+        {
+          "ingredient": "lime"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Mash the avocados with the lime juice and salt, leaving some chunks.",
+      "uses": [
+        {
+          "ingredient": "avocado"
+        },
+        {
+          "ingredient": "lime"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Stir in the tomato, onion, cilantro and chili flakes, and serve at once with the chips.",
+      "uses": [
+        {
+          "ingredient": "tomato"
+        },
+        {
+          "ingredient": "red_onion"
+        },
+        {
+          "ingredient": "cilantro"
+        },
+        {
+          "ingredient": "chili_flakes"
+        },
+        {
+          "ingredient": "tortilla_chips"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

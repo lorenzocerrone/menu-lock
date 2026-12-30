@@ -66,8 +66,138 @@
     }
   ],
   "steps": [
-    "Blend or pound the basil, pine nuts, garlic and a pinch of salt, then the cheeses, then the oil, until creamy.",
-    "Boil the pasta in salted water, with the potato and green beans if using.",
-    "Loosen the pesto with a little pasta water and toss it with the drained pasta off the heat."
+    {
+      "preparation": "Pesto",
+      "text": "Grate the parmesan and pecorino.",
+      "uses": [
+        {
+          "ingredient": "parmesan"
+        },
+        {
+          "ingredient": "pecorino"
+        }
+      ],
+      "time": {
+        "minutes": 4
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Peel and dice the potato and trim the green beans.",
+      "uses": [
+        {
+          "ingredient": "potato"
+        },
+        {
+          "ingredient": "green_beans"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Pesto",
+      "text": "Blend or pound the basil, pine nuts, garlic and a pinch of salt.",
+      "uses": [
+        {
+          "ingredient": "basil"
+        },
+        {
+          "ingredient": "pine_nuts"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["blender"],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Pesto",
+      "text": "Work in the cheeses, then the oil.",
+      "uses": [
+        {
+          "ingredient": "parmesan"
+        },
+        {
+          "ingredient": "pecorino"
+        },
+        {
+          "ingredient": "olive_oil"
+        }
+      ],
+      "tools": ["blender"],
+      "time": {
+        "minutes": 3
+      },
+      "until": "creamy",
+      "hold": 60
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the pasta with the potato and green beans. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        },
+        {
+          "ingredient": "potato"
+        },
+        {
+          "ingredient": "green_beans"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "max_minutes": 12,
+        "hands_off": true,
+        "timer": "Pasta"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Loosen the pesto with a little of the pasta water.",
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Toss the pasta with the pesto off the heat.",
+      "uses": [
+        {
+          "ingredient": "short_pasta"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

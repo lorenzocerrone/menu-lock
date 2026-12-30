@@ -49,8 +49,117 @@
     }
   ],
   "steps": [
-    "Soak the onion in cold water for 10 minutes to soften it; drain.",
-    "Toss the tomatoes with salt and let them release their juice.",
-    "Add the bread, cucumber, onion, basil, oil and vinegar, toss well and rest for 15 minutes before serving."
+    {
+      "preparation": "Onion",
+      "text": "Slice the onion thinly.",
+      "uses": [
+        {
+          "ingredient": "red_onion"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Onion",
+      "text": "Soak the onion in cold water, then drain it.",
+      "uses": [
+        {
+          "ingredient": "red_onion"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Onion"
+      },
+      "hold": 30
+    },
+    {
+      "preparation": "Tomatoes",
+      "text": "Cut the tomatoes into chunks.",
+      "uses": [
+        {
+          "ingredient": "tomato"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Tomatoes",
+      "text": "Toss the tomatoes with salt and leave them to release their juice.",
+      "uses": [
+        {
+          "ingredient": "tomato"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Tomatoes"
+      },
+      "hold": 30
+    },
+    {
+      "preparation": "Bread",
+      "text": "Tear the bread and slice the cucumber.",
+      "uses": [
+        {
+          "ingredient": "rustic_bread"
+        },
+        {
+          "ingredient": "cucumber"
+        }
+      ],
+      "time": {
+        "minutes": 4
+      },
+      "hold": 30
+    },
+    {
+      "text": "Add the bread, cucumber, onion, basil, oil and vinegar to the tomatoes and toss well.",
+      "uses": [
+        {
+          "ingredient": "rustic_bread"
+        },
+        {
+          "ingredient": "cucumber"
+        },
+        {
+          "ingredient": "red_onion"
+        },
+        {
+          "ingredient": "basil"
+        },
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "red_wine_vinegar"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Leave it to rest before serving.",
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 15,
+        "hands_off": true,
+        "timer": "Rest"
+      },
+      "hold": 30
+    }
   ]
 }

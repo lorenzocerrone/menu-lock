@@ -51,9 +51,158 @@
     }
   ],
   "steps": [
-    "Brown the crumbled sausage in a little of the oil and set aside.",
-    "Boil the turnip greens in salted water for 5 minutes, then add the orecchiette to the same pot and cook until al dente.",
-    "Meanwhile warm the rest of the oil with the garlic and chili.",
-    "Drain the pasta and greens, toss them in the garlic oil with the sausage and a splash of the water, and serve with pecorino."
+    {
+      "preparation": "Pasta",
+      "text": "Trim the turnip greens, keeping the tops and tender leaves.",
+      "uses": [
+        {
+          "ingredient": "turnip_greens"
+        }
+      ],
+      "time": {
+        "minutes": 8
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of salted water to the boil.",
+      "uses": [
+        {
+          "ingredient": "salt",
+          "note": "for the water"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Sausage",
+      "text": "Take the skin off the sausage and crumble it.",
+      "uses": [
+        {
+          "ingredient": "sausage"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Pecorino",
+      "text": "Grate the pecorino.",
+      "uses": [
+        {
+          "ingredient": "pecorino"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Sausage",
+      "text": "Brown the sausage in a little of the oil, and set it aside.",
+      "uses": [
+        {
+          "ingredient": "sausage"
+        },
+        {
+          "ingredient": "olive_oil",
+          "share": 0.25
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 8
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the turnip greens.",
+      "uses": [
+        {
+          "ingredient": "turnip_greens"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 5,
+        "hands_off": true,
+        "timer": "Greens"
+      }
+    },
+    {
+      "preparation": "Sausage",
+      "text": "Warm the rest of the oil with the garlic and chili flakes.",
+      "uses": [
+        {
+          "ingredient": "olive_oil",
+          "share": 0.75
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "chili_flakes"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 3
+      },
+      "hold": 10
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Add the orecchiette to the greens and boil them together. Keep some of the water when you drain them.",
+      "uses": [
+        {
+          "ingredient": "orecchiette"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "max_minutes": 12,
+        "hands_off": true,
+        "timer": "Orecchiette"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "text": "Toss the pasta and greens in the garlic oil with the sausage and a splash of the water.",
+      "uses": [
+        {
+          "ingredient": "orecchiette"
+        },
+        {
+          "ingredient": "turnip_greens"
+        },
+        {
+          "ingredient": "sausage"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Serve with the pecorino.",
+      "uses": [
+        {
+          "ingredient": "pecorino"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

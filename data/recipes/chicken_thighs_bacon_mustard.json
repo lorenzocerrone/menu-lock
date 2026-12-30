@@ -55,9 +55,111 @@
     }
   ],
   "steps": [
-    "Heat the oven to 200 °C. Mix the mustard and honey.",
-    "Brush the thighs with half the mustard mix, season with pepper and wrap each in bacon.",
-    "Lay them in an oiled dish with the garlic, rosemary and wine.",
-    "Roast for 35–40 minutes, brushing with the rest of the mustard halfway, until the bacon is crisp."
+    {
+      "text": "Mix the mustard and honey.",
+      "uses": [
+        {
+          "ingredient": "mustard"
+        },
+        {
+          "ingredient": "honey"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Brush the thighs with half of the mustard mix, season with pepper and wrap each in bacon.",
+      "uses": [
+        {
+          "ingredient": "chicken_thigh"
+        },
+        {
+          "ingredient": "mustard",
+          "share": 0.5
+        },
+        {
+          "ingredient": "honey",
+          "share": 0.5
+        },
+        {
+          "ingredient": "black_pepper"
+        },
+        {
+          "ingredient": "bacon"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 8
+      }
+    },
+    {
+      "text": "Oil the dish, and lay the thighs in it with the garlic, rosemary and wine.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "chicken_thigh"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "rosemary"
+        },
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["baking_dish"],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "text": "Roast.",
+      "tools": ["baking_dish"],
+      "oven": 200,
+      "time": {
+        "minutes": 20,
+        "hands_off": true,
+        "timer": "Chicken"
+      }
+    },
+    {
+      "text": "Brush with the rest of the mustard mix.",
+      "uses": [
+        {
+          "ingredient": "mustard",
+          "share": 0.5
+        },
+        {
+          "ingredient": "honey",
+          "share": 0.5
+        }
+      ],
+      "tools": ["baking_dish", "bowl"],
+      "oven": 200,
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Roast again.",
+      "tools": ["baking_dish"],
+      "oven": 200,
+      "time": {
+        "minutes": 15,
+        "max_minutes": 20,
+        "hands_off": true,
+        "timer": "Chicken"
+      },
+      "until": "the bacon is crisp and the chicken cooked through",
+      "hold": 10
+    }
   ]
 }

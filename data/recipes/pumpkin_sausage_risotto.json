@@ -64,9 +64,174 @@
     }
   ],
   "steps": [
-    "Brown the sausage in a wide pan, then add the onion and soften it.",
-    "Add the pumpkin and rosemary and cook for 5 minutes, then the rice, toasting it for 2 minutes.",
-    "Pour in the wine, then the hot broth a ladle at a time, stirring, for 18 minutes, until the pumpkin breaks down.",
-    "Off the heat, stir in the butter and parmesan and rest for 2 minutes."
+    {
+      "preparation": "Base",
+      "text": "Peel and dice the pumpkin.",
+      "uses": [
+        {
+          "ingredient": "pumpkin"
+        }
+      ],
+      "time": {
+        "minutes": 8
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Finely chop the onion and grate the parmesan.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Take the skin off the sausage and crumble it.",
+      "uses": [
+        {
+          "ingredient": "sausage"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Broth",
+      "text": "Heat the broth, and keep it hot.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth"
+        }
+      ],
+      "tools": ["saucepan"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Broth"
+      },
+      "hold": 60
+    },
+    {
+      "preparation": "Base",
+      "text": "Brown the sausage in a wide pan.",
+      "uses": [
+        {
+          "ingredient": "sausage"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Add the onion and soften it.",
+      "uses": [
+        {
+          "ingredient": "onion"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 4
+      },
+      "until": "translucent"
+    },
+    {
+      "preparation": "Base",
+      "text": "Add the pumpkin and rosemary.",
+      "uses": [
+        {
+          "ingredient": "pumpkin"
+        },
+        {
+          "ingredient": "rosemary"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 5,
+        "timer": "Pumpkin"
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Add the rice and toast it, stirring.",
+      "uses": [
+        {
+          "ingredient": "arborio_rice"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Base",
+      "text": "Pour in the wine and stir.",
+      "uses": [
+        {
+          "ingredient": "white_wine"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "it has evaporated",
+      "hold": 0
+    },
+    {
+      "text": "Add the hot broth a ladle at a time, stirring. Taste for salt.",
+      "uses": [
+        {
+          "ingredient": "vegetable_broth"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["pan", "saucepan"],
+      "time": {
+        "minutes": 18,
+        "timer": "Rice"
+      },
+      "until": "the pumpkin breaks down and the rice is al dente"
+    },
+    {
+      "text": "Take it off the heat and stir in the butter and parmesan.",
+      "uses": [
+        {
+          "ingredient": "butter"
+        },
+        {
+          "ingredient": "parmesan"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Leave it to rest, then serve.",
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2,
+        "hands_off": true,
+        "timer": "Rest"
+      },
+      "hold": 0
+    }
   ]
 }

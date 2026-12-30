@@ -53,9 +53,142 @@
     }
   ],
   "steps": [
-    "Toast the crushed taralli in a dry pan until golden and set aside.",
-    "Boil the spaghetti in lightly salted water (the anchovies are salty).",
-    "Gently warm the oil with the garlic and chili, add the anchovies and stir until they melt.",
-    "Toss the pasta in the pan with a splash of its water, then finish with parsley, lemon zest and the taralli crumbs."
+    {
+      "preparation": "Pasta",
+      "text": "Bring a pot of lightly salted water to the boil: the anchovies are salty.",
+      "tools": ["pot"],
+      "time": {
+        "minutes": 10,
+        "hands_off": true,
+        "timer": "Water"
+      }
+    },
+    {
+      "preparation": "Crumbs",
+      "text": "Crush the taralli.",
+      "uses": [
+        {
+          "ingredient": "taralli"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "preparation": "Crumbs",
+      "text": "Toast the taralli in a dry pan and set them aside.",
+      "uses": [
+        {
+          "ingredient": "taralli"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 3
+      },
+      "until": "golden",
+      "hold": 120
+    },
+    {
+      "preparation": "Anchovies",
+      "text": "Chop the parsley and grate the lemon zest.",
+      "uses": [
+        {
+          "ingredient": "parsley"
+        },
+        {
+          "ingredient": "lemon",
+          "note": "zest"
+        }
+      ],
+      "time": {
+        "minutes": 3
+      }
+    },
+    {
+      "preparation": "Pasta",
+      "text": "Boil the spaghetti. Keep some of the water when you drain it.",
+      "uses": [
+        {
+          "ingredient": "spaghetti"
+        }
+      ],
+      "tools": ["pot"],
+      "time": {
+        "minutes": 9,
+        "max_minutes": 11,
+        "hands_off": true,
+        "timer": "Spaghetti"
+      },
+      "until": "al dente",
+      "hold": 0
+    },
+    {
+      "preparation": "Anchovies",
+      "text": "Gently warm the oil with the garlic and chili flakes.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "chili_flakes"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "preparation": "Anchovies",
+      "text": "Add the anchovies and stir.",
+      "uses": [
+        {
+          "ingredient": "anchovies"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 2
+      },
+      "until": "they melt",
+      "hold": 10
+    },
+    {
+      "text": "Toss the pasta in the pan with a splash of its water.",
+      "uses": [
+        {
+          "ingredient": "spaghetti"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      }
+    },
+    {
+      "text": "Finish with the parsley, lemon zest and taralli crumbs.",
+      "uses": [
+        {
+          "ingredient": "parsley"
+        },
+        {
+          "ingredient": "lemon",
+          "note": "zest"
+        },
+        {
+          "ingredient": "taralli"
+        }
+      ],
+      "tools": ["pan"],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 0
+    }
   ]
 }

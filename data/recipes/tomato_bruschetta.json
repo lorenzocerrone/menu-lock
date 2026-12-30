@@ -44,8 +44,86 @@
     }
   ],
   "steps": [
-    "Toss the tomatoes with half the oil, torn basil and salt.",
-    "Toast or grill the bread and rub it with the cut garlic.",
-    "Top with the tomatoes and drizzle with the rest of the oil."
+    {
+      "preparation": "Tomatoes",
+      "text": "Dice the tomatoes.",
+      "uses": [
+        {
+          "ingredient": "tomato"
+        }
+      ],
+      "time": {
+        "minutes": 4
+      }
+    },
+    {
+      "preparation": "Tomatoes",
+      "text": "Toss the tomatoes with half of the oil, the basil, torn, the oregano and salt.",
+      "uses": [
+        {
+          "ingredient": "tomato"
+        },
+        {
+          "ingredient": "olive_oil",
+          "share": 0.5
+        },
+        {
+          "ingredient": "basil"
+        },
+        {
+          "ingredient": "oregano"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      },
+      "hold": 30
+    },
+    {
+      "preparation": "Bread",
+      "text": "Toast or grill the bread.",
+      "uses": [
+        {
+          "ingredient": "rustic_bread"
+        }
+      ],
+      "time": {
+        "minutes": 5
+      },
+      "until": "golden"
+    },
+    {
+      "preparation": "Bread",
+      "text": "Rub the bread with the cut side of the garlic.",
+      "uses": [
+        {
+          "ingredient": "rustic_bread"
+        },
+        {
+          "ingredient": "garlic"
+        }
+      ],
+      "time": {
+        "minutes": 1
+      },
+      "hold": 5
+    },
+    {
+      "text": "Top with the tomatoes and drizzle with the rest of the oil.",
+      "uses": [
+        {
+          "ingredient": "olive_oil",
+          "share": 0.5
+        }
+      ],
+      "time": {
+        "minutes": 2
+      },
+      "hold": 5
+    }
   ]
 }

@@ -48,7 +48,63 @@
     }
   ],
   "steps": [
-    "Blend the chickpeas, tahini, lemon, garlic, cumin and salt, loosening with the chickpea liquid until smooth.",
-    "Spread in a bowl, make a well and fill it with the oil; dust with paprika."
+    {
+      "text": "Drain the chickpeas, keeping the liquid, and juice the lemon.",
+      "uses": [
+        {
+          "ingredient": "chickpeas"
+        },
+        {
+          "ingredient": "lemon"
+        }
+      ],
+      "time": {
+        "minutes": 2
+      }
+    },
+    {
+      "text": "Blend the chickpeas, tahini, lemon juice, garlic, cumin and salt, loosening with the chickpea liquid.",
+      "uses": [
+        {
+          "ingredient": "chickpeas"
+        },
+        {
+          "ingredient": "tahini"
+        },
+        {
+          "ingredient": "lemon"
+        },
+        {
+          "ingredient": "garlic"
+        },
+        {
+          "ingredient": "cumin"
+        },
+        {
+          "ingredient": "salt"
+        }
+      ],
+      "tools": ["blender"],
+      "time": {
+        "minutes": 4
+      },
+      "until": "smooth"
+    },
+    {
+      "text": "Spread it in a bowl, make a well and fill it with the oil. Dust with paprika.",
+      "uses": [
+        {
+          "ingredient": "olive_oil"
+        },
+        {
+          "ingredient": "paprika"
+        }
+      ],
+      "tools": ["bowl"],
+      "time": {
+        "minutes": 2
+      },
+      "hold": 120
+    }
   ]
 }
