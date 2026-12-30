@@ -659,7 +659,7 @@ a phone, and finds the computer fine for this.
 
 **Order, proposed** (to discuss with the user)
 
-1. **Try the packaging** (the first pull request of L), as it is the biggest unknown.
+1. **Try the program** (the first pull request of L), as whether it runs outside Cloudflare is the biggest unknown.
 2. **The guest version** (W), with opening a plan from a link.
 3. **The rest of L**, with "send to my phone". Then show it to people.
 4. **H**, if the feedback asks for it.
@@ -677,16 +677,21 @@ address, and gives an agent its tools. A change made by either shows in the othe
 
 **Agreed with the user** (2026-12-30)
 
-- **For any agent that speaks MCP**, Claude first. No account, and nothing is sent to the user.
+- **A normal program first**, started with one command. It opens the app and offers the tools, and works without any
+  agent too. A one-click install for Claude's desktop app is a thin wrapper around it, so nothing depends on Claude.
+- **For any agent that can run a local MCP program**, Claude first. No account, and nothing is sent to the user.
 - **The tools are the ones there are**, own recipes included: strangers will want theirs on the first day.
 
 **To get right**
 
-- **How it is packaged.** Claude's desktop app installs an [MCP bundle](https://claude.com/docs/connectors/building/mcpb)
-  (`.mcpb`) with a click, and brings Node to run it. Our server runs on Cloudflare's runtime: `test:server` starts it
-  locally with `wrangler dev`, which is a tool for developers. Either that runtime is shipped along, or
-  `worker/household.ts` gets another place to store under it. Its rules stay the same code.
-- **Linux**: Claude's desktop app wasn't confirmed for it. Other agents need a command to start it.
+- **It has to run outside Cloudflare.** `test:server` starts our server locally with `wrangler dev`, which is a tool for
+  developers. Either Cloudflare's runtime is shipped along, or `worker/household.ts` gets another place to
+  store under it. Its rules stay the same code.
+- **The wrapper for Claude** is an [MCP bundle](https://claude.com/docs/connectors/building/mcpb) (`.mcpb`), which brings
+  Node to run it. The command alone needs Node on the computer, unless the program brings its own.
+- **Linux** has the command. Claude's desktop app wasn't confirmed for it.
+- **Agents behave differently**: the tools were written for Claude and tried with it. Another may ask less before it changes
+  something. Try each before saying that it is supported.
 - **One program, however many use it**: each agent starts its own, and two of them must not write to one file.
 - **Only this computer may reach it.** Any website can send requests to a local address, so check `Host` and
   `Origin`, and listen on this machine only.
@@ -694,13 +699,14 @@ address, and gives an agent its tools. A change made by either shows in the othe
 - **Updates must not lose anyone's plan**, and must still read what an older one stored. A file that can be
   copied is the backup.
 
-**Pull requests**, as proposed: 1. a trial, not for release: the bundle installs, an agent changes the plan, and
-the open page shows it; 2. the program as it should be; 3. sending to the phone (W has the other end); 4. how to
-install it.
+**Pull requests**, as proposed: 1. a trial, not for release: the program runs by itself, an agent changes the plan and
+the open page shows it, Claude's desktop app can install it, and one other agent can use it; 2. the program as it
+should be; 3. sending to the phone (W has the other end); 4. the wrapper for Claude, and how to install both.
 
 **Open questions**
 
-- Which systems first? Proposed: macOS and Windows with Claude's desktop app, and a command for the rest.
+- How do people get the program: through npm, or a download that needs nothing else?
+- Which other agent is tried first?
 - What does the Household page show here, where there is one person?
 
 ## W. Guest version

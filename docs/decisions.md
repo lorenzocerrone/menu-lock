@@ -23,6 +23,8 @@ Discussed with the user; nothing is built. [`ROADMAP.md`](ROADMAP.md) has the st
 
 - **First a trial, to get feedback**: the app on a person's own computer, where an agent and the page share one plan, and
   a public guest version that a copy of the plan can be sent to.
+- **On the computer it is a normal program first**, for any agent or none. Installing it from Claude's desktop app is a
+  wrapper around it, so that it isn't tied to one company's app.
 - **No strangers' data on the user's servers.** That keeps the costs at nothing, and leaves few of the duties that
   come with holding personal data. It is why the live plan is on their computer, and why a phone gets a copy.
 - **No live plan behind a secret link**: the user wasn't convinced.
