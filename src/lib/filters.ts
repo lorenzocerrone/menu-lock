@@ -1,5 +1,5 @@
 /**
- * Recipe search and filters (REWRITE_PLAN §6.1).
+ * Recipe search, filters and order (REWRITE_PLAN §6.1; docs/ROADMAP.md, step F).
  *
  * Diet, author and cuisine match **any** selected value (a recipe has one of
  * each); tags match **all** selected (they are attributes: "quick" + "dinner"
@@ -7,12 +7,17 @@
  * combine with AND. The query travels in the URL as search params.
  */
 import { plainText, type Recipe } from "./data";
+import type { IsoDate } from "./dates";
 
 export type Diet = "veg" | "meat";
 export const DIETS: readonly Diet[] = ["veg", "meat"];
 
 /** The time caps offered, in minutes of prep + cook. */
 export const TIME_CAPS: readonly number[] = [20, 40];
+
+/** Another order than by title: what most people like first, or what wasn't cooked for longest. */
+export type Sort = "liked" | "longest";
+export const SORTS: readonly Sort[] = ["liked", "longest"];
 
 /** The active search and filters. Empty fields mean "no constraint". Lists are sorted and unique. */
 export type RecipeQuery = {
@@ -25,6 +30,8 @@ export type RecipeQuery = {
 	tags: string[];
 	/** Keep recipes whose total time is at most this many minutes. */
 	maxMinutes: number | null;
+	/** `null`: by title. */
+	sort: Sort | null;
 };
 
 export const EMPTY_QUERY: RecipeQuery = {
@@ -34,10 +41,12 @@ export const EMPTY_QUERY: RecipeQuery = {
 	cuisines: [],
 	tags: [],
 	maxMinutes: null,
+	sort: null,
 };
 
-/** One selectable value in the filter sheet, or one active-filter chip. */
+/** One selectable value in the filter sheet, or one active-filter chip. The order is chosen like a filter. */
 export type FilterOption =
+	| { kind: "sort"; value: Sort }
 	| { kind: "diet"; value: Diet }
 	| { kind: "author"; value: string }
 	| { kind: "cuisine"; value: string }
@@ -47,6 +56,8 @@ export type FilterOption =
 /** The chip label: "vegetarian", "by Lorenzo", "≤20 min". */
 export function optionLabel(option: FilterOption): string {
 	switch (option.kind) {
+		case "sort":
+			return option.value === "liked" ? "liked first" : "not cooked lately";
 		case "diet":
 			return option.value === "veg" ? "vegetarian" : "meat & fish";
 		case "author":
@@ -85,8 +96,31 @@ export function filterRecipes(recipes: readonly Recipe[], query: RecipeQuery): R
 	return recipes.filter((recipe) => matches(query, recipe));
 }
 
+/** What the orders go by. */
+export type SortBy = {
+	/** How many people like a recipe. */
+	likes: (recipe: string) => number;
+	/** The day each was last cooked. */
+	cooked: ReadonlyMap<string, IsoDate>;
+	/** The days from today on each is planned for, in order. One that is planned counts as cooked then: it needs no suggesting. */
+	planned: ReadonlyMap<string, readonly IsoDate[]>;
+};
+
+/** In the order asked for; what is equal in it stays as it was. No record of cooking comes first. */
+export function sortRecipes(recipes: readonly Recipe[], sort: Sort | null, by: SortBy): Recipe[] {
+	if (sort === null) return [...recipes];
+	if (sort === "liked") return recipes.toSorted((a, b) => by.likes(b.id) - by.likes(a.id));
+	const last = ({ id }: Recipe) => by.planned.get(id)?.at(-1) ?? by.cooked.get(id) ?? "";
+	return recipes.toSorted((a, b) => {
+		const [x, y] = [last(a), last(b)];
+		return x < y ? -1 : x > y ? 1 : 0;
+	});
+}
+
 export function isOn(query: RecipeQuery, option: FilterOption): boolean {
 	switch (option.kind) {
+		case "sort":
+			return query.sort === option.value;
 		case "diet":
 			return query.diet.includes(option.value);
 		case "author":
@@ -106,9 +140,11 @@ function flip<T extends string>(list: readonly T[], value: T): T[] {
 	return list.includes(value) ? list.filter((v) => v !== value) : sortedUnique([...list, value]);
 }
 
-/** Select or deselect `option`. A time cap replaces any other cap. */
+/** Select or deselect `option`. A time cap or an order replaces any other. */
 export function toggle(query: RecipeQuery, option: FilterOption): RecipeQuery {
 	switch (option.kind) {
+		case "sort":
+			return { ...query, sort: query.sort === option.value ? null : option.value };
 		case "diet":
 			// "veg" sorts after "meat"; keep sheet order instead.
 			return { ...query, diet: DIETS.filter((d) => flip(query.diet, option.value).includes(d)) };
@@ -126,6 +162,7 @@ export function toggle(query: RecipeQuery, option: FilterOption): RecipeQuery {
 /** The selected options, in sheet order (the active-filter chips). */
 export function activeOptions(query: RecipeQuery): FilterOption[] {
 	return [
+		...(query.sort === null ? [] : [{ kind: "sort", value: query.sort } as const]),
 		...query.diet.map((value): FilterOption => ({ kind: "diet", value })),
 		...query.authors.map((value): FilterOption => ({ kind: "author", value })),
 		...query.cuisines.map((value): FilterOption => ({ kind: "cuisine", value })),
@@ -139,7 +176,7 @@ export function activeCount(query: RecipeQuery): number {
 	return activeOptions(query).length;
 }
 
-/** Drop every filter, keeping the search text. */
+/** Drop every filter and the order, keeping the search text. */
 export function clearFilters(query: RecipeQuery): RecipeQuery {
 	return { ...EMPTY_QUERY, search: query.search };
 }
@@ -156,6 +193,9 @@ export function optionCount(
 ): number {
 	let q: RecipeQuery;
 	switch (option.kind) {
+		case "sort":
+			q = query; // it leaves none out
+			break;
 		case "diet":
 			q = { ...query, diet: [option.value] };
 			break;
@@ -188,7 +228,7 @@ export function facets(recipes: readonly Recipe[]): Facets {
 
 /**
  * The query as URL search params: `q`, `diet=veg,meat`, `by`, `cuisine`, `tag`
- * (comma lists) and `time=20`. Only what is set is present.
+ * (comma lists), `time=20` and `sort=liked`. Only what is set is present.
  */
 export type QuerySearch = {
 	q?: string;
@@ -197,6 +237,7 @@ export type QuerySearch = {
 	cuisine?: string;
 	tag?: string;
 	time?: number;
+	sort?: Sort;
 };
 
 // A comma inside a value must not split it.
@@ -212,6 +253,7 @@ export function queryToSearch(query: RecipeQuery): QuerySearch {
 	if (query.cuisines.length > 0) search.cuisine = joinValues(query.cuisines);
 	if (query.tags.length > 0) search.tag = joinValues(query.tags);
 	if (query.maxMinutes !== null) search.time = query.maxMinutes;
+	if (query.sort !== null) search.sort = query.sort;
 	return search;
 }
 
@@ -243,5 +285,6 @@ export function queryFromSearch(search: Record<string, unknown>): RecipeQuery {
 		cuisines: list("cuisine"),
 		tags: list("tag"),
 		maxMinutes: text("time") !== "" && Number.isInteger(minutes) && minutes > 0 ? minutes : null,
+		sort: SORTS.find((sort) => sort === text("sort")) ?? null,
 	};
 }

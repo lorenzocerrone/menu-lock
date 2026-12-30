@@ -9,6 +9,7 @@
  *     "waiting": [{ "id", "edits": [<edits.ts>] }], "purchases": [<today's, purchases.ts>],
  *     "cooking": <cooking.ts>, absent when nothing is,
  *     "hearts": <hearts.ts>, absent when there are none,
+ *     "cooked": the day each recipe was last cooked, as the server said (history.ts),
  *     "you", "people": whose phone it is and what everyone is called, once the server has said,
  *     "reset": the last reset this phone knows of, absent when it knows of none,
  *     "dropped": how many changes one took, until someone has seen that; absent when none }
@@ -16,10 +17,11 @@
 import { z } from "zod";
 import type { Cooking } from "./cooking";
 import type { Dictionary } from "./data";
-import type { IsoDate } from "./dates";
+import { type IsoDate, isIsoDate } from "./dates";
 import { cookingSchema, heartsSchema, purchaseSchema } from "./edits";
 import { DEFAULT_GROCERY, type GroceryState } from "./grocery";
 import type { Hearts, Names } from "./hearts";
+import type { CookedOn } from "./history";
 import { type WaitingBatch, waitingSchema } from "./household";
 import { EMPTY_PLAN, type EntryId, type Plan } from "./plan";
 import { fromWire, toWire } from "./planCodec";
@@ -35,6 +37,7 @@ export type StoredState = {
 	purchases: readonly Purchase[];
 	cooking?: Cooking;
 	hearts?: Hearts;
+	cooked?: CookedOn;
 	you?: string;
 	people?: Names;
 	reset?: string;
@@ -64,6 +67,7 @@ const stored = z.object({
 	purchases: z.array(purchaseSchema).catch([]),
 	cooking: cookingSchema.optional().catch(undefined),
 	hearts: heartsSchema.optional().catch(undefined),
+	cooked: z.record(z.string(), z.string().refine(isIsoDate)).optional().catch(undefined),
 	you: z.string().optional().catch(undefined),
 	people: z.record(z.string(), z.string()).optional().catch(undefined),
 	reset: z.string().optional().catch(undefined),
@@ -79,6 +83,7 @@ export function encodeStored(state: StoredState): string {
 		purchases: state.purchases,
 		cooking: state.cooking,
 		hearts: state.hearts,
+		cooked: state.cooked,
 		you: state.you,
 		people: state.people,
 		reset: state.reset || undefined,
@@ -117,6 +122,7 @@ export function decodeStored(
 		purchases: parsed.data.purchases,
 		...(parsed.data.cooking ? { cooking: parsed.data.cooking } : {}),
 		...(parsed.data.hearts ? { hearts: parsed.data.hearts } : {}),
+		...(parsed.data.cooked ? { cooked: parsed.data.cooked } : {}),
 		...(parsed.data.you ? { you: parsed.data.you } : {}),
 		...(parsed.data.people ? { people: parsed.data.people } : {}),
 		...(parsed.data.reset ? { reset: parsed.data.reset } : {}),

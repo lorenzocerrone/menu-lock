@@ -30,6 +30,7 @@ import {
 	rangeEnd,
 } from "../lib/grocery";
 import { type Hearts, type Names, NO_HEARTS } from "../lib/hearts";
+import type { CookedOn } from "../lib/history";
 import {
 	applyBatch,
 	rebuild,
@@ -68,6 +69,8 @@ export type AppState = {
 	cooking: Cooking | null;
 	/** Who likes which recipe, by id. */
 	hearts: Hearts;
+	/** The day each recipe was last cooked, of what is no longer in the plan (`useLastCooked` has all). */
+	cooked: CookedOn;
 	/** The id of whose phone this is, once the server has said; and what everyone is called. */
 	you: string | null;
 	people: Names;
@@ -232,6 +235,7 @@ export function createAppStore(
 			marks,
 			reset,
 			dropped,
+			cooked: initial.cooked ?? {},
 			you: initial.you ?? null,
 			people: initial.people ?? {},
 			seenDropped: () => set({ dropped: 0 }),
@@ -254,7 +258,7 @@ export function createAppStore(
 						return show({ ...state, waiting });
 					}
 					const { rev, plan, ticks, purchases = NO_PURCHASES, cooking, hearts, done } = message;
-					const { you = state.you, people = state.people } = message;
+					const { you = state.you, people = state.people, cooked = {} } = message;
 					const sent = message.recipes && readOwn(message.recipes);
 					const own = sent && sent.rev !== state.own.rev ? sent : state.own;
 					// Before the plan is read, which may name what is new.
@@ -283,6 +287,7 @@ export function createAppStore(
 						}),
 						own,
 						marks,
+						cooked: sameJson(state.cooked, cooked) ? state.cooked : cooked,
 						you,
 						people,
 						reset,

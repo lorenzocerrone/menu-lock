@@ -812,6 +812,7 @@ it("starts over for everyone, but keeps what was cooked and bought", async () =>
 		plan: { dates: {}, extras: [] },
 		ticks: {},
 		purchases: [],
+		cooked: expect.objectContaining({ "tacos-k3f9": addDays(today, -3) }),
 		recipes: { rev: "", recipes: [], ingredients: {} },
 		reset: expect.any(String),
 	});
@@ -822,6 +823,7 @@ it("starts over for everyone, but keeps what was cooked and bought", async () =>
 	for (const table of ["recipe_versions", "ingredients", "cooking", "hearts", "set_aside"])
 		expect(rowsOf(table)).toBe(0);
 	expect(await use("search_recipes")).not.toContain("Tacos");
+	expect(await use("get_history")).toContain("- Better Tacos, serves 2 · recipe tacos-k3f9");
 });
 
 it("ignores what a phone changed before a reset it hadn't heard of, but not what an older app did", async () => {
@@ -862,6 +864,8 @@ it("deletes the history alone, with the past days the plan still has", async () 
 	const after = await a.next();
 	expect(await cooked()).toEqual([]);
 	expect(await history()).toEqual([]);
+	expect(before.cooked).toBeDefined();
+	expect(after).not.toHaveProperty("cooked");
 	expect(Object.keys(after.plan.dates)).toEqual([addDays(today, 3)]);
 	expect(after).toMatchObject({ reset: before.reset, purchases: before.purchases });
 	expect(extras(after)).toEqual(extras(before));

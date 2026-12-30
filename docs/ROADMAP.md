@@ -644,7 +644,9 @@ lately".
 **Pull requests**
 
 1. Hearts. Made; `decisions.md` says how.
-2. Sorting (liked first, not cooked lately), and `get_history` for Claude.
+2. Sorting (liked first, not cooked lately), and `get_history` for Claude. Made.
+
+Left for later: "cooked 6 times" and "most cooked", once there is more history.
 
 ## One version, on Cloudflare
 

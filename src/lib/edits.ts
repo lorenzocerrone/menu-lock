@@ -114,6 +114,7 @@ export const changeSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("swapFree"), key, name: text, quantity }),
 	z.object({ kind: z.literal("addFree"), key, name: text, quantity }),
 ]);
+export const changesSchema = z.array(changeSchema);
 const quantities = z.record(key, z.number().nonnegative());
 export const ticksSchema = z.record(key, quantities) satisfies z.ZodType<Ticks>;
 const yes = z.literal(true).exactOptional();

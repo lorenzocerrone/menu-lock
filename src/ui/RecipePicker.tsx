@@ -1,9 +1,14 @@
 import { useState } from "react";
 import type { Recipe } from "../lib/data";
-import { activeCount, EMPTY_QUERY, filterRecipes, type RecipeQuery } from "../lib/filters";
-import { formatFiltersButton, formatPlannedOn, formatRecipeMeta } from "../lib/format";
+import { activeCount, EMPTY_QUERY, type RecipeQuery } from "../lib/filters";
+import {
+	formatFiltersButton,
+	formatLastCooked,
+	formatPlannedOn,
+	formatRecipeMeta,
+} from "../lib/format";
 import { recipeDates } from "../lib/plan";
-import { useApp } from "../state/app";
+import { useApp, useFound, useLastCooked } from "../state/app";
 import { SmallHearts } from "./Hearts";
 import { RecipeFilters } from "./RecipeFilters";
 import { imageUrl } from "./recipeImage";
@@ -26,7 +31,8 @@ export function RecipePicker({ recipes, onPick, onExtra }: Props) {
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
 	const planned = recipeDates(plan);
-	const found = filterRecipes(recipes, query);
+	const found = useFound(recipes, query);
+	const cooked = useLastCooked();
 	return (
 		<div>
 			<div className="flex gap-2">
@@ -80,6 +86,11 @@ export function RecipePicker({ recipes, onPick, onExtra }: Props) {
 									<span className="block truncate font-mono text-[0.68rem] text-muted">
 										{formatRecipeMeta(recipe).join(" · ")}
 									</span>
+									{query.sort === "longest" ? (
+										<span className="block truncate font-mono text-[0.68rem] text-sienna">
+											{formatLastCooked(cooked.get(recipe.id))}
+										</span>
+									) : null}
 									<SmallHearts recipe={recipe.id} />
 								</span>
 								<span className="shrink-0 font-mono text-[0.68rem] text-sienna">

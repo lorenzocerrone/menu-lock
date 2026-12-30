@@ -11,12 +11,14 @@ type Props = {
 	index: number;
 	/** When it is planned ("Fri 31"), written on the tape; empty when it isn't. */
 	planned: string;
+	/** When it was last cooked, in words; only where that matters. */
+	cooked?: string | undefined;
 	/** While recipes are being selected: a tap selects this one instead of opening it. */
 	select?: { on: boolean; flip: () => void } | undefined;
 };
 
 /** A recipe as a taped index card, tilted a little; the whole card opens the recipe, or selects it. */
-export function RecipeCard({ recipe, index, planned, select }: Props) {
+export function RecipeCard({ recipe, index, planned, cooked, select }: Props) {
 	const content = (
 		<>
 			<img
@@ -29,6 +31,7 @@ export function RecipeCard({ recipe, index, planned, select }: Props) {
 			<h3 className="mt-2 font-bold text-sm leading-tight">{recipe.title}</h3>
 			{planned ? <span className="sr-only">planned: {planned}</span> : null}
 			<SmallHearts recipe={recipe.id} />
+			{cooked ? <p className="mt-0.5 font-mono text-[0.68rem] text-sienna">{cooked}</p> : null}
 			<p className="mt-1 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
 				{formatRecipeMeta(recipe).map((part) => (
 					<span key={part} className="whitespace-nowrap">

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+	describeCooked,
 	describeGroceries,
 	describeWeek,
-	lastCooked,
 	noSuchRecipe,
 	searchRecipes,
 	showRecipe,
@@ -11,6 +11,7 @@ import { ingredientsNamed } from "./data";
 import { addDays } from "./dates";
 import type { Shared } from "./edits";
 import { addExtra, addItem, addMeal, fixtureData, recipeFile } from "./fixtures";
+import type { CookedMeal } from "./history";
 import { EMPTY_PLAN, type Plan, setChanges } from "./plan";
 
 const TODAY = "2026-10-25"; // a Sunday
@@ -179,13 +180,6 @@ describe("finding recipes, for an AI app", () => {
 		expect(named("Onions")).toEqual(["onion", "scallion"]);
 		expect(named("bread")).toEqual(["bread"]); // not breadcrumbs
 	});
-
-	it("keeps the last of several times a recipe was cooked", () => {
-		const meal = (date: string) => ({ id: date, date, recipe: "dal", title: "Dal", servings: 4 });
-		expect(lastCooked([meal("2026-02-01"), meal("2026-03-01"), meal("2026-01-01")])).toEqual(
-			new Map([["dal", "2026-03-01"]]),
-		);
-	});
 });
 
 describe("one recipe, for an AI app", () => {
@@ -213,5 +207,59 @@ describe("one recipe, for an AI app", () => {
 		expect(showRecipe("salmon_pie", undefined, dates, data)).toMatchObject({ failed: true });
 		expect(noSuchRecipe("fish_soup", data)).toContain("Close to it: fish_pie.");
 		expect(noSuchRecipe("soup", data)).toContain("search_recipes");
+	});
+});
+
+describe("what was cooked, for an AI app", () => {
+	const meal = (n: number, recipe: string, more: Partial<CookedMeal> = {}): CookedMeal => ({
+		id: `m${n}`,
+		date: d(n),
+		recipe,
+		title: recipe,
+		servings: 4,
+		...more,
+	});
+	const meals = [
+		meal(-40, "dal"),
+		meal(-20, "old_soup", { title: "Old soup", changes: [{ kind: "skip", key: "salt" }] }),
+		meal(-7, "dal", { servings: 2, changes: [{ kind: "skip", key: "onion" }] }),
+		meal(-7, "fish_pie"),
+		meal(-1, "dal"),
+	];
+	const say = (wish: object) => describeCooked(wish, meals, TODAY, data).text;
+
+	it("is the last two weeks by day, with servings and changes, and how often", () => {
+		const [head, ...rest] = say({}).split("\n\n");
+		expect(head).toContain("3 meals cooked from Sun 11 Oct 2026");
+		expect(head).toContain("The records start on Tue 15 Sep 2026");
+		expect(rest).toEqual([
+			"Sun 18 Oct 2026 (2026-10-18)\n- Daal à la crème, serves 2, changed (without Onion) · recipe dal\n- Fish pie, serves 4 · recipe fish_pie",
+			"Sat 24 Oct 2026 (2026-10-24)\n- Daal à la crème, serves 4 · recipe dal",
+			"How often: dal 2, fish_pie 1",
+		]);
+	});
+
+	it("takes the days asked for, both included", () => {
+		expect(say({ from: d(-7), to: d(-7) })).toContain("2 meals cooked");
+		expect(say({ to: d(-20) })).toContain("2 meals cooked");
+		expect(say({ from: d(-6), to: d(-2) })).toContain("Nothing recorded from");
+	});
+
+	it("goes all the way back for one recipe, also one that is gone", () => {
+		expect(say({ recipe: "Daal a la creme" })).toContain("3 meals cooked");
+		expect(say({ recipe: "old soup" })).toContain(
+			"- Old soup, serves 4, changed · recipe old_soup",
+		);
+		expect(say({ recipe: "pizza" })).toContain("Nothing recorded");
+	});
+
+	it("lists only so many, but counts all; and says when there is none", () => {
+		const many = Array.from({ length: 130 }, (_, i) => meal(i - 200, "dal"));
+		const { text } = describeCooked({ recipe: "dal" }, many, TODAY, data);
+		expect(text).toContain("130 meals cooked");
+		expect(text).toContain("Only the last 100");
+		expect(text.match(/^- /gm)).toHaveLength(100);
+		expect(text).toContain("How often: dal 130");
+		expect(describeCooked({}, [], TODAY, data).text).toContain("No meal is recorded yet");
 	});
 });

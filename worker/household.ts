@@ -13,7 +13,13 @@ import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import { cookingSchema, purchaseSchema, type Shared } from "../src/lib/edits";
 import { STOPPED, STOPPED_ANSWER } from "../src/lib/format";
 import type { Hearts } from "../src/lib/hearts";
-import { type CookedMeal, cookedBefore, cookedSchema } from "../src/lib/history";
+import {
+	type CookedMeal,
+	type CookedOn,
+	cookedBefore,
+	cookedSchema,
+	lastCooked,
+} from "../src/lib/history";
 import {
 	applyBatch,
 	batchSchema,
@@ -67,6 +73,8 @@ export class Household extends DurableObject<Env> {
 	/** Its own recipes and ingredients, and all there are with them: what its plan is about. */
 	private own: Own = NO_OWN;
 	private data: Data = DATA;
+	/** When each recipe was last cooked, of the recorded meals; `null` until it is asked for again. */
+	private cookedOn: CookedOn | null = null;
 	/** What the log was told since this object woke up, so that it is told once. */
 	private readonly reported = new Set<string>();
 
@@ -295,6 +303,7 @@ export class Household extends DurableObject<Env> {
 					sql.exec(`DELETE FROM ${table}`);
 			} else {
 				for (const table of ["meals", "purchases"]) sql.exec(`DELETE FROM ${table}`);
+				this.cookedOn = null;
 				const { cooking: _, hearts: __, ...rest } = shared;
 				// The past days still in the plan count as history. What was bought today stays struck through.
 				const plan = dropBefore(rest.plan, today);
@@ -436,6 +445,7 @@ export class Household extends DurableObject<Env> {
 
 	/** Puts meals in the history; one that is there already stays as it is. */
 	private record(cooked: readonly CookedMeal[]): void {
+		if (cooked.length > 0) this.cookedOn = null;
 		for (const meal of cooked)
 			this.ctx.storage.sql.exec(
 				"INSERT OR IGNORE INTO meals (id, date, json) VALUES (?, ?, ?)",
@@ -648,10 +658,13 @@ export class Household extends DurableObject<Env> {
 		if (!stored) return null;
 		const { rev, shared } = stored;
 		const reset = this.lastReset();
+		this.cookedOn ??= Object.fromEntries(lastCooked(this.recorded()));
+		const cooked = this.cookedOn;
 		return {
 			type: "state",
 			rev,
 			...shared,
+			...(Object.keys(cooked).length > 0 ? { cooked } : {}),
 			...(reset === undefined ? {} : { reset }),
 			...(done === undefined ? {} : { done }),
 		};

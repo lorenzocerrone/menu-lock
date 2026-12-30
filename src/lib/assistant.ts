@@ -6,10 +6,11 @@
 import { applyChanges } from "./changes";
 import { type Data, ingredientsNamed, plainText, type Recipe } from "./data";
 import { addDays, type IsoDate } from "./dates";
-import type { Shared } from "./edits";
+import { changesSchema, type Shared } from "./edits";
 import { EMPTY_QUERY, filterRecipes } from "./filters";
 import {
 	formatChanges,
+	formatCount,
 	formatEquipment,
 	formatExtra,
 	formatFullDate,
@@ -237,11 +238,75 @@ function datesOf({ id }: Recipe, { cooked, planned, today }: Dates): string[] {
 	];
 }
 
-/** The day each recipe was last cooked. */
-export function lastCooked(meals: readonly CookedMeal[]): Map<string, IsoDate> {
-	const last = new Map<string, IsoDate>();
-	for (const { recipe, date } of meals) if (date > (last.get(recipe) ?? "")) last.set(recipe, date);
-	return last;
+/** Which part of the history: `from` and `to` are days, both included. */
+export type HistoryWish = {
+	from?: IsoDate | undefined;
+	to?: IsoDate | undefined;
+	recipe?: string | undefined;
+};
+/** How far back it goes when nothing is asked for in particular, and how many meals it lists. */
+const HISTORY_DAYS = 14;
+const MAX_LISTED = 100;
+
+/** What was cooked, day by day, and how often. `meals` are all there are, oldest first. */
+export function describeCooked(
+	{ from, to, recipe: name }: HistoryWish,
+	meals: readonly CookedMeal[],
+	today: IsoDate,
+	data: Data,
+): Answer {
+	const now = `Today is ${formatFullDate(today)}.`;
+	const [first] = meals;
+	if (!first) return { text: `${now} No meal is recorded yet.` };
+	const start = `The records start on ${formatFullDate(first.date)}.`;
+	const since =
+		from ?? (to === undefined && name === undefined ? addDays(today, -HISTORY_DAYS) : first.date);
+	const until = to ?? addDays(today, -1);
+	// By title too: a recipe that is gone has no id to find it by.
+	const id = name === undefined ? undefined : findRecipe(name, data)?.id;
+	const isWanted = ({ recipe, title }: CookedMeal) =>
+		name === undefined ||
+		recipe === (id ?? name.trim()) ||
+		plainText(title) === plainText(name.trim());
+	const found = meals.filter((meal) => meal.date >= since && meal.date <= until && isWanted(meal));
+	const period = `from ${formatFullDate(since)} to ${formatFullDate(until)}`;
+	if (found.length === 0) return { text: `${now} Nothing recorded ${period}. ${start}` };
+
+	const listed = found.slice(-MAX_LISTED);
+	const days = [...new Set(listed.map(({ date }) => date))].map((date) =>
+		[
+			formatFullDate(date),
+			...listed.filter((meal) => meal.date === date).map((meal) => `- ${nameCooked(meal, data)}`),
+		].join("\n"),
+	);
+	const times = new Map<string, { title: string; n: number }>();
+	for (const { recipe, title } of found)
+		times.set(recipe, { title, n: (times.get(recipe)?.n ?? 0) + 1 });
+	const often = [...times.values()]
+		.sort((a, b) => b.n - a.n)
+		.map(({ title, n }) => `${title} ${n}`)
+		.join(", ");
+	const left = found.length - listed.length;
+	return {
+		text: [
+			`${now} ${formatCount(found.length, "meal")} cooked ${period}. ${start}`,
+			...(left > 0 ? [`Only the last ${MAX_LISTED} are listed, but all are counted.`] : []),
+			...days,
+			`How often: ${often}`,
+		].join("\n\n"),
+	};
+}
+
+/** A meal of the past. One whose recipe is gone has the title it had. */
+function nameCooked({ id, recipe, title, servings, changes = [] }: CookedMeal, data: Data): string {
+	const read = changesSchema.safeParse(changes); // a record's changes are stored as they came
+	const about =
+		data.recipeById.has(recipe) && read.success
+			? nameMeal({ id, recipe, ...(servings ? { servings } : {}), changes: read.data }, data)
+			: [title, servings ? formatServes(servings) : "", changes.length > 0 ? "changed" : ""]
+					.filter(Boolean)
+					.join(", ");
+	return `${about} · recipe ${recipe}`;
 }
 
 /** A recipe by its id, or by its exact title; also a hidden one, when no other has that title. */

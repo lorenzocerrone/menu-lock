@@ -5,7 +5,6 @@ import {
 	activeCount,
 	activeOptions,
 	clearFilters,
-	filterRecipes,
 	optionLabel,
 	queryFromSearch,
 	queryToSearch,
@@ -15,13 +14,14 @@ import {
 import {
 	formatCount,
 	formatFiltersButton,
+	formatLastCooked,
 	formatPlannedOn,
 	formatPlannedStay,
 	formatShown,
 	formatShowRecipes,
 } from "../lib/format";
 import { recipeDates } from "../lib/plan";
-import { useApp } from "../state/app";
+import { useApp, useFound, useLastCooked } from "../state/app";
 import { changeRecipe } from "../state/recipeChanges";
 import { Chip } from "../ui/Chip";
 import { PageTitle } from "../ui/PageTitle";
@@ -54,7 +54,8 @@ export function RecipesPage() {
 	const data = useApp((s) => s.data);
 	const all = data.recipes;
 	const marks = useApp((s) => s.marks);
-	const recipes = filterRecipes(all, query);
+	const recipes = useFound(all, query);
+	const cooked = useLastCooked();
 	const active = activeOptions(query);
 
 	/** The ids selected, or `null` when not selecting. Kept while the search and the filters change. */
@@ -178,6 +179,9 @@ export function RecipesPage() {
 								recipe={recipe}
 								index={i}
 								planned={formatPlannedOn(planned.get(recipe.id) ?? [], today)}
+								cooked={
+									query.sort === "longest" ? formatLastCooked(cooked.get(recipe.id)) : undefined
+								}
 								select={
 									selected
 										? { on: selected.has(recipe.id), flip: () => flip(recipe.id) }

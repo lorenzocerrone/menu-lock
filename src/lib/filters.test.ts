@@ -12,6 +12,8 @@ import {
 	queryFromSearch,
 	queryToSearch,
 	type RecipeQuery,
+	type SortBy,
+	sortRecipes,
 	toggle,
 } from "./filters";
 import { fixtureData, recipeFile } from "./fixtures";
@@ -190,5 +192,54 @@ describe("filters", () => {
 			cuisines: ["American", "Greek", "Indian", "Italian"],
 			tags: ["breakfast", "dinner", "pasta", "quick", "salad"],
 		});
+	});
+});
+
+describe("the order", () => {
+	const ids = (sort: "liked" | "longest" | null, by: Partial<SortBy>) =>
+		sortRecipes(recipes, sort, {
+			likes: () => 0,
+			cooked: new Map(),
+			planned: new Map(),
+			...by,
+		}).map(({ id }) => id);
+	const byTitle = recipes.map(({ id }) => id);
+	const [a, b, c, e] = byTitle as [string, string, string, string];
+
+	it("is by title, and stays so among equals", () => {
+		expect(ids(null, {})).toEqual(byTitle);
+		expect(ids("liked", {})).toEqual(byTitle);
+		expect(ids("longest", {})).toEqual(byTitle);
+	});
+
+	it("has what most people like first", () => {
+		const likes = (id: string) => ({ [b]: 1, [e]: 2 })[id] ?? 0;
+		expect(ids("liked", { likes })).toEqual([e, b, a, c]);
+	});
+
+	it("has what was never cooked first, then the longest ago, and what is planned last", () => {
+		const cooked = new Map([
+			[a, "2026-10-20"],
+			[b, "2026-09-01"],
+			[c, "2026-01-01"],
+		]);
+		expect(ids("longest", { cooked })).toEqual([e, c, b, a]);
+		expect(ids("longest", { cooked, planned: new Map([[c, ["2026-10-27"]]]) })).toEqual([
+			e,
+			b,
+			a,
+			c,
+		]);
+	});
+
+	it("is chosen like a filter, one at a time, and kept in the address", () => {
+		const liked = toggle(EMPTY_QUERY, { kind: "sort", value: "liked" });
+		const longest = toggle(liked, { kind: "sort", value: "longest" });
+		expect(longest.sort).toBe("longest");
+		expect(activeOptions(longest).map(optionLabel)).toEqual(["not cooked lately"]);
+		expect(queryToSearch(longest)).toEqual({ sort: "longest" });
+		expect(queryFromSearch({ sort: "longest" })).toEqual(longest);
+		expect(queryFromSearch({ sort: "random" })).toEqual(EMPTY_QUERY);
+		expect(toggle(longest, { kind: "sort", value: "longest" })).toEqual(EMPTY_QUERY);
 	});
 });
