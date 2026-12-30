@@ -12,6 +12,7 @@ import type { Data } from "../src/lib/data";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import { cookingSchema, purchaseSchema, type Shared } from "../src/lib/edits";
 import { STOPPED, STOPPED_ANSWER } from "../src/lib/format";
+import type { Hearts } from "../src/lib/hearts";
 import { type CookedMeal, cookedBefore, cookedSchema } from "../src/lib/history";
 import {
 	applyBatch,
@@ -22,11 +23,12 @@ import {
 	phoneDay,
 	RECIPES,
 	type ServerMessage,
+	signedBy,
 	type WaitingBatch,
 	withoutTickedExtras,
 } from "../src/lib/household";
 import { type Change, NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
-import { isListed, nameOf, type People, readPeople } from "../src/lib/people";
+import { isListed, nameOf, namesOf, type People, readPeople } from "../src/lib/people";
 import { dropBefore, EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, type Planned, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";
@@ -91,6 +93,8 @@ export class Household extends DurableObject<Env> {
 			CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 			-- What is being cooked, if anything: apart from the plan, so that nothing in it can stop the plan.
 			CREATE TABLE IF NOT EXISTS cooking (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
+			-- Who likes which recipe: a row is a heart.
+			CREATE TABLE IF NOT EXISTS hearts (recipe TEXT NOT NULL, person TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (recipe, person));
 			CREATE TABLE IF NOT EXISTS meals (id TEXT PRIMARY KEY, date TEXT NOT NULL, json TEXT NOT NULL);
 			-- When everything was erased, or the history, and by whom. The id tells a phone what it did before.
 			CREATE TABLE IF NOT EXISTS erased (id TEXT PRIMARY KEY, at INTEGER NOT NULL, person TEXT NOT NULL, what TEXT NOT NULL);
@@ -147,7 +151,8 @@ export class Household extends DurableObject<Env> {
 		const person = request.headers.get(PERSON) ?? "";
 		server.serializeAttachment({ person } satisfies Attached);
 		const has = searchParams.get(RECIPES) ?? "";
-		server.send(JSON.stringify({ ...message, ...this.unless(has) }));
+		const who = { you: person, people: namesOf(this.people) };
+		server.send(JSON.stringify({ ...message, ...who, ...this.unless(has) }));
 		return new Response(null, { status: 101, webSocket: phone });
 	}
 
@@ -181,7 +186,9 @@ export class Household extends DurableObject<Env> {
 		}
 
 		const today = phoneDay(batch.data.today, utcDate(Date.now()));
-		if (!this.apply({ id, edits: batch.data.edits }, today)) this.refuse(phone, id);
+		const { person } = phone.deserializeAttachment() as Attached; // it is known: see above
+		const edits = signedBy(batch.data.edits, person);
+		if (!this.apply({ id, edits }, today)) this.refuse(phone, id);
 	}
 
 	/** What a tool for AI apps changes (mcp.ts): decided and done in one step, so nothing comes between. */
@@ -284,11 +291,11 @@ export class Household extends DurableObject<Env> {
 				this.record(cookedBefore(shared.plan, today, this.data));
 				// Empty, and not gone: while there is none, the next phone's plan is the household's.
 				this.write(rev, JSON.stringify({ plan: EMPTY_PLAN, ticks: NO_TICKS, purchases: [] }), []);
-				for (const table of ["cooking", "recipe_versions", "ingredients", "set_aside"])
+				for (const table of ["cooking", "hearts", "recipe_versions", "ingredients", "set_aside"])
 					sql.exec(`DELETE FROM ${table}`);
 			} else {
 				for (const table of ["meals", "purchases"]) sql.exec(`DELETE FROM ${table}`);
-				const { cooking: _, ...rest } = shared;
+				const { cooking: _, hearts: __, ...rest } = shared;
 				// The past days still in the plan count as history. What was bought today stays struck through.
 				const plan = dropBefore(rest.plan, today);
 				if (rev > 0) this.write(rev, JSON.stringify({ ...rest, plan }), missing);
@@ -369,7 +376,7 @@ export class Household extends DurableObject<Env> {
 		if (!stored) throw new Error("the stored plan can't be read"); // whoever calls this has looked
 		const { rev, shared, missing } = stored;
 		const edits = notLater(batch.edits, today);
-		const { cooking, ...rest } = applyBatch(shared, { id, edits }, today, this.data);
+		const { cooking, hearts: _, ...rest } = applyBatch(shared, { id, edits }, today, this.data);
 		const json = JSON.stringify(rest);
 		const cooked = passed(shared, { id, edits }, today, this.data);
 		if (json.length > MAX_STATE) return false;
@@ -394,6 +401,15 @@ export class Household extends DurableObject<Env> {
 					);
 				if (edit.do === "unbuy")
 					for (const id of edit.ids) sql.exec("DELETE FROM purchases WHERE id = ?", id);
+				if (edit.do === "heart" && edit.on)
+					sql.exec(
+						"INSERT OR IGNORE INTO hearts (recipe, person, at) VALUES (?, ?, ?)",
+						edit.recipe,
+						edit.person,
+						now,
+					);
+				if (edit.do === "heart" && !edit.on)
+					sql.exec("DELETE FROM hearts WHERE recipe = ? AND person = ?", edit.recipe, edit.person);
 			}
 			sql.exec("INSERT INTO batches (id, at) VALUES (?, ?)", id, now);
 			sql.exec("DELETE FROM batches WHERE at < ?", now - REMEMBER_MS);
@@ -476,7 +492,7 @@ export class Household extends DurableObject<Env> {
 			return null;
 		}
 		const { missing } = stored;
-		const shared = { ...stored.shared, ...this.cooking() };
+		const shared = { ...stored.shared, ...this.cooking(), ...this.hearts() };
 		if (missing.length > 0)
 			this.report(
 				`Left out of the stored plan: ${missing.length}. The next change puts the original in set_aside`,
@@ -493,6 +509,19 @@ export class Household extends DurableObject<Env> {
 		const read = cookingSchema.safeParse(row && parse(row.json));
 		if (row && !read.success) this.report("What is being cooked can't be read");
 		return read.success ? { cooking: read.data } : {};
+	}
+
+	/** Every heart, in the order a phone has them too (`withHeart`). */
+	private hearts(): Pick<Shared, "hearts"> {
+		const rows = this.ctx.storage.sql
+			.exec<{ recipe: string; person: string }>(
+				"SELECT recipe, person FROM hearts ORDER BY recipe, person",
+			)
+			.toArray();
+		if (rows.length === 0) return {};
+		const hearts: Record<string, Hearts[string]> = {};
+		for (const { recipe, person } of rows) hearts[recipe] = [...(hearts[recipe] ?? []), person];
+		return { hearts };
 	}
 
 	/** Tells the log, once. Without what anyone wrote: the original has that. */

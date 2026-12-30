@@ -47,6 +47,14 @@ const PLAN = JSON.stringify({
 				.map((key) => [key, { total: 1000 }]),
 		),
 	},
+	hearts: {
+		carbonara: ["ada", "zoe"],
+		affogato: ["zoe"],
+		beef_stew_wine_olives: ["ada", "zoe"],
+		hummus: ["ada"],
+	},
+	you: "ada",
+	people: { ada: "Ada", zoe: "Zoe" },
 });
 
 /** The lasagna is being cooked, from this step on; at the ragù, the béchamel is further. */
@@ -165,8 +173,8 @@ const SCREENS = [
 		open: /^Select$/,
 		pick: [/^Beef Stew/, /^Fennel/],
 	},
-	{ name: "recipe", hash: "#/recipe/carbonara" },
-	{ name: "recipe-own", hash: "#/recipe/carbonara", own: true },
+	{ name: "recipe", hash: "#/recipe/carbonara", plan: true },
+	{ name: "recipe-own", hash: "#/recipe/carbonara", plan: true, own: true },
 	{ name: "recipe-changes", hash: "#/recipe/carbonara", own: true, open: /^Your version/ },
 	{ name: "recipe-delete", hash: "#/recipe/carbonara", plan: true, own: true, open: /^Delete$/ },
 	{ name: "edit", hash: "#/recipe/carbonara/edit" },

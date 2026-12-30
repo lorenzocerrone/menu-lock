@@ -65,6 +65,7 @@ const EVERY: { [K in Edit["do"]]: Extract<Edit, { do: K }> } = {
 	setTimer: { do: "setTimer", id: "c1", timer: { name: "Rice", ends: 2000 } },
 	clearTimer: { do: "clearTimer", id: "c1", name: "Rice" },
 	finishCooking: { do: "finishCooking", id: "c1" },
+	heart: { do: "heart", recipe: "dal", person: "ada", on: true },
 };
 
 describe("edits", () => {
@@ -131,5 +132,14 @@ describe("edits", () => {
 		expect(plan.dates[TUE]?.[1]).toMatchObject({
 			changes: [{ kind: "set", key: "onion", amount: 2 }],
 		});
+	});
+
+	it("take a heart off again, and leave everything else as it is", () => {
+		const liked = applyEdit(start, EVERY.heart);
+		expect(liked).toEqual({ ...start, hearts: { dal: ["ada"] } });
+		expect(liked.plan).toBe(start.plan);
+		const off: Edit = { do: "heart", recipe: "dal", person: "ada", on: false };
+		expect(applyEdit(liked, off)).toEqual({ ...start, hearts: {} });
+		expect(applyEdit(start, off)).toBe(start);
 	});
 });

@@ -10,6 +10,7 @@ import {
 	phoneDay,
 	rebuild,
 	settle,
+	signedBy,
 	withoutTickedExtras,
 } from "./household";
 import { EMPTY_PLAN } from "./plan";
@@ -232,5 +233,19 @@ describe("a plan from before it was shared", () => {
 			item: { kind: "custom", name: "x".repeat(999), quantity: null },
 		});
 		expect(send(nothing, SUN, ...rebuild(odd))).toEqual(plan);
+	});
+});
+
+describe("hearts", () => {
+	const heart = (person: string): Edit => ({ do: "heart", recipe: "dal", person, on: true });
+
+	it("count only from the person who is signed in", () => {
+		const edits = [heart("ada"), onion, heart("bob")];
+		expect(signedBy(edits, "ada")).toEqual([heart("ada"), onion]);
+	});
+
+	it("outlive the days of the plan", () => {
+		const liked = send(nothing, SUN, heart("ada"));
+		expect(settle(liked, "2027-06-01", data).hearts).toEqual({ dal: ["ada"] });
 	});
 });

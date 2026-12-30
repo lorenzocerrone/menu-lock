@@ -19,6 +19,7 @@ import type { Step } from "../lib/steps";
 import { useApp } from "../state/app";
 import { wakeSound } from "../state/sound";
 import { DayPicker } from "../ui/DayPicker";
+import { HeartButton, LikedBy } from "../ui/Hearts";
 import { RecipeDelete } from "../ui/RecipeDelete";
 import { RecipeMark } from "../ui/RecipeMark";
 import { Roll } from "../ui/Roll";
@@ -137,7 +138,13 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 			>
 				<img src={imageUrl(recipe)} alt="" className={imageCrop} style={imageTransition(recipe)} />
 				<div className="px-2">
-					<h2 className="mt-3 font-bold text-2xl leading-tight">{recipe.title}</h2>
+					<div className="mt-3 flex items-start justify-between gap-2">
+						<h2 className="font-bold text-2xl leading-tight">{recipe.title}</h2>
+						<div className="-mt-2 -mr-2">
+							<HeartButton recipe={recipe.id} />
+						</div>
+					</div>
+					<LikedBy recipe={recipe.id} />
 					{recipe.description ? <p className="mt-2 text-muted">{recipe.description}</p> : null}
 					{facts.length > 0 ? (
 						<p className="mt-2 font-mono text-muted text-xs">{facts.join(" · ")}</p>

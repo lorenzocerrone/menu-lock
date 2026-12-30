@@ -17,6 +17,23 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Roadmap step F: likes and sorting (started 2026-12-30)
+
+[`ROADMAP.md`](ROADMAP.md) has what the user decided.
+
+**Hearts** (the first pull request):
+
+- **A heart is an `Edit`** that says whose it is, so it works offline like the rest. The server drops one
+  that isn't from who is signed in, instead of making it theirs: a phone may have had someone else's
+  heart waiting when another person signed in.
+- **On connecting, the server says whose phone it is and what everyone is called** (ids and names, never
+  emails). The phone keeps both, so hearts have names offline too. Until it has heard, there is no heart to tap.
+- **In a table of its own**, so `SHAPE` stays and an older server isn't stopped by them. Stored by the
+  person's id; the hearts of someone who has left stay there and aren't shown.
+- **A reset of everything takes the hearts too**; deleting the history doesn't.
+- **Tapped on the recipe's page only.** In the lists the names show beside a small heart: a card is one
+  link, and a heart to tap in it would be hit by mistake.
+
 ## Roadmap step R: recipes in the app (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided. It reverses "recipes are edited through an AI app,

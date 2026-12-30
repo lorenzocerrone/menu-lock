@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import type { Recipe } from "../lib/data";
 import { formatRecipeMeta } from "../lib/format";
+import { SmallHearts } from "./Hearts";
 import { spring } from "./motion";
 import { imageCrop, imageTransition, imageUrl } from "./recipeImage";
 
@@ -27,6 +28,7 @@ export function RecipeCard({ recipe, index, planned, select }: Props) {
 			/>
 			<h3 className="mt-2 font-bold text-sm leading-tight">{recipe.title}</h3>
 			{planned ? <span className="sr-only">planned: {planned}</span> : null}
+			<SmallHearts recipe={recipe.id} />
 			<p className="mt-1 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
 				{formatRecipeMeta(recipe).map((part) => (
 					<span key={part} className="whitespace-nowrap">

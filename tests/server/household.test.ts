@@ -121,6 +121,8 @@ it("starts empty, takes the first phone's plan, and tells every phone", async ()
 		plan: { dates: {}, extras: [] },
 		ticks: {},
 		purchases: [],
+		you: "ada",
+		people: { ada: "Ada" },
 	});
 	expect((await b.next()).rev).toBe(0);
 
@@ -671,6 +673,40 @@ it("gives nothing to someone who isn't on the list, or when the list is missing 
 	expect(await (await fetch(`${HTTP}/api/household`)).json()).toEqual(stored);
 }, 120_000);
 
+it("keeps each person's hearts, and takes only their own", async () => {
+	const one = (id: string, name: string) => ({
+		id,
+		name,
+		emails: [`${id}@example.com`],
+		household: "home",
+	});
+	const PEOPLE = JSON.stringify({ people: [one("ada", "Ada"), one("bob", "Bob")] });
+	const heart = (person: string, on = true): Edit => ({
+		do: "heart",
+		recipe: "carbonara",
+		person,
+		on,
+	});
+	await stop();
+	await start({ PEOPLE });
+	const a = await phone();
+	expect(await a.next()).toMatchObject({ you: "ada", people: { ada: "Ada", bob: "Bob" } });
+	a.send("heart-1", heart("ada"), heart("bob"));
+	expect(await a.next()).toMatchObject({ done: "heart-1", hearts: { carbonara: ["ada"] } });
+
+	await stop();
+	await start({ PEOPLE, NO_LOGIN: "bob@example.com" });
+	const b = await phone();
+	expect(await b.next()).toMatchObject({ you: "bob", hearts: { carbonara: ["ada"] } });
+	b.send("heart-2", heart("bob"), heart("ada", false));
+	expect((await b.next()).hearts).toEqual({ carbonara: ["ada", "bob"] });
+	b.send("heart-3", heart("bob", false));
+	expect((await b.next()).hearts).toEqual({ carbonara: ["ada"] });
+
+	await stop();
+	await start(); // without Bob, as before
+}, 60_000);
+
 it("keeps what is being cooked, sends it to every phone, and forgets it when it is finished", async () => {
 	const [a, b] = await Promise.all([phone(), phone()]);
 	await Promise.all([a.next(), b.next()]);
@@ -783,7 +819,7 @@ it("starts over for everyone, but keeps what was cooked and bought", async () =>
 	expect(await cooked()).toEqual(cookedBefore);
 	expect((await cooked()).find(({ id }) => id === "just-eaten")?.title).toBe("Better Tacos");
 	expect(await history()).toEqual(boughtBefore);
-	for (const table of ["recipe_versions", "ingredients", "cooking", "set_aside"])
+	for (const table of ["recipe_versions", "ingredients", "cooking", "hearts", "set_aside"])
 		expect(rowsOf(table)).toBe(0);
 	expect(await use("search_recipes")).not.toContain("Tacos");
 });

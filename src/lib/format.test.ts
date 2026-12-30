@@ -17,9 +17,11 @@ import {
 	formatFiltersButton,
 	formatFormChanges,
 	formatGroceryAmount,
+	formatHearts,
 	formatKept,
 	formatKeptDetails,
 	formatLeft,
+	formatLikedBy,
 	formatLineAmount,
 	formatLineChange,
 	formatLineQuantity,
@@ -576,5 +578,12 @@ describe("the form that edits a recipe", () => {
 		expect(formatNewRecipe(1, 3)).toBe("New recipe: 1 ingredient, 3 steps");
 		expect(formatProblems(["No title"])).toBe("No title");
 		expect(formatProblems(["No title", "x", "y"])).toBe("No title (and 2 more)");
+	});
+
+	it("says who likes a recipe", () => {
+		expect(formatLikedBy(["Ada"])).toBe("Liked by Ada");
+		expect(formatLikedBy(["Ada", "Bob"])).toBe("Liked by Ada and Bob");
+		expect(formatLikedBy(["Ada", "Bob", "Zoe"])).toBe("Liked by Ada, Bob and Zoe");
+		expect(formatHearts(["Ada", "Bob"])).toBe("Ada, Bob");
 	});
 });

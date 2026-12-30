@@ -4,6 +4,7 @@ import { activeCount, EMPTY_QUERY, filterRecipes, type RecipeQuery } from "../li
 import { formatFiltersButton, formatPlannedOn, formatRecipeMeta } from "../lib/format";
 import { recipeDates } from "../lib/plan";
 import { useApp } from "../state/app";
+import { SmallHearts } from "./Hearts";
 import { RecipeFilters } from "./RecipeFilters";
 import { imageUrl } from "./recipeImage";
 import { buttonPaper, input, rowButton } from "./styles";
@@ -79,6 +80,7 @@ export function RecipePicker({ recipes, onPick, onExtra }: Props) {
 									<span className="block truncate font-mono text-[0.68rem] text-muted">
 										{formatRecipeMeta(recipe).join(" · ")}
 									</span>
+									<SmallHearts recipe={recipe.id} />
 								</span>
 								<span className="shrink-0 font-mono text-[0.68rem] text-sienna">
 									{formatPlannedOn(planned.get(recipe.id) ?? [], today)}
