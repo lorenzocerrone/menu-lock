@@ -17,6 +17,16 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## Opening it to others (2026-12-30)
+
+Discussed with the user; nothing is built. [`ROADMAP.md`](ROADMAP.md) has the steps (W, H, X).
+
+- **A public guest version and a guide to host your own, instead of public accounts.** Both keep strangers' data
+  off the user's servers. That keeps the costs at nothing, and leaves few of the duties that come with
+  holding personal data.
+- **The user's own app stays private**, for their household and a short list of people they know.
+- **Public accounts are put off, not ruled out.** What was settled about them is in the roadmap.
+
 ## Roadmap step D, second part: several households (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided.

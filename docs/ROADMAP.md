@@ -15,7 +15,8 @@ done, and so is what S needed before F; the rest of S is parked until a later st
 Cooking mode (K) is done but for saying when to start each preparation. So are recipes in the app (R)
 and likes and sorting (F).
 Several households, the rest of D, are done too (2026-12-30: someone wanted to try it).
-**Now: nothing is under way**; the next step is for the user to choose. Keep this line true.
+**Next, not started: opening it to others** (the user, 2026-12-30): a guest version (W), a guide to host
+your own (H) and deleting a household (X). Their order is for the user to choose. Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
 | ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -31,6 +32,9 @@ Several households, the rest of D, are done too (2026-12-30: someone wanted to t
 | K. Cooking mode        | One step at a time on a big screen, run by hand or by Claude    | "Done", said to Claude on a phone, moves the tablet                     |
 | R. Recipes in the app  | Edit, add, delete and bring back recipes by hand; start over    | A recipe edited on one phone shows on the other, without an AI app      |
 | F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
+| W. Guest version       | A public site that keeps everything on the device               | A stranger plans a week and shops from it, and no server has any of it  |
+| H. Host your own       | A guide, and a setup without the user's own settings            | Someone else gets their own copy running from the guide alone           |
+| X. Delete a household  | Erases all that is stored of a household                        | Nothing of it is left but Cloudflare's restore points                   |
 | Later                  | Buying suggestions, prices and receipts, spending               |                                                                         |
 
 S came first because the steps after it store more, and can lose more; the user then found
@@ -65,8 +69,14 @@ was learned. If a large question comes up halfway, stop and ask again.
 
 ## Who it is for
 
-The user's household and a handful of people they know, on the user's own Cloudflare
-account. **Not a product**, and these follow from that:
+Three groups (the user, 2026-12-30; until then only the first):
+
+- **The user's household and a short list of people they know**, on the user's own Cloudflare account.
+- **Anyone, as a guest**, on a public site that stores nothing about them (W).
+- **Anyone who hosts their own copy**, on their own account (H).
+
+**What must hold for all of it** (the user, 2026-12-30): costs can't run away, security is no great
+worry, and it stays open source and free. So on what the user hosts:
 
 - No sign-up, no invitations from inside the app, no public pages with anyone's data. A
   person gets in when the user adds them, and is out when the user removes them.
@@ -74,7 +84,8 @@ account. **Not a product**, and these follow from that:
   plan includes 50 people).
 - Nothing that needs looking after: no central database, no scheduled jobs, no paid
   services, no administration screens.
-- When a feature only makes sense for strangers or for many people, it isn't built.
+- When a feature only makes sense with accounts for strangers, it isn't built (see "Public accounts" under
+  Later).
 
 ## S. Safety
 
@@ -627,6 +638,82 @@ lately".
 
 Left for later: "cooked 6 times" and "most cooked", once there is more history.
 
+## W. Guest version
+
+The app for anyone, without an account: the plan, the grocery list, the recipes and cooking mode, on one
+device. No sharing and no Claude.
+
+**Agreed with the user** (2026-12-30)
+
+- **A site of its own, of static files only.** Cloudflare serves those free and without a limit, so it costs
+  nothing however many people use it. The household's app and its login stay as they are.
+- **Nothing a guest does reaches a server.** No analytics, and nothing loaded from other sites.
+- **A short privacy page**: plans stay on the device, Cloudflare handles visitors' IP addresses, and how to
+  reach the user.
+
+**To get right**
+
+- **It is the same app, built without a server**, not a copy of it. That build must not look for the live list or the
+  login (`src/main.tsx` starts both), or say that it is offline.
+- **Changes wait for a server** (`waiting` in the store). Without one they would pile up for ever.
+- **What only the server does today**: the names behind the hearts, the history and "last cooked", and every change to
+  a recipe (`/api/recipe`). Each is hidden, or done on the device.
+- **A browser can lose it.** Safari may clear a site's data after about a week without a visit, unless the
+  app is on the home screen. Say so.
+- **The deploy must not carry the household's Worker**, its database or its list of people.
+- Security headers, which the app doesn't have yet.
+
+**Open questions**
+
+- Can guests edit recipes? Proposed: not at first; later, on the device.
+- Can a guest save their plan to a file and load it again, also into a copy of their own?
+- What is its address, and which contact address goes on the privacy page?
+
+## H. Host your own
+
+Everything, with sharing and Claude, on someone's own free Cloudflare account. They are responsible for
+their copy, and the user never sees its data.
+
+**Agreed with the user** (2026-12-30): a guide. The login stays Cloudflare Access, which each copy sets up
+for itself.
+
+**To get right**
+
+- **The user's own settings are in the code**: `ACCESS_TEAM` and `ACCESS_AUD` in `wrangler.jsonc`. A copy must
+  be able to set its own and still take updates without a conflict. "home" is in Zurich unless the list of
+  people says otherwise: the guide must say so.
+- **The guide is for someone who has never used Cloudflare**: the account, the login, the list of people,
+  Claude, updating, and removing it all again. The README's steps are the start.
+- **What is stored must stay readable for copies that update rarely**, as for a phone that was offline.
+- **Someone else tries it from scratch** before it is called done.
+
+**Open questions**
+
+- Does Cloudflare's "Deploy" button work with this Worker, its database and its required secret? Try it.
+- How does a copy get updates: a fork that is synced by hand, or something simpler?
+
+## X. Delete a household
+
+"Reset" keeps the history, and a household that nobody is in keeps its data. Someone who leaves should
+be able to have it all gone.
+
+**Agreed with the user** (2026-12-30): the people the user hosts are told what is stored and that the user could
+technically see it, and it is deleted if they ask.
+
+**To get right**
+
+- **Everything goes**: every table, the history and what was set aside too. Cloudflare's restore points may keep it
+  for up to 30 days more; say so.
+- **A phone that was offline must not bring it back**: at `rev` 0 the next phone's plan becomes the
+  household's. The id is still never used again.
+- **Phones keep their last copy**, which the server can't erase.
+
+**Open questions**
+
+- Who does it, and where: the user by hand, or a person on the Household page? Proposed: by hand, as the
+  list of people is.
+- What about one person who leaves a household that stays: their hearts, and their id on recipes and resets?
+
 ## One version, on Cloudflare
 
 The user chose this on 2026-12-27, after first keeping a static version up to date
@@ -706,6 +793,28 @@ reasons.
   its matches for approval before saving; approved matches are remembered. Real prices
   go in the database, with date and shop.
 - **Spending view.** One screen. Per-item charts can follow.
+
+## Public accounts, maybe
+
+Discussed with the user on 2026-12-30 and put off: the guest version and hosting your own give most of it,
+without holding strangers' data. What was settled, if it comes back:
+
+- **A private account is a household of one**; sharing is inviting someone into it. Claude is there from the start.
+- **On a site and a Cloudflare account of its own**, on the free plan, with at most 20 households at first, by invitation.
+- **Google is the only login at first**, for the app and for Claude. Try that first: it is the biggest unknown.
+  Our server decides who gets in, as Google only says who someone is.
+- **Members are admins or not, and at least one is.** Only admins invite. People manage their own profile
+  and household in the app.
+- **A small central database** for people, households and who is in which (proposed). Each household keeps its own.
+
+**The GDPR is followed to the letter, from the first account** (the user). At least: a privacy page with the user's name
+and contact, download and deletion of one's data, storage in the EU, a data agreement with Cloudflare, a record of
+what is processed, a plan for a breach (72 hours), and a review of the login. An operator outside the EU who offers it
+to people there very likely also needs a paid representative in the EU (Article 27). This is not legal
+advice: a privacy lawyer looks at it before launch.
+
+**Further off: improving each other's recipes**, which interests the user most: offer another household a change, with the
+reason, and try it once on a planned meal before keeping it. It needs neither public listings, votes nor comments.
 
 ## Cooking, later
 
