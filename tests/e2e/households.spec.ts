@@ -120,12 +120,21 @@ test("a phone in another household shows and sends nothing of what it had, and k
 	await expect.poll(() => kept(e, "menu-lock.household")).toBe("mill");
 	await expect(e.getByRole("heading", { name: "Plan" })).toBeVisible();
 	await expect(e.getByRole("button", { name: "Lasagna", exact: true })).toHaveCount(0);
+	const moved = e.getByRole("alert");
+	const welcome = e.getByText("Welcome to Mill Street, Evelyn.");
+	await expect(moved).toContainText("This phone is now in Mill Street.");
+	await moved.getByRole("button", { name: "OK" }).click();
+	await expect(moved).toHaveCount(0);
+	await expect(welcome).toBeVisible();
 	await e.goto("/#/grocery");
 	await addExtra(e, "Matches");
 	await expect.poll(() => kept(e, "menu-lock.in.mill.state")).toContain('"waiting":[]');
 	await e.reload();
 	await expect(row(e, "Matches")).toBeVisible();
 	await expect(row(e, "Balloons")).toHaveCount(0);
+	await e.goto("/#/");
+	await expect(e.getByRole("heading", { name: "Plan" })).toBeVisible();
+	for (const said of [moved, welcome]) await expect(said).toHaveCount(0);
 	expect(await kept(e, "menu-lock.in.mill.state")).not.toMatch(/lasagna|Balloons|Ada/);
 	expect(await kept(e, "menu-lock.state")).toContain("Balloons");
 	const theirs = await (await e.request.get("/api/household")).text();
@@ -133,6 +142,22 @@ test("a phone in another household shows and sends nothing of what it had, and k
 	expect(theirs).not.toMatch(/lasagna|Balloons|Candles/);
 	await a.goto("/#/grocery");
 	await expect(row(a, "Matches")).toHaveCount(0);
+});
+
+test("the Household page says what it is called and who is in it, and a new phone needs no notice", async ({
+	browser,
+}) => {
+	await e.getByRole("link", { name: "Household", exact: true }).click();
+	await expect(e.getByRole("region", { name: "Who is in it" })).toHaveText(
+		"Mill Street1 personEvelynyou",
+	);
+	const fresh = await phone(browser, "eve");
+	await fresh.goto("/");
+	await expect.poll(() => kept(fresh, "menu-lock.in.mill.state")).toContain("Matches");
+	await fresh.getByRole("link", { name: "Household", exact: true }).click();
+	await expect(fresh.getByRole("heading", { name: "Mill Street" })).toBeVisible();
+	await expect(fresh.getByRole("alert")).toHaveCount(0);
+	await fresh.context().close();
 });
 
 test("someone who is moved changes over while the app is open, with a recipe half edited", async () => {

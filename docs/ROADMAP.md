@@ -14,7 +14,8 @@ the user stopped to rethink the app around its server. A, B, C, P, E, G, M and t
 done, and so is what S needed before F; the rest of S is parked until a later step needs it.
 Cooking mode (K) is done but for saying when to start each preparation. So are recipes in the app (R)
 and likes and sorting (F).
-**Now: several households**, the rest of D (the user, 2026-12-30: someone wants to try it). Keep this line true.
+Several households, the rest of D, are done too (2026-12-30: someone wanted to try it).
+**Now: nothing is under way**; the next step is for the user to choose. Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
 | ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -333,7 +334,7 @@ the household wanted to try the app. `decisions.md` says how both work and the R
 2. The phone: it remembers which household its data is of, says so when it asks for anything, and
    changes over when that person was moved. Made; `decisions.md` says how.
 3. What people see: the Household page, the welcome, the notice after a move; and the README's steps for
-   adding someone. **Until then nobody is put in a second household.**
+   adding someone. Made; `decisions.md` says how.
 
 ## E. Household recipes
 

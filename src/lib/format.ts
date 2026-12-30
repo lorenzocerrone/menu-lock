@@ -670,6 +670,16 @@ export function formatDropped(changes: number): string {
 	return `Everything was reset for the household. ${formatCount(changes, "change")} made on this phone before it heard of that ${were} dropped.`;
 }
 
+/** What a phone says once when it shows another household than before. */
+export function formatMoved(household: string | null): string {
+	return `This phone is now in ${household ?? "another household"}. What it had from the household before isn't shown or sent here.`;
+}
+
+/** What someone reads in a household where nothing was ever planned. */
+export function formatWelcome(household: string | null, name: string | undefined): string {
+	return `Welcome to ${household ?? "menu.lock"}${name ? `, ${name}` : ""}.`;
+}
+
 /** What a reset leaves; without the numbers when they can't be had. */
 export function formatKept(history: { cooked: number; bought: number } | null): string {
 	return history

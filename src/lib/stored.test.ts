@@ -3,7 +3,13 @@ import { addDays } from "./dates";
 import { addExtra, addMeal, fixtureData, recipeFile, testId } from "./fixtures";
 import { DEFAULT_GROCERY, type GroceryState } from "./grocery";
 import { EMPTY_PLAN } from "./plan";
-import { decodeStored, encodeStored, NOTHING_STORED, type StoredState } from "./stored";
+import {
+	decodeStored,
+	encodeStored,
+	hasSomething,
+	NOTHING_STORED,
+	type StoredState,
+} from "./stored";
 
 /** A Sunday. */
 const TODAY = "2026-10-25";
@@ -79,12 +85,23 @@ describe("stored state", () => {
 			...NOTHING_STORED,
 			hearts,
 			cooked: { dal: "2026-01-12" },
+			household: "Ours",
 			you: "ada",
 			people: { ada: "Ada" },
 		};
 		expect(decode(encodeStored(state))).toEqual(state);
-		expect(decode('{"hearts":{"dal":"ada"},"cooked":{"dal":"soon"},"you":7,"people":[1]}')).toEqual(
-			NOTHING_STORED,
-		);
+		expect(
+			decode('{"hearts":{"dal":"ada"},"cooked":{"dal":"soon"},"household":1,"you":7,"people":[1]}'),
+		).toEqual(NOTHING_STORED);
 	});
+});
+
+it("tells a phone that has something of a household from one that was only opened", () => {
+	expect(hasSomething(null)).toBe(false);
+	expect(hasSomething("{ broken")).toBe(false);
+	expect(hasSomething(encodeStored({ ...NOTHING_STORED, people: {} }))).toBe(false);
+	expect(hasSomething(encodeStored(sample()))).toBe(true);
+	expect(hasSomething(encodeStored({ ...NOTHING_STORED, you: "ada" }))).toBe(true);
+	const waiting = [{ id: "w", edits: [{ do: "remove" as const, ids: ["m1"] }] }];
+	expect(hasSomething(encodeStored({ ...NOTHING_STORED, waiting }))).toBe(true);
 });

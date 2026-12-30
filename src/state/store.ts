@@ -71,6 +71,10 @@ export type AppState = {
 	hearts: Hearts;
 	/** The day each recipe was last cooked, of what is no longer in the plan (`useLastCooked` has all). */
 	cooked: CookedOn;
+	/** What the household is called, once the server has said. */
+	household: string | null;
+	/** The server says that nothing was ever planned or put on the list here. */
+	unused: boolean;
 	/** The id of whose phone this is, once the server has said; and what everyone is called. */
 	you: string | null;
 	people: Names;
@@ -236,6 +240,8 @@ export function createAppStore(
 			reset,
 			dropped,
 			cooked: initial.cooked ?? {},
+			household: initial.household ?? null,
+			unused: false,
 			you: initial.you ?? null,
 			people: initial.people ?? {},
 			seenDropped: () => set({ dropped: 0 }),
@@ -288,6 +294,8 @@ export function createAppStore(
 						own,
 						marks,
 						cooked: sameJson(state.cooked, cooked) ? state.cooked : cooked,
+						household: message.household?.name ?? state.household,
+						unused: rev === 0,
 						you,
 						people,
 						reset,

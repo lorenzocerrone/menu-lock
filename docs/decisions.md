@@ -57,6 +57,15 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **A browser that can't keep anything** can't open another household than "home", and says so: loading the page
   again would go on for ever.
 
+**What people see** (the third pull request):
+
+- **The Household page starts with its name and who is in it**, names only, from what the server says on
+  connecting. The phone keeps the name, so it shows offline too.
+- **A new household is welcomed on its plan**, by name, until the first change. That is while the server's
+  `rev` is 0, so a household that was reset isn't welcomed again.
+- **After a move the phone says so until "OK"**, also after closing the app. Not on a phone that had nothing: every
+  new phone starts as "home" for a moment, and would say it for no reason.
+
 ## Roadmap step F: likes and sorting (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided.

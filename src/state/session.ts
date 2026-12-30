@@ -8,7 +8,7 @@
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { CANT_MOVE } from "../lib/format";
-import { browserStorage, SHOWN, saveShown } from "./storage";
+import { browserStorage, loadMoved, SHOWN, saveMoved, saveShown, seenMoved } from "./storage";
 
 /** Says who is signed in (worker/handle.ts). Never in the service worker's cache. */
 const ME = `${import.meta.env.BASE_URL}api/me`;
@@ -76,6 +76,7 @@ export async function checkSession(): Promise<void> {
 	// Who is signed in is in another household than this phone shows. Only a new start leaves nothing
 	// of this one on the screen or in memory; its plan and what waits stay where they are kept.
 	else if (saveShown(browserStorage(), now.household)) {
+		saveMoved(browserStorage(), SHOWN);
 		window.history.replaceState(null, "", "#/"); // the page that was open may be of a recipe only this one has
 		window.location.reload();
 	} else session.setState({ ...now, stopped: CANT_MOVE }); // or it would load again for ever
@@ -112,4 +113,15 @@ export function useRefused(): string | null {
 /** Why the server gives nobody anything now, or `null`. */
 export function useStopped(): string | null {
 	return useStore(session, (s) => s.stopped);
+}
+
+const moved = createStore<{ moved: boolean }>()(() => ({ moved: loadMoved(browserStorage()) }));
+
+/** Whether this phone was in another household before, and nobody has seen that said yet. */
+export function useMoved(): [moved: boolean, seen: () => void] {
+	const seen = () => {
+		seenMoved(browserStorage());
+		moved.setState({ moved: false });
+	};
+	return [useStore(moved, (s) => s.moved), seen];
 }

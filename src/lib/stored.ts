@@ -10,6 +10,7 @@
  *     "cooking": <cooking.ts>, absent when nothing is,
  *     "hearts": <hearts.ts>, absent when there are none,
  *     "cooked": the day each recipe was last cooked, as the server said (history.ts),
+ *     "household": what the household is called, once the server has said,
  *     "you", "people": whose phone it is and what everyone is called, once the server has said,
  *     "reset": the last reset this phone knows of, absent when it knows of none,
  *     "dropped": how many changes one took, until someone has seen that; absent when none }
@@ -38,6 +39,7 @@ export type StoredState = {
 	cooking?: Cooking;
 	hearts?: Hearts;
 	cooked?: CookedOn;
+	household?: string;
 	you?: string;
 	people?: Names;
 	reset?: string;
@@ -68,6 +70,7 @@ const stored = z.object({
 	cooking: cookingSchema.optional().catch(undefined),
 	hearts: heartsSchema.optional().catch(undefined),
 	cooked: z.record(z.string(), z.string().refine(isIsoDate)).optional().catch(undefined),
+	household: z.string().optional().catch(undefined),
 	you: z.string().optional().catch(undefined),
 	people: z.record(z.string(), z.string()).optional().catch(undefined),
 	reset: z.string().optional().catch(undefined),
@@ -84,6 +87,7 @@ export function encodeStored(state: StoredState): string {
 		cooking: state.cooking,
 		hearts: state.hearts,
 		cooked: state.cooked,
+		household: state.household,
 		you: state.you,
 		people: state.people,
 		reset: state.reset || undefined,
@@ -123,9 +127,19 @@ export function decodeStored(
 		...(parsed.data.cooking ? { cooking: parsed.data.cooking } : {}),
 		...(parsed.data.hearts ? { hearts: parsed.data.hearts } : {}),
 		...(parsed.data.cooked ? { cooked: parsed.data.cooked } : {}),
+		...(parsed.data.household ? { household: parsed.data.household } : {}),
 		...(parsed.data.you ? { you: parsed.data.you } : {}),
 		...(parsed.data.people ? { people: parsed.data.people } : {}),
 		...(parsed.data.reset ? { reset: parsed.data.reset } : {}),
 		...(parsed.data.dropped ? { dropped: parsed.data.dropped } : {}),
 	};
+}
+
+/** Whether a phone has anything of a household in `raw`, or only what the app stores when it is first opened. */
+export function hasSomething(raw: string | null): boolean {
+	const kept = stored.safeParse(raw === null ? null : parseJson(raw));
+	if (!kept.success) return false;
+	const { you, waiting, plan } = kept.data;
+	const { dates = {}, extras = [] } = (plan ?? {}) as { dates?: object; extras?: unknown[] };
+	return you !== undefined || waiting.length + Object.keys(dates).length + extras.length > 0;
 }

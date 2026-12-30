@@ -91,7 +91,6 @@ The Access policy says who can sign in; a list says who they are. It is a secret
   `"households": [{ "id": "mill", "name": "Mill Street", "time_zone": "Europe/London" }]`. Its `id` is
   never shown, never changes and is never used for another household; its `name` can change. `home` can
   have an entry as well, to give it another name or time zone.
-  **Don't add a second household yet**: step D of the roadmap isn't finished.
 - **Check it first**: save it as `people.json` in this folder (git ignores that file) and run
   `npm run people`: it shows who will share a plan with whom. A missing comma shuts everyone out; any other mistake only the person it is
   about, and the app tells them which entry it is.
@@ -99,9 +98,14 @@ The Access policy says who can sign in; a list says who they are. It is a secret
   the live app. **Previews Base** is copied into each new preview; one that exists keeps its own.
 - **Keep a copy**: Cloudflare never shows a secret again, and a change means entering all of it.
 - **Without any list** nobody gets in, so `npm run deploy` refuses to go live without one.
-- **Adding someone**: the Access policy and the list. **Removing someone**: both too. The list
-  shuts them out within minutes; the login alone would last up to a month. Their phone keeps
-  the last plan it had.
+- **Adding someone: first the list, then the Access policy.** The other way round they could sign in
+  before the list knows them. It takes up to five minutes until everything goes by the new list.
+  `npm run people` first: it must show them in the household you mean, and everyone else where they were.
+- **Moving someone** to another household: change `household` in their entry. Their phone changes over
+  by itself, and keeps what it had of the old one aside.
+- **Removing someone**: the list and the Access policy. The list shuts them out within minutes; the
+  login alone would last up to a month. Their phone keeps the last plan it had. A household that nobody
+  is in keeps its data in Cloudflare, so its `id` is never used again.
 - **To check**, open `/api/me` on the app's address: it says your id, name and household.
 
 ## The old static version
