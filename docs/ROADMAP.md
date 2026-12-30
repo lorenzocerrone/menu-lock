@@ -29,7 +29,7 @@ wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 | G. Groceries by Claude | Tools to read the grocery list, and to add and remove items     | "Put milk on the list", said to Claude, shows on both phones            |
 | M. One meal by Claude  | A tool to change an ingredient in one planned meal              | "No onion on Thursday" changes that meal, and not the recipe            |
 | K. Cooking mode        | One step at a time on a big screen, run by hand or by Claude    | "Done", said to Claude on a phone, moves the tablet                     |
-| R. Recipes in the app  | Edit, add, delete and bring back recipes by hand; start over     | A recipe edited on one phone shows on the other, without an AI app      |
+| R. Recipes in the app  | Edit, add, delete and bring back recipes by hand; start over    | A recipe edited on one phone shows on the other, without an AI app      |
 | F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
 | Later                  | Buying suggestions, prices and receipts, spending               |                                                                         |
 
