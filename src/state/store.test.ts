@@ -459,7 +459,10 @@ describe("the household's own recipes", () => {
 		expect(s().waiting).toEqual([]);
 		const people = { ada: "Ada", bob: "Bob" };
 		const nothing = { type: "state", rev: 1, plan: EMPTY_PLAN, ticks: NO_TICKS } as const;
-		s().receive({ ...nothing, hearts: { dal: ["bob"] }, you: "ada", people });
+		expect([s().household, s().unused]).toEqual([null, false]);
+		const household = { id: "home", name: "Ours" };
+		s().receive({ ...nothing, hearts: { dal: ["bob"] }, household, you: "ada", people });
+		expect(s().household).toBe("Ours");
 		s().setHeart("dal", true);
 		expect(s().hearts).toEqual({ dal: ["ada", "bob"] });
 		expect(s().waiting).toHaveLength(1);

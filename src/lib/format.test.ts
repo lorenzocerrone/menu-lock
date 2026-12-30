@@ -27,6 +27,7 @@ import {
 	formatLineQuantity,
 	formatMark,
 	formatMealDetails,
+	formatMoved,
 	formatMovedTo,
 	formatNeeds,
 	formatNewRecipe,
@@ -65,6 +66,7 @@ import {
 	formatUse,
 	formatWaitsFor,
 	formatWeekStart,
+	formatWelcome,
 	trimDecimals,
 } from "./format";
 import type { GroceryLine } from "./grocery";
@@ -531,6 +533,13 @@ it("says what a reset took and what it left", () => {
 	expect(formatDropped(3)).toContain("3 changes made on this phone before it heard of that were");
 	expect(formatKept({ cooked: 64, bought: 1 })).toBe("Kept: 64 meals cooked and 1 thing bought.");
 	expect(formatKept(null)).toBe("Kept: the meals you cooked and the things you bought.");
+});
+
+it("welcomes someone to a new household, and says when a phone changed to another", () => {
+	expect(formatWelcome("Mill Street", "Eve")).toBe("Welcome to Mill Street, Eve.");
+	expect(formatWelcome(null, undefined)).toBe("Welcome to menu.lock.");
+	expect(formatMoved("Mill Street")).toContain("now in Mill Street.");
+	expect(formatMoved(null)).toContain("now in another household.");
 });
 
 describe("the form that edits a recipe", () => {

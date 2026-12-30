@@ -39,7 +39,17 @@ export const store = createAppStore(
 );
 
 /** What the server last sent and what it still has to get, not what is shown: that follows from them. */
-const save = ({ base, waiting, grocery, cooked, you, people, reset, dropped }: AppState) =>
+const save = ({
+	base,
+	waiting,
+	grocery,
+	cooked,
+	household,
+	you,
+	people,
+	reset,
+	dropped,
+}: AppState) =>
 	saveStored(storage, {
 		plan: base.plan,
 		grocery: { ticks: base.ticks, range: grocery.range },
@@ -48,6 +58,7 @@ const save = ({ base, waiting, grocery, cooked, you, people, reset, dropped }: A
 		...(base.cooking ? { cooking: base.cooking } : {}),
 		...(base.hearts ? { hearts: base.hearts } : {}),
 		cooked,
+		...(household === null ? {} : { household }),
 		...(you === null ? {} : { you }),
 		people,
 		reset,

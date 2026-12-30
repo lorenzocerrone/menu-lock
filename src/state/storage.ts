@@ -7,7 +7,7 @@ import type { Dictionary } from "../lib/data";
 import type { IsoDate } from "../lib/dates";
 import { HOME } from "../lib/household";
 import { NO_OWN, type Own, readOwn } from "../lib/own";
-import { decodeStored, encodeStored, type StoredState } from "../lib/stored";
+import { decodeStored, encodeStored, hasSomething, type StoredState } from "../lib/stored";
 import { newId } from "./newId";
 
 /**
@@ -47,6 +47,18 @@ export function saveShown(storage: Storage | null, household: string): boolean {
 	write(storage, SHOWN_KEY, household);
 	return loadShown(storage) === household;
 }
+
+/** Set when a phone changes from a household it had something of, until that was seen. */
+const MOVED_KEY = storageKey(PREVIEW).replace(/state$/, "moved");
+
+/** The phone changes to another household. */
+export function saveMoved(storage: Storage | null, from: string): void {
+	const key = storageKey(PREVIEW, from);
+	if (storage && hasSomething(read(storage, key))) write(storage, MOVED_KEY, "yes");
+}
+export const loadMoved = (storage: Pick<Storage, "getItem"> | null): boolean =>
+	storage !== null && read(storage, MOVED_KEY) === "yes";
+export const seenMoved = (storage: Storage | null): void => write(storage, MOVED_KEY, "");
 
 /** The household on this page, for as long as it is open: another one means loading the page again. */
 export const SHOWN = loadShown(browserStorage());

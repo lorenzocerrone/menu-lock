@@ -54,8 +54,20 @@ const PLAN = JSON.stringify({
 		hummus: ["ada"],
 	},
 	cooked: { affogato: "2026-01-06", carbonara: "2026-02-11", hummus: "2025-11-30" },
+	household: "Mill Street",
 	you: "ada",
 	people: { ada: "Ada", zoe: "Zoe" },
+});
+
+/** What the server sends the first phone of a household. */
+const NEW_HOUSEHOLD = JSON.stringify({
+	type: "state",
+	rev: 0,
+	plan: { dates: {}, extras: [] },
+	ticks: {},
+	household: { id: "mill", name: "Mill Street" },
+	you: "eve",
+	people: { eve: "Eve" },
 });
 
 /** The lasagna is being cooked, from this step on; at the ragù, the béchamel is further. */
@@ -156,7 +168,7 @@ const DRAFT = JSON.stringify({
 	},
 });
 
-/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `type`: what is typed in it. `pick`: what is tapped after that. `draft`: with a form that wasn't saved. `full`: what opens is no sheet. `dropped`: a reset took what was changed on this phone. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `type`: what is typed in it. `pick`: what is tapped after that. `draft`: with a form that wasn't saved. `full`: what opens is no sheet. `unused`: the server says that this household is new. `moved`: this phone was in another. `dropped`: a reset took what was changed on this phone. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
@@ -210,6 +222,8 @@ const SCREENS = [
 		open: /^Delete history/,
 	},
 	{ name: "planner-dropped", hash: "#/", dropped: true },
+	{ name: "planner-welcome", hash: "#/", unused: true },
+	{ name: "planner-moved", hash: "#/", unused: true, moved: true },
 	{ name: "deleted", hash: "#/deleted", own: true },
 	{ name: "grocery", hash: "#/grocery", plan: true },
 	{ name: "grocery-meals", hash: "#/grocery", plan: true, open: /^resolved from/ },
@@ -283,6 +297,10 @@ try {
 					await page.addInitScript(() =>
 						localStorage.setItem("menu-lock.state", '{"version":1,"reset":"r","dropped":3}'),
 					);
+				if ("unused" in screen)
+					await page.routeWebSocket("**/api/household?*", (socket) => socket.send(NEW_HOUSEHOLD));
+				if ("moved" in screen)
+					await page.addInitScript(() => localStorage.setItem("menu-lock.moved", "yes"));
 				if ("refused" in screen)
 					await page.route("**/api/me", (route) =>
 						route.fulfill({

@@ -1,6 +1,7 @@
 import { Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
-import { formatKept } from "../lib/format";
+import { formatCount, formatKept } from "../lib/format";
+import { membersOf } from "../lib/hearts";
 import type { Erase } from "../lib/household";
 import { countOwn, deletedRecipes } from "../lib/own";
 import { entries, mealCount } from "../lib/plan";
@@ -117,7 +118,35 @@ function Back() {
 	);
 }
 
-/** What belongs to the whole household and to no other page: its deleted recipes, and starting over. */
+/** What it is called and who is in it, once the server has said. */
+function Members() {
+	const household = useApp((s) => s.household);
+	const people = useApp((s) => s.people);
+	const you = useApp((s) => s.you);
+	if (household === null) return null;
+	const members = membersOf(people, you);
+	const row = "flex justify-between gap-3 border-rule-soft border-b py-2.5 last:border-b-0";
+	return (
+		<section aria-label="Who is in it" className={`${card} mb-3`}>
+			<h3 className={row}>
+				<span className="min-w-0 font-bold [overflow-wrap:anywhere]">{household}</span>
+				<span className="shrink-0 font-mono text-muted text-sm">
+					{formatCount(members.length, "person", "people")}
+				</span>
+			</h3>
+			<ul>
+				{members.map((one) => (
+					<li key={one.id} className={row}>
+						<span className="min-w-0 [overflow-wrap:anywhere]">{one.name}</span>
+						{one.you ? <span className="font-mono text-muted text-sm">you</span> : null}
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
+
+/** What belongs to the whole household and to no other page: who is in it, its deleted recipes, and starting over. */
 export function HouseholdPage() {
 	const data = useApp((s) => s.data);
 	const marks = useApp((s) => s.marks);
@@ -134,6 +163,7 @@ export function HouseholdPage() {
 				<Back />
 			</div>
 			<PageTitle>Household</PageTitle>
+			<Members />
 			<Link to="/deleted" className={`${card} flex min-h-12 items-center justify-between gap-3`}>
 				<span>Deleted recipes</span>
 				<span className="font-mono text-muted text-sm">{deleted} ›</span>

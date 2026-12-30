@@ -22,6 +22,16 @@ export function withHeart(hearts: Hearts, recipe: string, person: string, on: bo
 	return now.length > 0 ? { ...others, [recipe]: now } : others;
 }
 
+/** Everyone in the household by name, with whose phone it is first. */
+export function membersOf(
+	names: Names,
+	you: string | null,
+): { id: string; name: string; you: boolean }[] {
+	return Object.entries(names)
+		.map(([id, name]) => ({ id, name, you: id === you }))
+		.sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
+}
+
 /** The names of who likes a recipe. Someone who has left the household isn't among them. */
 export function likedBy(hearts: Hearts, recipe: string, names: Names): string[] {
 	return (hearts[recipe] ?? []).flatMap((id) => names[id] ?? []);
