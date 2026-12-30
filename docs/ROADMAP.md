@@ -637,12 +637,14 @@ made from an old one. The mock-ups are the user's "Managing recipes in menu.lock
 `src/routes/recipes.tsx`. An `Edit` doesn't say who made it: for a heart, the server has to
 add the person from the login. Hearts must work offline like everything else shared.
 
-**Open questions**
+**Decided** (the user, 2026-12-30): people see each other's hearts, by name. Sorting is a choice in the
+filter sheet. "Most cooked" waits until there is more history: it starts with hearts and "not cooked
+lately".
 
-- Do people see each other's hearts, by name?
-- Is sorting a choice in the filter sheet, or a few suggestions at the top of the page, or
-  on an empty day of the plan?
-- Is there enough history by then for "most cooked" to mean anything?
+**Pull requests**
+
+1. Hearts. Made; `decisions.md` says how.
+2. Sorting (liked first, not cooked lately), and `get_history` for Claude.
 
 ## One version, on Cloudflare
 

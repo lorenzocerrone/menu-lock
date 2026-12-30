@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isListed, readPeople, whoIs } from "./people";
+import { isListed, namesOf, readPeople, whoIs } from "./people";
 
 const ADA = { id: "ada", name: "Ada Lovelace", emails: ["ada@example.com"], household: "home" };
 const GRACE = { id: "grace", name: "Grace", emails: ["grace@example.com"], household: "home" };
@@ -78,5 +78,12 @@ describe("the list of people", () => {
 		);
 		expect(isListed("ada", people)).toBe(true);
 		for (const id of ["grace", "eve", undefined, null]) expect(isListed(id, people)).toBe(false);
+	});
+
+	it("says what everyone is called, and no email", () => {
+		const names = namesOf(readPeople(list(ADA, GRACE)));
+		expect(Object.keys(names)).toEqual(["ada", "grace"]);
+		expect(names.ada).toBe(ada.name);
+		expect(JSON.stringify(names)).not.toContain("@");
 	});
 });

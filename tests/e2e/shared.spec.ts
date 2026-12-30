@@ -420,6 +420,27 @@ test("a recipe made on one phone, with a new ingredient, is there on the other t
 	await expect(row(b.page, "Friselle")).toContainText("4");
 });
 
+test("a heart shows on the other phone, by name, also when it was given without a connection", async () => {
+	const card = (page: Page) =>
+		page.getByRole("listitem").filter({ has: page.getByRole("heading", { name: "Hummus" }) });
+	const heart = a.page.getByRole("button", { name: "I like this" });
+	await b.page.goto("/#/recipes");
+	await a.page.goto("/#/recipe/hummus");
+	await heart.click();
+	await expect(heart).toHaveAttribute("aria-pressed", "true");
+	await expect(a.page.getByText("Liked by Ada")).toBeVisible();
+	await expect(card(b.page)).toContainText("Liked by Ada");
+
+	await a.cut();
+	await heart.click();
+	await expect(a.page.getByText("Liked by")).toHaveCount(0);
+	await a.page.reload(); // the phone keeps it, and whose it is
+	await expect(heart).toHaveAttribute("aria-pressed", "false");
+	await expect(card(b.page)).toContainText("Liked by Ada");
+	await a.restore();
+	await expect(card(b.page)).not.toContainText("Liked by");
+});
+
 test("a reset empties both phones, and drops what one of them changed without a connection", async () => {
 	for (const { page } of [a, b]) {
 		await page.goto("/#/grocery");

@@ -12,6 +12,7 @@
  */
 import { z } from "zod";
 import { formatNotListed } from "./format";
+import type { Names } from "./hearts";
 
 const personSchema = z.object({
 	id: z
@@ -102,6 +103,13 @@ export function whoIs(email: string, people: People): Person | { refused: string
 /** What to show for someone's id: their name, or the id when they have left. */
 export function nameOf(id: string, people: People): string {
 	return [...people.byEmail.values()].find((person) => person?.id === id)?.name ?? id;
+}
+
+/** What everyone on the list is called, by id. */
+export function namesOf(people: People): Names {
+	return Object.fromEntries(
+		[...people.byEmail.values()].flatMap((person) => (person ? [[person.id, person.name]] : [])),
+	);
 }
 
 /** Whether anyone on the list has this id. */

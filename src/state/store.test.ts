@@ -451,4 +451,25 @@ describe("the household's own recipes", () => {
 		s().setToday(d(2));
 		expect(s().cooking).toBeNull();
 	});
+
+	it("puts this person's heart on a recipe at once, and keeps the others'", () => {
+		const store = make();
+		const s = () => store.getState();
+		s().setHeart("dal", true); // nobody knows whose phone it is
+		expect(s().waiting).toEqual([]);
+		const people = { ada: "Ada", bob: "Bob" };
+		const nothing = { type: "state", rev: 1, plan: EMPTY_PLAN, ticks: NO_TICKS } as const;
+		s().receive({ ...nothing, hearts: { dal: ["bob"] }, you: "ada", people });
+		s().setHeart("dal", true);
+		expect(s().hearts).toEqual({ dal: ["ada", "bob"] });
+		expect(s().waiting).toHaveLength(1);
+		// Bob takes his off meanwhile; later messages don't repeat who is who.
+		s().receive({ ...nothing, rev: 2 });
+		expect(s().hearts).toEqual({ dal: ["ada"] });
+		expect([s().you, s().people]).toEqual(["ada", people]);
+		s().receive({ ...nothing, rev: 3, hearts: { dal: ["ada"] }, done: s().waiting[0]?.id ?? "" });
+		expect(s().waiting).toEqual([]);
+		s().setHeart("dal", false);
+		expect(s().hearts).toEqual({});
+	});
 });

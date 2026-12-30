@@ -10,6 +10,7 @@ import type { Data } from "./data";
 import { addDays, daysUntil, type IsoDate, isIsoDate } from "./dates";
 import { applyEdit, type Edit, editSchema, type Shared, same } from "./edits";
 import { aggregate, allLines, lineKey, rangeEnd } from "./grocery";
+import type { Hearts, Names } from "./hearts";
 import { type CookedMeal, cookedBefore } from "./history";
 import type { Own } from "./own";
 import { day, dropBefore, isItem, KEEP_PAST_DAYS, type Plan, plannedDates } from "./plan";
@@ -66,6 +67,11 @@ export type ServerMessage =
 			purchases?: readonly Purchase[];
 			/** Absent when nothing is being cooked, and from an older server. */
 			cooking?: Cooking;
+			/** Absent when nobody likes any recipe, and from an older server. */
+			hearts?: Hearts;
+			/** On connecting: the id of whose phone this is, and what everyone is called. */
+			you?: string;
+			people?: Names;
 			recipes?: Own;
 			reset?: string;
 			done?: string;
@@ -96,12 +102,13 @@ export function settle(shared: Shared, today: IsoDate, data: Data): Shared {
 	const plan = withAllServings(dropBefore(shared.plan, oldest(today)), data);
 	const ticks = pruneTicks(shared.ticks, everything(plan, today, data));
 	const purchases = keepPurchases(shared.purchases, ({ date }) => date >= today);
-	const { cooking } = shared;
+	const { cooking, hearts } = shared;
 	return same(shared, {
 		plan,
 		ticks,
 		purchases,
 		...(cooking && !isOver(cooking, today) ? { cooking } : {}),
+		...(hearts ? { hearts } : {}),
 	});
 }
 
@@ -133,6 +140,11 @@ export function notLater(edits: readonly Edit[], today: IsoDate): Edit[] {
 			return { ...edit, cooking: { ...edit.cooking, date: today } };
 		return edit;
 	});
+}
+
+/** Without the hearts of anyone but who sent them: a phone may have been someone else's before. */
+export function signedBy(edits: readonly Edit[], person: string): Edit[] {
+	return edits.filter((edit) => edit.do !== "heart" || edit.person === person);
 }
 
 /**

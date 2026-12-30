@@ -54,7 +54,7 @@ public/          images/<id>.svg (+ placeholder.svg), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
-                 needs, ticks, purchases, history, filters, extras, assistant (what an AI app is told),
+                 needs, ticks, purchases, history, hearts (who likes which recipe), filters, extras, assistant (what an AI app is told),
                  planning (what it may change), mealChanges (one meal's ingredients, for it),
                  people (who belongs to the household),
                  readShared (what the server stored, leaving out only what can't be read),
@@ -122,6 +122,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - **Cooking** (roadmap, step K): the household cooks one dish at a time, `Shared.cooking`. The server keeps it in
   a table of its own, never in the plan's state. A timer is stored as when it ends. `step` is the first step that isn't done, and `ahead` has later ones that are: an older app knows only `step`. An `Edit` about it has the
   session's id, so it does nothing once another dish is cooked.
+- **Hearts** (roadmap, step F): `Shared.hearts`, in a table of its own. An `Edit` about one names the person, and
+  the server takes only those of who is signed in. Names come with the first message of a connection (`you`, `people`).
 - Routing is in the hash. Use `<Link to="…">`, never hand-built hrefs.
 - Colours and fonts come from `src/styles/tokens.css` (Tailwind utilities `bg-paper`,
   `text-ink`, `font-mono`, `shadow-card`, `h-line`, breakpoint `wide:` = 720px). No

@@ -72,4 +72,11 @@ describe("stored state", () => {
 		expect(decode(raw, d(30))?.plan.dates).toEqual({});
 		expect(decode(raw, d(30))?.plan.extras).toHaveLength(1);
 	});
+
+	it("keeps the hearts and whose phone it is, and does without when they can't be read", () => {
+		const hearts = { dal: ["ada"] };
+		const state = { ...NOTHING_STORED, hearts, you: "ada", people: { ada: "Ada" } };
+		expect(decode(encodeStored(state))).toEqual(state);
+		expect(decode('{"hearts":{"dal":"ada"},"you":7,"people":[1]}')).toEqual(NOTHING_STORED);
+	});
 });

@@ -11,6 +11,7 @@ import { z } from "zod";
 import { withChange, withoutChange } from "./changes";
 import { type Cooking, type Timer, withMarked, withoutTimer, withStep, withTimer } from "./cooking";
 import { type IsoDate, isIsoDate } from "./dates";
+import { type Hearts, NO_HEARTS, withHeart } from "./hearts";
 import {
 	addExtra,
 	addItem,
@@ -44,6 +45,8 @@ export type Shared = {
 	purchases: readonly Purchase[];
 	/** What is being cooked. Absent: nothing. */
 	cooking?: Cooking;
+	/** Who likes which recipe. Absent: nobody likes any. */
+	hearts?: Hearts;
 };
 
 export type Edit =
@@ -77,7 +80,9 @@ export type Edit =
 	| { do: "markStep"; id: EntryId; step: number; done: boolean }
 	| { do: "setTimer"; id: EntryId; timer: Timer }
 	| { do: "clearTimer"; id: EntryId; name: string }
-	| { do: "finishCooking"; id: EntryId };
+	| { do: "finishCooking"; id: EntryId }
+	/** Someone's heart on a recipe. The server takes only the one of who is signed in (`signedBy`). */
+	| { do: "heart"; recipe: string; person: string; on: boolean };
 
 /*
  * Edits as they arrive from a phone. Only their shape is checked: a recipe or an
@@ -148,6 +153,8 @@ export const cookingSchema = z.object({
 	timers: z.array(timer).max(100),
 }) satisfies z.ZodType<Cooking>;
 
+export const heartsSchema = z.record(key, z.array(id)) satisfies z.ZodType<Hearts>;
+
 export const editSchema = z.discriminatedUnion("do", [
 	z.object({
 		do: z.literal("addMeal"),
@@ -191,6 +198,7 @@ export const editSchema = z.discriminatedUnion("do", [
 	z.object({ do: z.literal("setTimer"), id, timer }),
 	z.object({ do: z.literal("clearTimer"), id, name: text }),
 	z.object({ do: z.literal("finishCooking"), id }),
+	z.object({ do: z.literal("heart"), recipe: key, person: id, on: z.boolean() }),
 ]) satisfies z.ZodType<Edit>;
 
 /** The state after an edit; the same one when it changes nothing. */
@@ -202,7 +210,16 @@ export function applyEdit(shared: Shared, edit: Edit): Shared {
 	if (edit.do === "buy") purchases = addPurchase(purchases, edit.purchase);
 	if (edit.do === "unbuy") purchases = keepPurchases(purchases, (p) => !edit.ids.includes(p.id));
 	const cooking = editCooking(shared.cooking, edit);
-	return same(shared, { plan, ticks, purchases, ...(cooking ? { cooking } : {}) });
+	let { hearts } = shared;
+	if (edit.do === "heart")
+		hearts = withHeart(hearts ?? NO_HEARTS, edit.recipe, edit.person, edit.on);
+	return same(shared, {
+		plan,
+		ticks,
+		purchases,
+		...(cooking ? { cooking } : {}),
+		...(hearts ? { hearts } : {}),
+	});
 }
 
 function editCooking(cooking: Cooking | undefined, edit: Edit): Cooking | undefined {
@@ -229,7 +246,8 @@ export function same(shared: Shared, next: Shared): Shared {
 	return next.plan === shared.plan &&
 		next.ticks === shared.ticks &&
 		next.purchases === shared.purchases &&
-		next.cooking === shared.cooking
+		next.cooking === shared.cooking &&
+		(next.hearts ?? NO_HEARTS) === (shared.hearts ?? NO_HEARTS)
 		? shared
 		: next;
 }
@@ -266,6 +284,7 @@ function editPlan(plan: Plan, edit: Edit): Plan {
 		case "setTimer":
 		case "clearTimer":
 		case "finishCooking":
+		case "heart":
 			return plan;
 	}
 }

@@ -207,6 +207,16 @@ export function formatMark(mark: Mark, today: IsoDate): { title: string; detail:
 	return { title, detail: detail.filter(Boolean).join(" · ") };
 }
 
+/** Under a recipe's title: "Liked by Ada and Bob". */
+export function formatLikedBy(names: readonly string[]): string {
+	return `Liked by ${[names.slice(0, -1).join(", "), names.at(-1)].filter(Boolean).join(" and ")}`;
+}
+
+/** Beside a small heart, in a list: "Ada, Bob". */
+export function formatHearts(names: readonly string[]): string {
+	return names.join(", ");
+}
+
 /** Who deleted a recipe and when: "Ada · Mon 28 Dec". */
 export function formatDeletedBy({ by, date }: Mark, today: IsoDate): string {
 	return [by, date && formatChangedOn(date, today)].filter(Boolean).join(" · ");

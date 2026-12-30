@@ -29,6 +29,7 @@ import {
 	type GroceryState,
 	rangeEnd,
 } from "../lib/grocery";
+import { type Hearts, type Names, NO_HEARTS } from "../lib/hearts";
 import {
 	applyBatch,
 	rebuild,
@@ -65,6 +66,11 @@ export type AppState = {
 	purchases: readonly Purchase[];
 	/** What is being cooked, on every screen of the household. */
 	cooking: Cooking | null;
+	/** Who likes which recipe, by id. */
+	hearts: Hearts;
+	/** The id of whose phone this is, once the server has said; and what everyone is called. */
+	you: string | null;
+	people: Names;
 
 	/** The household's state as the server last sent it. */
 	base: Shared;
@@ -124,6 +130,9 @@ export type AppState = {
 	moveTimer: (timer: Timer, minutes: number, now: number) => void;
 	clearTimer: (name: string) => void;
 	finishCooking: () => void;
+
+	/** Whether this person likes a recipe. Does nothing while `you` isn't known. */
+	setHeart: (recipe: string, on: boolean) => void;
 };
 
 /** The grocery list for a state: its plan, from today to the end of its range. */
@@ -153,12 +162,12 @@ export function createAppStore(
 ) {
 	type Core = Pick<
 		AppState,
-		"data" | "today" | "base" | "waiting" | "plan" | "grocery" | "purchases" | "cooking"
+		"data" | "today" | "base" | "waiting" | "plan" | "grocery" | "purchases" | "cooking" | "hearts"
 	>;
 
 	/** Work out what is shown. What didn't change stays the same object, so nothing redraws for it. */
 	const show = (core: Core): Core => {
-		const { data, base, waiting, today, plan, grocery, purchases, cooking } = core;
+		const { data, base, waiting, today, plan, grocery, purchases, cooking, hearts } = core;
 		const next = waiting.reduce(
 			(shared, batch) => applyBatch(shared, batch, today, data),
 			settle(base, today, data),
@@ -170,18 +179,20 @@ export function createAppStore(
 			grocery: sameJson(grocery.ticks, next.ticks) ? grocery : { ...grocery, ticks: next.ticks },
 			purchases: sameJson(purchases, next.purchases) ? purchases : next.purchases,
 			cooking: sameJson(cooking, next.cooking ?? null) ? cooking : (next.cooking ?? null),
+			hearts: sameJson(hearts, next.hearts ?? NO_HEARTS) ? hearts : (next.hearts ?? NO_HEARTS),
 		};
 	};
 
 	return createStore<AppState>()((set, get) => {
 		/** Everything the household shares changes through here. */
 		const edit = (...edits: Edit[]) =>
-			set(({ data, plan, grocery, purchases, cooking, waiting, today }) => {
+			set(({ data, plan, grocery, purchases, cooking, hearts, waiting, today }) => {
 				const before = {
 					plan,
 					ticks: grocery.ticks,
 					purchases,
 					...(cooking ? { cooking } : {}),
+					hearts,
 				};
 				const batch = { id: newId(), edits };
 				const after = applyBatch(before, batch, today, data);
@@ -191,6 +202,7 @@ export function createAppStore(
 					plan: after.plan,
 					purchases: after.purchases,
 					cooking: after.cooking ?? null,
+					hearts: after.hearts ?? NO_HEARTS,
 					grocery: after.ticks === grocery.ticks ? grocery : { ...grocery, ticks: after.ticks },
 				};
 			});
@@ -206,14 +218,22 @@ export function createAppStore(
 			if (cooking) edit(change(cooking));
 		};
 
-		const { plan, grocery, waiting, purchases, cooking, reset = "", dropped = 0 } = initial;
-		const base = { plan, ticks: grocery.ticks, purchases, ...(cooking ? { cooking } : {}) };
+		const { plan, grocery, waiting, purchases, cooking, hearts, reset = "", dropped = 0 } = initial;
+		const base = {
+			plan,
+			ticks: grocery.ticks,
+			purchases,
+			...(cooking ? { cooking } : {}),
+			...(hearts ? { hearts } : {}),
+		};
 		const { data, marks } = withOwn(shared, own);
 		return {
 			own,
 			marks,
 			reset,
 			dropped,
+			you: initial.you ?? null,
+			people: initial.people ?? {},
 			seenDropped: () => set({ dropped: 0 }),
 			...show({
 				data,
@@ -224,6 +244,7 @@ export function createAppStore(
 				grocery,
 				purchases,
 				cooking: cooking ?? null,
+				hearts: hearts ?? NO_HEARTS,
 			}),
 
 			receive: (message) =>
@@ -232,7 +253,8 @@ export function createAppStore(
 						const waiting = state.waiting.filter((batch) => batch.id !== message.id);
 						return show({ ...state, waiting });
 					}
-					const { rev, plan, ticks, purchases = NO_PURCHASES, cooking, done } = message;
+					const { rev, plan, ticks, purchases = NO_PURCHASES, cooking, hearts, done } = message;
+					const { you = state.you, people = state.people } = message;
 					const sent = message.recipes && readOwn(message.recipes);
 					const own = sent && sent.rev !== state.own.rev ? sent : state.own;
 					// Before the plan is read, which may name what is new.
@@ -250,11 +272,19 @@ export function createAppStore(
 						...show({
 							...state,
 							data,
-							base: { plan, ticks, purchases, ...(cooking ? { cooking } : {}) },
+							base: {
+								plan,
+								ticks,
+								purchases,
+								...(cooking ? { cooking } : {}),
+								...(hearts ? { hearts } : {}),
+							},
 							waiting,
 						}),
 						own,
 						marks,
+						you,
+						people,
 						reset,
 						dropped: state.dropped + dropped,
 					};
@@ -345,6 +375,10 @@ export function createAppStore(
 				})),
 			clearTimer: (name) => cook(({ id }) => ({ do: "clearTimer", id, name })),
 			finishCooking: () => cook(({ id }) => ({ do: "finishCooking", id })),
+			setHeart: (recipe, on) => {
+				const { you } = get();
+				if (you !== null) edit({ do: "heart", recipe, person: you, on });
+			},
 		};
 	});
 }
