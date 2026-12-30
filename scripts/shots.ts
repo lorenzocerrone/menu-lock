@@ -123,7 +123,7 @@ const CHANGES = [
 	},
 ];
 
-/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `pick`: what is tapped after that. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
@@ -133,6 +133,14 @@ const SCREENS = [
 	{ name: "recipes", hash: "#/recipes", plan: true },
 	{ name: "planner-picker", hash: "#/", plan: true, open: /^Add a meal on/ },
 	{ name: "recipes-filtered", hash: "#/recipes?diet=veg&time=20" },
+	{
+		name: "recipes-select",
+		hash: "#/recipes",
+		plan: true,
+		own: true,
+		open: /^Select$/,
+		pick: [/^Beef Stew/, /^Fennel/],
+	},
 	{ name: "recipe", hash: "#/recipe/carbonara" },
 	{ name: "recipe-own", hash: "#/recipe/carbonara", own: true },
 	{ name: "recipe-changes", hash: "#/recipe/carbonara", own: true, open: /^Your version/ },
@@ -215,6 +223,8 @@ try {
 				});
 				const sheet = "open" in screen && screen.open;
 				if (sheet) await page.getByRole("button", { name: sheet }).first().click();
+				if ("pick" in screen)
+					for (const name of screen.pick) await page.getByRole("button", { name }).click();
 				await page.waitForTimeout(sheet ? 800 : 400); // let entrance animations settle
 				const path = `${OUT}/${screen.name}.${viewport.name}.${colorScheme}.png`;
 				await page.screenshot({ path, fullPage: !sheet });

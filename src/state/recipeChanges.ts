@@ -23,7 +23,7 @@ export async function askChanges(id: string, fetcher: typeof fetch): Promise<Cha
 
 /** `refused`: the server won't, because of what there is now. `unreachable`: it may work later. */
 export async function sendWish(
-	wish: AppWish,
+	wish: AppWish | readonly AppWish[],
 	fetcher: typeof fetch,
 ): Promise<"saved" | "refused" | "unreachable"> {
 	try {
@@ -43,8 +43,8 @@ export async function sendWish(
 	}
 }
 
-/** Changes a recipe for everyone; the new one arrives over the live connection. Says so when it can't. */
-export async function changeRecipe(wish: AppWish): Promise<boolean> {
+/** Changes recipes for everyone, all or none; what is new arrives over the live connection. Says so when it can't. */
+export async function changeRecipe(wish: AppWish | readonly AppWish[]): Promise<boolean> {
 	const how = await sendWish(wish, fetch);
 	if (how === "saved") return true;
 	toast(how === "refused" ? "That can't be done any more" : "Not saved: no connection");

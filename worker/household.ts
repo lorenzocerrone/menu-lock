@@ -197,47 +197,56 @@ export class Household extends DurableObject<Env> {
 		return answer;
 	}
 
-	/**
-	 * What a tool for AI apps changes in a recipe, for good (mcp.ts). The version, and what goes with
-	 * it on the plan, are saved together or not at all, and sent together.
-	 */
+	/** What a tool for AI apps changes in a recipe, for good (mcp.ts). */
 	changeRecipe(wish: RecipeWish, person: string, today: IsoDate): Answer {
+		return this.changeRecipes([wish], person, today);
+	}
+
+	/**
+	 * Changes to recipes, each another one. The versions, and what goes with them on the plan, are
+	 * saved together or not at all, and sent together.
+	 */
+	changeRecipes(wishes: readonly RecipeWish[], person: string, today: IsoDate): Answer {
 		const stored = this.read();
 		if (!stored) return { text: STOPPED_ANSWER, failed: true };
-		const { data } = this;
-		const { plan } = stored.shared;
-		const versionsOf = (id: string) => this.versions(id);
-		const planned = planVersion(wish, {
+		const now = {
 			shared: DATA,
-			data,
-			versionsOf,
-			plan,
+			data: this.data,
+			versionsOf: (id: string) => this.versions(id),
+			plan: stored.shared.plan,
 			today,
 			ending,
-		});
-		const { save, edits, ...answer } = planned;
-		if (!save) return answer;
+		};
+		const planned = wishes.map((wish) => planVersion(wish, now));
+		const failed = planned.find((one) => one.failed);
+		if (failed) return { text: failed.text, failed: true };
+		const answer = { text: planned.map(({ text }) => text).join("\n") };
+		const saves = planned.flatMap(({ save }) => save ?? []);
+		const edits = planned.flatMap((one) => one.edits);
+		if (saves.length === 0) return answer;
 		const { sql } = this.ctx.storage;
 		try {
 			this.ctx.storage.transactionSync(() => {
-				sql.exec(
-					"INSERT INTO recipe_versions (id, version, at, person, what, hidden, json) VALUES (?, ?, ?, ?, ?, ?, ?)",
-					save.id,
-					save.version,
-					Date.now(),
-					person,
-					save.what,
-					save.hidden ? 1 : 0,
-					save.recipe === null ? null : JSON.stringify(save.recipe),
-				);
-				for (const [key, entry] of Object.entries(save.ingredients))
+				for (const save of saves) {
 					sql.exec(
-						"INSERT INTO ingredients (key, at, person, json) VALUES (?, ?, ?, ?)",
-						key,
+						"INSERT INTO recipe_versions (id, version, at, person, what, hidden, json) VALUES (?, ?, ?, ?, ?, ?, ?)",
+						save.id,
+						save.version,
 						Date.now(),
 						person,
-						JSON.stringify(entry),
+						save.what,
+						save.hidden ? 1 : 0,
+						save.recipe === null ? null : JSON.stringify(save.recipe),
 					);
+					for (const [key, entry] of Object.entries(save.ingredients))
+						sql.exec(
+							"INSERT INTO ingredients (key, at, person, json) VALUES (?, ?, ?, ?)",
+							key,
+							Date.now(),
+							person,
+							JSON.stringify(entry),
+						);
+				}
 				this.readRecipes();
 				if (edits.length > 0 && !this.store({ id: newId(), edits }, today))
 					throw new Error("the plan is full");

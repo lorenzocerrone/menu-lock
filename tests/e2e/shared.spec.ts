@@ -295,3 +295,27 @@ test("a recipe deleted on one phone goes from both, and comes back; so does an o
 		a.page.getByRole("dialog").getByText("Back to the original: title Our Tiramisù → Tiramisù"),
 	).toBeVisible();
 });
+
+test("several recipes are deleted at once, and come back at once", async () => {
+	const card = ({ page }: Phone, name: string) => page.getByRole("heading", { name, exact: true });
+	for (const { page } of [a, b]) await page.goto("/#/recipes");
+	await a.page.getByRole("button", { name: "Select", exact: true }).click();
+	const remove = a.page.getByRole("button", { name: /^Delete \d+ recipe/ });
+	await expect(remove).toBeDisabled();
+	await card(a, "Lasagna").click();
+	await card(a, "Affogato").click();
+	await a.page.getByLabel("Search recipes").fill("Hummus"); // what is selected stays selected
+	await a.page.getByRole("button", { name: "Select all 1" }).click();
+	await expect(a.page.getByRole("heading", { name: "3 selected" })).toBeVisible();
+	await card(a, "Hummus").click();
+	await a.page.getByLabel("Search recipes").fill("");
+	await expect(remove).toHaveText("Delete 2 recipes");
+	await remove.click();
+	for (const phone of [a, b]) {
+		for (const name of ["Lasagna", "Affogato"]) await expect(card(phone, name)).toHaveCount(0);
+		await expect(card(phone, "Hummus")).toBeVisible();
+	}
+	await a.page.getByRole("button", { name: "Undo" }).click();
+	for (const phone of [a, b])
+		for (const name of ["Lasagna", "Affogato"]) await expect(card(phone, name)).toBeVisible();
+});

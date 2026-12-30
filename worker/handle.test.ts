@@ -51,7 +51,7 @@ const list = (...people: object[]) => JSON.stringify({ people });
 
 let reached = 0;
 let stopped: () => Promise<string | null> = async () => null;
-let changeRecipe: ReturnType<Env["HOUSEHOLD"]["getByName"]>["changeRecipe"];
+let changeRecipes: ReturnType<Env["HOUSEHOLD"]["getByName"]>["changeRecipes"];
 /** Which household was asked, and for whom. */
 let asked: (string | null)[] = [];
 const env: Env = {
@@ -68,7 +68,8 @@ const env: Env = {
 			change: () => Promise.reject(new Error("not in these tests")),
 			cook: () => Promise.reject(new Error("not in these tests")),
 			versions: () => Promise.reject(new Error("not in these tests")),
-			changeRecipe: (...call) => changeRecipe(...call),
+			changeRecipe: () => Promise.reject(new Error("not in these tests")),
+			changeRecipes: (...call) => changeRecipes(...call),
 		}),
 	},
 	ACCESS_TEAM: TEAM,
@@ -188,7 +189,7 @@ describe("the server", () => {
 
 	it("changes a recipe for the app itself, in the name of who is signed in", async () => {
 		const calls: unknown[] = [];
-		changeRecipe = async (...call) => {
+		changeRecipes = async (...call) => {
 			calls.push(call);
 			return { text: "Done" };
 		};
@@ -198,19 +199,28 @@ describe("the server", () => {
 			(await answer(jwt, "recipe", {}, body, origin)).status;
 		const ada = await token();
 		expect(await post(ada, hide, app)).toBe(200);
-		expect(calls).toEqual([[hide, "ada", "2026-12-27"]]);
+		expect(calls).toEqual([[[hide], "ada", "2026-12-27"]]);
+		const both = [hide, { do: "hide", recipe: "hummus" }];
+		expect(await post(ada, both, app)).toBe(200);
+		expect(calls.pop()).toEqual([both, "ada", "2026-12-27"]);
 		expect(await post(ada, hide, "https://evil.example")).toBe(403);
 		expect(await post(ada, hide, "")).toBe(403);
 		expect(await post(null, hide, app)).toBe(403);
 		expect(await post(await token({ email: "eve@example.com" }), hide, app)).toBe(403);
-		for (const body of [{}, { ...hide, person: "zoe" }, { do: "restore", recipe: "dal" }])
+		for (const body of [
+			{},
+			[],
+			[hide, hide],
+			{ ...hide, person: "zoe" },
+			{ do: "restore", recipe: "dal" },
+		])
 			expect(await post(ada, body, app)).toBe(400);
 		expect((await answer(ada, "recipe")).status).toBe(405);
 		expect(calls).toHaveLength(1);
 
-		changeRecipe = async () => ({ text: "No", failed: true });
+		changeRecipes = async () => ({ text: "No", failed: true });
 		expect(await post(ada, hide, app)).toBe(409);
-		changeRecipe = () => Promise.reject(new Error("older code"));
+		changeRecipes = () => Promise.reject(new Error("older code"));
 		expect(await post(ada, hide, app)).toBe(503);
 	});
 

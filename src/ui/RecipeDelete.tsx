@@ -1,7 +1,7 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import type { Recipe } from "../lib/data";
-import { formatPlannedOn } from "../lib/format";
+import { formatPlannedStay } from "../lib/format";
 import type { Mark } from "../lib/own";
 import { recipeDates } from "../lib/plan";
 import { useApp } from "../state/app";
@@ -43,6 +43,7 @@ export function RecipeDelete({ recipe, mark }: { recipe: Recipe; mark: Mark | un
 
 	const { id, title } = recipe;
 	const dates = (recipeDates(plan).get(id) ?? []).filter((date) => date >= today);
+	const stays = formatPlannedStay(dates.length > 0 ? [{ title, dates }] : [], today);
 	const remove = async () => {
 		setBusy(true);
 		const done = await changeRecipe({ do: "hide", recipe: id });
@@ -94,11 +95,7 @@ export function RecipeDelete({ recipe, mark }: { recipe: Recipe; mark: Mark | un
 				}
 			>
 				<p>{title} leaves the recipes, for everyone. It can be brought back.</p>
-				{dates.length > 0 ? (
-					<p className="mt-2 text-muted">
-						It is planned {formatPlannedOn(dates, today)}: it stays there, with its shopping.
-					</p>
-				) : null}
+				{stays ? <p className="mt-2 text-muted">{stays}</p> : null}
 				{mark?.shared && mark.kind !== "original" ? (
 					<button
 						type="button"

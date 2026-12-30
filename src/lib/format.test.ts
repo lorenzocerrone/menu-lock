@@ -30,6 +30,7 @@ import {
 	formatPlannedAmount,
 	formatPlannedFor,
 	formatPlannedOn,
+	formatPlannedStay,
 	formatQuantity,
 	formatRange,
 	formatRecipeMeta,
@@ -503,4 +504,13 @@ describe("cooking", () => {
 		).toBe("oven 180 °C · 35–40 min · baking dish");
 		expect(formatStepSetup({ text: "Mix." })).toBe("");
 	});
+});
+
+it("says which of the deleted recipes stay planned", () => {
+	const dal = { title: "Dal", dates: ["2025-10-27", "2025-10-30"] };
+	expect(formatPlannedStay([], "2025-10-27")).toBe("");
+	expect(formatPlannedStay([dal], "2025-10-27")).toBe(
+		"Dal is planned today +1: it stays there, with its shopping.",
+	);
+	expect(formatPlannedStay([dal, dal], "2025-10-27")).toContain("2 of them are planned");
 });

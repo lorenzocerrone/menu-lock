@@ -122,6 +122,15 @@ export const appWishSchema = z.discriminatedUnion("do", [
 	}),
 ]);
 export type AppWish = z.infer<typeof appWishSchema>;
+/** One, or several that are saved together or not at all: then each about another recipe. */
+export const appWishesSchema = z.union([
+	appWishSchema.transform((wish) => [wish]),
+	z
+		.array(appWishSchema)
+		.min(1)
+		.max(1000)
+		.refine((wishes) => new Set(wishes.map(({ recipe }) => recipe)).size === wishes.length),
+]);
 
 /** A version to save. */
 type NewVersion = Pick<Version, "version" | "what" | "hidden"> & {

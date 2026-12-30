@@ -9,6 +9,8 @@ export const buttonPrimary = `${base} bg-sienna font-bold text-on-sienna`;
 export const buttonPaper = `${base} border border-rule-soft bg-inset text-ink shadow-card`;
 /** An action that removes something. */
 export const buttonDanger = `${base} border border-rule-soft bg-inset text-danger shadow-card`;
+/** The main action where that removes something. */
+export const buttonRemove = `${base} bg-danger font-bold text-on-sienna`;
 /** A row in a sheet that does something when tapped. */
 export const rowButton =
 	"flex min-h-12 w-full items-center justify-between gap-3 border-rule-soft border-b text-left disabled:opacity-40";
