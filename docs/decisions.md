@@ -68,6 +68,23 @@ not in the app" (2026-12-27): the hard part, versions and conflicts, was built s
 - **No undo in the app**, but Cloudflare can put the database back, up to 30 days ("Restoring the server's
   data", below). Phones then keep working: they take whatever id the server has.
 
+**The form that edits a recipe** (the fourth pull request):
+
+- **Everything typed is text in one form (`RecipeForm`)**, also what is typed in the sheets for an
+  ingredient and a step: closing a sheet, or dragging it down by accident, loses nothing. What can't be
+  read yet is said under the form, and it can't be saved until it can.
+- **What wasn't touched comes back exactly as it was**, amounts that are shown rounded included. Otherwise
+  the list of changes would name things nobody changed.
+- **The form is kept on the phone while it is typed**, until it is saved or thrown away, and is there again
+  when the recipe is edited next. It is never sent by itself.
+- **Under the form: what saving would change**, in the words the list of changes will have.
+- **When someone else saved first**, the person sees both changes and chooses: theirs instead, starting
+  again from the new version, or going on. Nothing is merged. A form that wasn't touched follows the new
+  version. Versions that end up with the same recipe (deleted and brought back) are no clash.
+- **Replacing or removing an ingredient does so in the steps too**, but not in their text, and it says so.
+- **Not for a version this app can't read**: a newer app wrote it, and saving would replace it unseen.
+- **An ingredient that isn't in the list can't be added yet**: that is the fifth pull request.
+
 ## snake_case in the data files (2026-12-29)
 
 `prepTime`, `cookTime` and `perPiece` are now `prep_time`, `cook_time` and `per_piece`, like the fields of

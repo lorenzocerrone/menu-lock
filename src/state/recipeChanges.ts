@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { type Change, readChanges } from "../lib/own";
-import type { AppWish } from "../lib/recipeChanges";
+import type { AppChange, AppWish } from "../lib/recipeChanges";
 import { toast } from "../ui/toast";
 import { post } from "./post";
 import { checkSession } from "./session";
@@ -29,6 +29,15 @@ export async function changeRecipe(wish: AppWish | readonly AppWish[]): Promise<
 	toast(how === "refused" ? "That can't be done any more" : "Not saved: no connection");
 	if (how === "unreachable") void checkSession();
 	return false;
+}
+
+/** Saves an edited recipe for everyone. `refused`: it isn't what the change was made from any more. */
+export async function saveRecipe(
+	change: Omit<AppChange, "do">,
+): Promise<"saved" | "refused" | "unreachable"> {
+	const how = await post("recipe", { do: "change", ...change } satisfies AppChange, fetch);
+	if (how === "unreachable") void checkSession();
+	return how;
 }
 
 /** `undefined` while asking. Asks again for a newer `version`, and when the connection is back. */

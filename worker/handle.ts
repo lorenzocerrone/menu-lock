@@ -7,7 +7,7 @@ import type { Answer } from "../src/lib/assistant";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
 import { type Erase, eraseSchema } from "../src/lib/household";
 import { readPeople, whoIs } from "../src/lib/people";
-import { type AppWish, appWishesSchema } from "../src/lib/recipeChanges";
+import { type AppChange, type AppWish, appWishesSchema } from "../src/lib/recipeChanges";
 import { type FetchKeys, signedInAs } from "./access";
 import { type HouseholdTools, handleMcp, TIME_ZONE } from "./mcp";
 
@@ -18,7 +18,11 @@ export type Env = {
 			/** Why phones get nothing now, if so. */
 			stopped(): Promise<string | null>;
 			/** Changes recipes for good, all or none; each another one. `person` is who asked. */
-			changeRecipes(wishes: readonly AppWish[], person: string, today: IsoDate): Promise<Answer>;
+			changeRecipes(
+				wishes: readonly (AppWish | AppChange)[],
+				person: string,
+				today: IsoDate,
+			): Promise<Answer>;
 			/** Erases for everyone; `false` when it can't. Not among the tools: an AI app may not. */
 			erase(what: Erase, person: string, today: IsoDate): Promise<boolean>;
 		} & HouseholdTools;
@@ -37,7 +41,7 @@ export const PURCHASES = "/api/purchases";
 export const HISTORY = "/api/history";
 /** What was changed in the recipe `id`, by whom and when. */
 export const CHANGES = "/api/recipe-changes";
-/** Where the app changes recipes (`AppWish`, or a list of them). */
+/** Where the app changes recipes (`AppWish`, or a list of them; or an `AppChange`). */
 const RECIPE = "/api/recipe";
 /** Where the app starts over (`eraseSchema`). */
 const ERASE = "/api/erase";

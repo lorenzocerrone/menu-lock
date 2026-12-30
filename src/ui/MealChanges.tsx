@@ -4,21 +4,20 @@
  * use more or less, add one). Amounts are shown for the meal's servings and
  * stored for the recipe's own.
  */
-import { type FormEvent, type ReactNode, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { applyChanges, freeKey, type PlannedLine } from "../lib/changes";
 import type { Dictionary, Recipe } from "../lib/data";
-import { foodsOf, lookup } from "../lib/data";
-import { parseNumber, suggest } from "../lib/extras";
+import { parseNumber } from "../lib/extras";
 import {
 	formatAmountInput,
 	formatCount,
 	formatLineChange,
 	formatPlannedAmount,
 } from "../lib/format";
-import { capitalize } from "../lib/grocery";
 import type { MealChange, RecipeMeal } from "../lib/plan";
 import { convertibleUnits } from "../lib/units";
 import { useApp } from "../state/app";
+import { IngredientSearch } from "./IngredientSearch";
 import { buttonDanger, buttonPaper, buttonPrimary, input, rowButton } from "./styles";
 
 type Props = {
@@ -41,96 +40,6 @@ const originalKey = (line: PlannedLine) => line.instead?.key ?? line.key;
 function unitOf(line: PlannedLine, dictionary: Dictionary): string {
 	if (line.unit === null) return dictionary.entries.get(line.key)?.unit ?? "pcs";
 	return line.unit === "pcs" && line.count?.label ? line.count.label : line.unit;
-}
-
-type SearchProps = {
-	/** The field's label: "Use instead" when swapping, "Add an ingredient" when adding. */
-	label: string;
-	/** Keys already in the meal: shown, but not offered again. */
-	exclude: ReadonlySet<string>;
-	onPick: (key: string) => void;
-	/** Use what was typed as it is: an ingredient that is not in the list. */
-	onFree: (name: string) => void;
-	autoFocus?: boolean;
-};
-
-/**
- * Pick an ingredient by typing: the matching ones from the list appear as you
- * type (typos forgiven), and what you typed can be used as it is. One the meal
- * already has is shown as such, so a search never comes up empty for no reason.
- */
-function IngredientSearch({ label, exclude, onPick, onFree, autoFocus = false }: SearchProps) {
-	const dictionary = useApp((s) => s.data.dictionary);
-	// Toilet paper doesn't go in a stew.
-	const foods = useMemo(() => foodsOf(dictionary), [dictionary]);
-	const [text, setText] = useState("");
-	const typed = capitalize(text.trim());
-	const found = suggest(foods, text, 6);
-	// Already in the list under that very name: no need to offer it as typed.
-	const listed = typed !== "" && lookup(foods, typed) !== null;
-	const free = typed !== "" && !listed;
-	return (
-		<div>
-			<input
-				value={text}
-				onChange={(event) => setText(event.target.value)}
-				placeholder="Type an ingredient"
-				aria-label={label}
-				autoComplete="off"
-				autoCapitalize="none"
-				enterKeyHint="done"
-				// biome-ignore lint/a11y/noAutofocus: the screen was opened to type into this field
-				autoFocus={autoFocus}
-				onKeyDown={(event) => {
-					if (event.key !== "Enter") return;
-					const first = found.find((f) => !exclude.has(f.key));
-					if (first) onPick(first.key);
-					else if (free) onFree(typed);
-				}}
-				className={input}
-			/>
-			{found.length > 0 || free ? (
-				<ul
-					aria-label="Suggestions"
-					className="mt-2 rounded-card border border-rule-soft bg-inset px-3 shadow-card"
-				>
-					{found.map((s) => (
-						<li key={s.key}>
-							<button
-								type="button"
-								disabled={exclude.has(s.key)}
-								onClick={() => onPick(s.key)}
-								className={`${rowButton} last:border-b-0`}
-							>
-								<span>{s.name}</span>
-								<span className="font-mono text-muted text-xs">
-									{exclude.has(s.key) ? "in this meal" : s.aisle}
-								</span>
-							</button>
-						</li>
-					))}
-					{free ? (
-						<li>
-							<button
-								type="button"
-								onClick={() => onFree(typed)}
-								className={`${rowButton} last:border-b-0`}
-							>
-								<span className="min-w-0 truncate">Use “{typed}”</span>
-								<span className="shrink-0 font-mono text-muted text-xs">as typed</span>
-							</button>
-						</li>
-					) : null}
-				</ul>
-			) : null}
-			{free ? (
-				<p className="mt-2 font-mono text-muted text-xs">
-					Not in the ingredient list: it goes on the grocery list as typed, under Other, and is not
-					added up.
-				</p>
-			) : null}
-		</div>
-	);
 }
 
 /** A small mono caption over a part of the editor. */
@@ -345,6 +254,7 @@ export function MealChanges(props: Props) {
 						key={line.key}
 						label="Use instead"
 						exclude={inMeal}
+						taken="in this meal"
 						onPick={(key) => {
 							onChange({ kind: "swap", key: originalKey(line), for: key });
 							toList();
@@ -382,6 +292,7 @@ export function MealChanges(props: Props) {
 				<IngredientSearch
 					label="Add an ingredient"
 					exclude={inMeal}
+					taken="in this meal"
 					autoFocus
 					onFree={(name) => {
 						onChange({ kind: "addFree", key: freeKey(name), name, quantity: null });

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { type QuerySearch, queryFromSearch, queryToSearch } from "./lib/filters";
 import { CookPage } from "./routes/cook";
 import { DeletedPage } from "./routes/deleted";
+import { EditRecipePage } from "./routes/editRecipe";
 import { GroceryPage } from "./routes/grocery";
 import { HouseholdPage } from "./routes/household";
 import { NotFoundPage } from "./routes/notFound";
@@ -62,6 +63,13 @@ const recipeRoute = createRoute({
 	}),
 });
 
+/** The form that changes a recipe for everyone. */
+const editRecipeRoute = createRoute({
+	getParentRoute: () => shellRoute,
+	path: "/recipe/$id/edit",
+	component: EditRecipePage,
+});
+
 /** The household's things that are on no other page: its deleted recipes, and starting over. */
 const householdRoute = createRoute({
 	getParentRoute: () => shellRoute,
@@ -94,6 +102,7 @@ const routeTree = rootRoute.addChildren([
 		plannerRoute,
 		recipesRoute,
 		recipeRoute,
+		editRecipeRoute,
 		householdRoute,
 		deletedRoute,
 		groceryRoute,

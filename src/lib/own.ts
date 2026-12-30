@@ -91,6 +91,10 @@ export type Mark = {
 	by?: string | undefined;
 };
 
+/** Not a deleted one, nor one whose version only a newer app can read: saving would replace it unseen. */
+export const canEdit = (mark: Mark | undefined): boolean =>
+	mark?.kind !== "hidden" && mark?.kind !== "unreadable";
+
 /** One change of a recipe, for the list of them. */
 export type Change = {
 	version: number;

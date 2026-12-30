@@ -59,7 +59,7 @@ function unitText(line: RecipeLine): string | undefined {
  * (2 tbsp of oil, for salt sold by weight), the recipe's own amount is kept as
  * written, and the grocery list shows it beside the total ("2 tbsp").
  */
-function carryOver(
+export function carryOver(
 	dictionary: Dictionary,
 	line: RecipeLine,
 	to: string,

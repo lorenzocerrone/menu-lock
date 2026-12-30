@@ -123,7 +123,31 @@ const CHANGES = [
 	},
 ];
 
-/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `pick`: what is tapped after that. `dropped`: a reset took what was changed on this phone. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
+/** The carbonara as someone was editing it, from the version before: the amount and a step can't be right. */
+const DRAFT = JSON.stringify({
+	version: 2,
+	base: { ...JSON.parse(OWN).recipes[0].recipe, prepTime: undefined, cookTime: undefined },
+	form: {
+		title: "Our Carbonara",
+		description: "",
+		servings: "4",
+		prepTime: "",
+		cookTime: "15",
+		cuisine: "Italian",
+		author: "Lorenzo",
+		tags: ["pasta"],
+		lines: [
+			{ key: "spaghetti", amount: "a lot", unit: "g", note: "", optional: false },
+			{ key: "egg", amount: "5", unit: "pcs", note: "4 yolks and 1 whole", optional: false },
+		],
+		steps: [
+			{ text: "", minutes: "9", most: "", handsOff: false, uses: [], kept: {} },
+			{ text: "Toss.", minutes: "", most: "", handsOff: false, uses: [], kept: {} },
+		],
+	},
+});
+
+/** Add a line here for every new screen. `own`: with a recipe the household changed. `plan`: with the fixture plan. `cooking`: with it, and cooking at that step. `open`: the button that opens its sheet. `pick`: what is tapped after that. `draft`: with a form that wasn't saved. `full`: what opens is no sheet. `dropped`: a reset took what was changed on this phone. `refused`: signed in, but not on the list of people. `stopped`: the server can't read its plan. */
 const SCREENS = [
 	{ name: "planner", hash: "#/", plan: true },
 	{ name: "planner-shopping", hash: "#/", plan: true, open: /to buy for Beef Stew/ },
@@ -145,6 +169,17 @@ const SCREENS = [
 	{ name: "recipe-own", hash: "#/recipe/carbonara", own: true },
 	{ name: "recipe-changes", hash: "#/recipe/carbonara", own: true, open: /^Your version/ },
 	{ name: "recipe-delete", hash: "#/recipe/carbonara", plan: true, own: true, open: /^Delete$/ },
+	{ name: "edit", hash: "#/recipe/carbonara/edit" },
+	{ name: "edit-draft", hash: "#/recipe/carbonara/edit", own: true, draft: true },
+	{ name: "edit-line", hash: "#/recipe/carbonara/edit", open: /^Guanciale/ },
+	{ name: "edit-step", hash: "#/recipe/lasagna/edit", open: /^3/ },
+	{
+		name: "edit-order",
+		hash: "#/recipe/carbonara/edit",
+		open: /^Reorder$/,
+		full: true,
+	},
+	{ name: "edit-leave", hash: "#/recipe/carbonara/edit", own: true, draft: true, open: /^Cancel$/ },
 	{ name: "household", hash: "#/household", plan: true, own: true },
 	{ name: "household-reset", hash: "#/household", plan: true, own: true, open: /^Reset…/ },
 	{
@@ -219,6 +254,11 @@ try {
 						await page.route(`**/api/${what}`, (route) =>
 							route.fulfill({ json: Array.from({ length: n }, () => 0) }),
 						);
+				if ("draft" in screen)
+					await page.addInitScript(
+						(draft) => localStorage.setItem("menu-lock.draft.carbonara", draft),
+						DRAFT,
+					);
 				if ("dropped" in screen)
 					await page.addInitScript(() =>
 						localStorage.setItem("menu-lock.state", '{"version":1,"reset":"r","dropped":3}'),
@@ -249,7 +289,7 @@ try {
 					for (const name of screen.pick) await page.getByRole("button", { name }).click();
 				await page.waitForTimeout(sheet ? 800 : 400); // let entrance animations settle
 				const path = `${OUT}/${screen.name}.${viewport.name}.${colorScheme}.png`;
-				await page.screenshot({ path, fullPage: !sheet });
+				await page.screenshot({ path, fullPage: !sheet || "full" in screen });
 				console.log(path);
 				await context.close();
 			}

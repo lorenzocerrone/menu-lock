@@ -61,18 +61,18 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  cooking (the dish being cooked: which steps are done, which can be done now, its timers),
                  cookingTools (cooking it with an AI app),
                  own (the household's own recipes, laid over the shared ones), recipeChanges (changing
-                 one for good, its history, going back), steps (a recipe's steps, their details, and the tree they make),
+                 one for good, its history, going back), recipeForm (one being edited in the app), steps (a recipe's steps, their details, and the tree they make),
                  format, stored; fixtures.ts is for tests only
 src/dataset.ts   the bundled data, validated and resolved once (DATA). Only what starts the app or the
                  server reads it (src/state/app.ts, worker/handle.ts, worker/household.ts)
 src/state/       the store (store.ts), its one instance and hooks (app.ts), the live
-                 connection (sync.ts), the login (session.ts), changing a recipe (recipeChanges.ts), starting over (erase.ts), storage,
+                 connection (sync.ts), the login (session.ts), changing a recipe (recipeChanges.ts), a recipe being edited (draft.ts), starting over (erase.ts), storage,
                  sound.ts (a timer that is done rings)
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
                  RecipePicker, DayPicker, MealSheet, MealShopping, MealChanges, ShoppingLine,
-                 ExtraInput, ItemEditor, CookingStrip, StepTree, StepActions, TimerCard, RecipeMark, RecipeDelete, PageTitle, Stamp, Roll, Underline, Toasts;
+                 ExtraInput, IngredientSearch, Field, LineSheet, StepSheet (both of the form that edits a recipe), ItemEditor, CookingStrip, StepTree, StepActions, TimerCard, RecipeMark, RecipeDelete, PageTitle, Stamp, Roll, Underline, Toasts;
                  styles.ts, motion.ts
-src/routes/      pages: planner (`/`), recipes, recipe, household (`/household`: the deleted recipes, both resets), deleted (`/deleted`), grocery, cook (`/cook`, cards on a phone, a map beside one step on a wide screen); the route table is src/router.tsx
+src/routes/      pages: planner (`/`), recipes, recipe, editRecipe (`/recipe/$id/edit`), household (`/household`: the deleted recipes, both resets), deleted (`/deleted`), grocery, cook (`/cook`, cards on a phone, a map beside one step on a wide screen); the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
 worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
                  mcp.ts (the tools an AI app has: read and change the plan, the grocery list and recipes, and cook),
@@ -111,7 +111,7 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - **Never import `DATA` in a screen or a tool**: a household is getting recipes of its own (roadmap,
   step E). Screens read `useApp((s) => s.data)`, everything else takes the data as a parameter.
 - **Household recipes** (roadmap, step E) are versions of shared ones, or new ones with their own
-  ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). They are added and changed only through an AI app; deleting (hiding), bringing back and going back to a version can be done in the app too (roadmap, step R), which needs a connection: `/api/recipe`, never an `Edit`. Both go through `src/lib/recipeChanges.ts`. They are stored by the server, sent in the
+  ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). New ones are added only through an AI app; editing, deleting (hiding), bringing back and going back to a version can be done in the app too (roadmap, step R), which needs a connection: `/api/recipe`, never an `Edit`. The form is `src/lib/recipeForm.ts`: what it doesn't show or wasn't touched must come back exactly as it was (a test puts every shared recipe through it). Both go through `src/lib/recipeChanges.ts`. They are stored by the server, sent in the
   `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
   read is left out, never deleted. Their tables are only ever added to, except by a reset, and keep the old names of fields
   (`asStored`, `prepTime`), which older phones need. A hidden one is in

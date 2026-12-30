@@ -116,6 +116,7 @@ export const stepUseSchema = z.strictObject({
 		.describe("How much of it: 0.5 is half. Absent means all of it."),
 	note: text.optional().describe('What of it, or how: "yolks", "for the top".'),
 });
+export type StepUse = z.infer<typeof stepUseSchema>;
 
 export const stepTimeSchema = z
 	.strictObject({

@@ -321,6 +321,53 @@ test("several recipes are deleted at once, and come back at once", async () => {
 		for (const name of ["Lasagna", "Affogato"]) await expect(card(phone, name)).toBeVisible();
 });
 
+test("a recipe edited on one phone shows on the other, and two edits don't overwrite each other", async () => {
+	const title = ({ page }: Phone, name: string) => page.getByRole("heading", { name, exact: true });
+	const edit = async ({ page }: Phone) => {
+		await page.goto("/#/recipe/hummus");
+		await page.getByRole("link", { name: "Edit", exact: true }).click();
+	};
+	const save = ({ page }: Phone) => page.getByRole("button", { name: "Save for everyone" });
+	await edit(a);
+	await a.page.getByLabel("Title").fill("Green Hummus");
+	await b.page.goto("/#/recipe/hummus");
+	await save(a).click();
+	for (const phone of [a, b]) await expect(title(phone, "Green Hummus")).toBeVisible();
+	await a.page.getByRole("button", { name: /^Your version/ }).click();
+	await expect(a.page.getByRole("dialog")).toContainText("title Hummus → Green Hummus");
+	await a.page.keyboard.press("Escape");
+
+	// Both start from the same version. Who saves second is told, and chooses.
+	await edit(a);
+	await edit(b);
+	await b.page.getByLabel("Cuisine").fill("Ours");
+	await a.page.getByLabel("Title").fill("Red Hummus");
+	await save(a).click();
+	await expect(title(a, "Red Hummus")).toBeVisible();
+	await expect(b.page.getByRole("article").getByRole("status")).toContainText("meanwhile");
+	await save(b).click();
+	const sheet = b.page.getByRole("dialog");
+	await expect(sheet).toContainText("title Green Hummus → Red Hummus");
+	await expect(sheet).toContainText("→ Ours");
+	await sheet.getByRole("button", { name: "Start again from the new version" }).click();
+	await expect(b.page.getByLabel("Title")).toHaveValue("Red Hummus");
+	await expect(b.page.getByLabel("Cuisine")).not.toHaveValue("Ours");
+
+	await edit(a);
+	await b.page.getByLabel("Title").fill("Blue Hummus");
+	// One that was opened but not touched follows the other phone.
+	await save(b).click();
+	await expect(a.page.getByLabel("Title")).toHaveValue("Blue Hummus");
+
+	await edit(b);
+	await b.page.getByLabel("Title").fill("Their Hummus");
+	await a.page.getByLabel("Title").fill("Our Hummus");
+	await save(a).click();
+	await save(b).click();
+	await sheet.getByRole("button", { name: "Save mine instead" }).click();
+	for (const phone of [a, b]) await expect(title(phone, "Their Hummus")).toBeVisible();
+});
+
 test("a reset empties both phones, and drops what one of them changed without a connection", async () => {
 	for (const { page } of [a, b]) {
 		await page.goto("/#/grocery");
