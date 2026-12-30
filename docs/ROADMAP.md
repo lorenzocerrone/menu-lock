@@ -12,7 +12,8 @@ Done, 2026-12-27: private hosting (1), one live list (2a), Bought / Have it (2b)
 sections below say how they work. The steps that follow were written the same day, when
 the user stopped to rethink the app around its server. A, B, C, P, E, G, M and the names of D are
 done, and so is what S needed before F; the rest of S is parked until a later step needs it.
-**Now: cooking mode** (K: all but saying when to start each preparation), then F (the user, 2026-12-29). Several
+Cooking mode (K) is done but for saying when to start each preparation.
+**Now: recipes in the app** (R, the user, 2026-12-30), then F. Several
 households wait until someone
 wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 
@@ -28,6 +29,7 @@ wants to join (the user, 2026-12-28: nobody does). Keep this line true.
 | G. Groceries by Claude | Tools to read the grocery list, and to add and remove items     | "Put milk on the list", said to Claude, shows on both phones            |
 | M. One meal by Claude  | A tool to change an ingredient in one planned meal              | "No onion on Thursday" changes that meal, and not the recipe            |
 | K. Cooking mode        | One step at a time on a big screen, run by hand or by Claude    | "Done", said to Claude on a phone, moves the tablet                     |
+| R. Recipes in the app  | Edit, add, delete and bring back recipes by hand; start over    | A recipe edited on one phone shows on the other, without an AI app      |
 | F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
 | Later                  | Buying suggestions, prices and receipts, spending               |                                                                         |
 
@@ -583,6 +585,42 @@ tools for it (made); 5. the other 36 recipes (made, all at once: the user, 2026-
 
 - Does Claude's voice mode use these tools well enough? Try it first: have it read out a recipe with
   `get_recipe`, step by step.
+
+## R. Recipes in the app
+
+Until now only an AI app could change a recipe (step E). The user asked for it in the app too
+(2026-12-30). The server already had what it takes: versions, their history, and refusing a change
+made from an old one. The mock-ups are the user's "Managing recipes in menu.lock" design.
+
+**Decided by the user** (2026-12-30)
+
+- **Shared recipes can be edited too**: that makes the household's version, as through Claude.
+- **Deleting is hiding**: nothing is erased, and planned meals keep the recipe.
+- **It needs a connection.** A form keeps what was typed, but nothing waits to be sent: that would mean
+  merging two people's changes days later.
+- **A step's text, time and ingredients can be edited.** Its other details (preparation, tools, oven,
+  until, hold) are shown and kept, and can be cleared; Claude can redo them.
+- **"Reset" erases everything for everyone**: the plan, the grocery list, what is being cooked, and the
+  household's own recipes, versions and ingredients. **The history stays** (meals cooked, things
+  bought), and is deleted by an action of its own. Both ask for a typed word, as neither has an undo.
+- **Anyone in the household may reset. Claude may not**, nor delete the history.
+- **Both are on a new page, "Household"**, linked from the top of the main screens, with the deleted recipes.
+- **A phone that was offline during a reset**: its changes from before it are dropped, and it says so.
+
+**What a reset has to get right**
+
+- The last two weeks of cooked meals are only in the plan: they go into the history first.
+- It stores an empty plan with a higher `rev`, never no plan: at `rev` 0 the next phone sends its own
+  as the household's, and undoes the reset.
+- It is the one exception to "the tables of recipes are only ever added to".
+
+**Pull requests**
+
+1. Deleting, bringing back, and going back to a version or the original. Made; `decisions.md` says how.
+2. Selecting several and deleting them, all or none.
+3. The Household page with both resets.
+4. The form that edits a recipe.
+5. New recipes and new ingredients.
 
 ## F. Likes and sorting
 

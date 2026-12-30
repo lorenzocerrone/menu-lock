@@ -278,7 +278,13 @@ export class Household extends DurableObject<Env> {
 
 	/** What was changed in a recipe, for its page in the app: not the recipes themselves. */
 	private changes(id: string): Change[] {
-		return this.versions(id).map(({ version, date, by, what }) => ({ version, date, by, what }));
+		return this.versions(id).map(({ version, date, by, what, hidden }) => ({
+			version,
+			date,
+			by,
+			what,
+			...(hidden ? { hidden } : {}),
+		}));
 	}
 
 	/** Stores a new batch and tells every phone; `false` when that would be too much to store. */

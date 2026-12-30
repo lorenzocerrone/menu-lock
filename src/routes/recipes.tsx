@@ -1,4 +1,4 @@
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -13,11 +13,13 @@ import {
 	toggle,
 } from "../lib/filters";
 import {
+	formatCount,
 	formatFiltersButton,
 	formatPlannedOn,
 	formatShown,
 	formatShowRecipes,
 } from "../lib/format";
+import { deletedRecipes } from "../lib/own";
 import { recipeDates } from "../lib/plan";
 import { useApp } from "../state/app";
 import { Chip } from "../ui/Chip";
@@ -47,7 +49,10 @@ export function RecipesPage() {
 	const plan = useApp((s) => s.plan);
 	const today = useApp((s) => s.today);
 	const planned = useMemo(() => recipeDates(plan), [plan]);
-	const all = useApp((s) => s.data.recipes);
+	const data = useApp((s) => s.data);
+	const all = data.recipes;
+	const marks = useApp((s) => s.marks);
+	const deleted = useMemo(() => deletedRecipes(data, marks).length, [data, marks]);
 	const recipes = filterRecipes(all, query);
 	const active = activeOptions(query);
 
@@ -112,6 +117,12 @@ export function RecipesPage() {
 					</AnimatePresence>
 				</ul>
 			)}
+
+			{deleted > 0 ? (
+				<Link to="/deleted" className={`${buttonPaper} mt-7`}>
+					{formatCount(deleted, "deleted recipe")} ›
+				</Link>
+			) : null}
 
 			<Sheet
 				open={sheet}

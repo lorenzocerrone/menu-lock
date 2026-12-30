@@ -43,7 +43,7 @@ test("the household's own recipes work without a connection, and one that can't 
 	await expect(add).toBeVisible();
 	// A hidden recipe can still be read, from the meal it is planned for, but not planned again.
 	await page.goto("/#/recipe/affogato");
-	await expect(page.getByRole("button", { name: /^Hidden from your recipes/ })).toBeVisible();
+	await expect(page.getByRole("button", { name: /^Deleted from your recipes/ })).toBeVisible();
 	await expect(add).toHaveCount(0);
 	await page.goto("/#/recipe/carbonara");
 	await expect(page.getByText("your version can’t be read")).toBeVisible();
@@ -53,4 +53,8 @@ test("the household's own recipes work without a connection, and one that can't 
 	await page.goto("/#/recipes");
 	await expect(page.getByText("39 of 39")).toBeVisible(); // one more, one hidden
 	await expect(page.getByRole("heading", { name: "Affogato" })).toHaveCount(0);
+	// Without a connection a deleted recipe can be seen, but not brought back.
+	await page.getByRole("link", { name: "1 deleted recipe ›" }).click();
+	await page.getByRole("button", { name: "Bring back Affogato" }).click();
+	await expect(page.getByTestId("toast")).toHaveText("Not saved: no connection");
 });

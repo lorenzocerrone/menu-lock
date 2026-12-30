@@ -3,9 +3,11 @@
  * file that Cloudflare serves without running this.
  */
 import { DATA } from "../src/dataset";
+import { isoDateIn } from "../src/lib/dates";
 import { readPeople, whoIs } from "../src/lib/people";
+import { appWishSchema } from "../src/lib/recipeChanges";
 import { type FetchKeys, signedInAs } from "./access";
-import { type HouseholdTools, handleMcp } from "./mcp";
+import { type HouseholdTools, handleMcp, TIME_ZONE } from "./mcp";
 
 export type Env = {
 	HOUSEHOLD: {
@@ -29,6 +31,8 @@ export const PURCHASES = "/api/purchases";
 export const HISTORY = "/api/history";
 /** What was changed in the recipe `id`, by whom and when. */
 export const CHANGES = "/api/recipe-changes";
+/** Where the app changes a recipe (`AppWish`). */
+const RECIPE = "/api/recipe";
 /** Who is signed in, or why they get nothing; and whether the shared plan is `stopped`. */
 const ME = "/api/me";
 /** For AI apps (mcp.ts). */
@@ -44,7 +48,7 @@ export async function handle(
 	now: number,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	if (![LIST, PURCHASES, HISTORY, CHANGES, ME, MCP].includes(url.pathname))
+	if (![LIST, PURCHASES, HISTORY, CHANGES, RECIPE, ME, MCP].includes(url.pathname))
 		return new Response("Not found", { status: 404 });
 
 	const token = request.headers.get("Cf-Access-Jwt-Assertion");
@@ -60,9 +64,24 @@ export async function handle(
 		return handleMcp(request, caller, DATA, now);
 	}
 
-	if (request.method !== "GET") return new Response("Method not allowed", { status: 405 });
+	const method = url.pathname === RECIPE ? "POST" : "GET";
+	if (request.method !== method) return new Response("Method not allowed", { status: 405 });
 	const headers = { "Cache-Control": "no-store" };
 	if (refused) return Response.json(who, { status: 403, headers });
+	if (url.pathname === RECIPE) {
+		// As below: another site could send this with the visitor's login.
+		if (request.headers.get("Origin") !== url.origin)
+			return new Response("Wrong origin", { status: 403 });
+		const wish = appWishSchema.safeParse(await request.json().catch(() => null));
+		if (!wish.success) return new Response("Not a change to a recipe", { status: 400 });
+		const today = isoDateIn(new Date(now), TIME_ZONE);
+		// It may still run the code from before this question, for some minutes after a deploy.
+		const answer = await env.HOUSEHOLD.getByName(who.household)
+			.changeRecipe(wish.data, who.id, today)
+			.catch(() => null);
+		if (!answer) return new Response("Try again in a minute", { status: 503, headers });
+		return Response.json({ saved: !answer.failed }, { status: answer.failed ? 409 : 200, headers });
+	}
 	if (url.pathname === ME) {
 		const { id, name } = who;
 		// It may still run the code from before this question, for some minutes after a deploy.

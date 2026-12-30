@@ -2,8 +2,10 @@ import { useState } from "react";
 import { formatChangedOn, formatMark } from "../lib/format";
 import type { Mark } from "../lib/own";
 import { useApp } from "../state/app";
-import { useChanges } from "../state/recipeChanges";
+import { changeRecipe, useChanges } from "../state/recipeChanges";
 import { Sheet } from "./Sheet";
+import { buttonPaper } from "./styles";
+import { toast } from "./toast";
 
 /** On a recipe's card: that it is the household's own, and who changed it last. Opens what was changed. */
 export function RecipeMark({ id, mark }: { id: string; mark: Mark }) {
@@ -37,6 +39,13 @@ export function RecipeMark({ id, mark }: { id: string; mark: Mark }) {
 function Changes({ id, mark }: { id: string; mark: Mark }) {
 	const today = useApp((s) => s.today);
 	const changes = useChanges(id, mark.version);
+	const [busy, setBusy] = useState(false);
+	const goBack = async (version: number) => {
+		setBusy(true);
+		if (await changeRecipe({ do: "restore", recipe: id, version }))
+			toast(version === 0 ? "The original again" : "Changed back");
+		setBusy(false);
+	};
 	if (changes === undefined) return <p className="py-3 font-mono text-muted text-sm">Looking…</p>;
 	if (changes === null)
 		return (
@@ -51,11 +60,12 @@ function Changes({ id, mark }: { id: string; mark: Mark }) {
 				</p>
 			</div>
 		);
-	const entries = changes.toReversed().map(({ version, by, date, what }) => ({
+	const entries = changes.toReversed().map(({ version, by, date, what, hidden }) => ({
 		version,
 		who: by,
 		when: formatChangedOn(date, today),
 		what: what.split("; "),
+		canGoBack: version !== mark.version && !hidden,
 	}));
 	if (mark.shared)
 		entries.push({
@@ -63,11 +73,12 @@ function Changes({ id, mark }: { id: string; mark: Mark }) {
 			who: "The original",
 			when: "",
 			what: ["as it came with menu.lock"],
+			canGoBack: mark.kind !== "original",
 		});
 	return (
 		<>
 			<ol className="pt-1">
-				{entries.map(({ version, who, when, what }, i) => (
+				{entries.map(({ version, who, when, what, canGoBack }, i) => (
 					<li key={version} className="group flex gap-3">
 						<span aria-hidden="true" className="flex w-3 shrink-0 flex-col items-center">
 							<span
@@ -88,13 +99,23 @@ function Changes({ id, mark }: { id: string; mark: Mark }) {
 									{line}
 								</p>
 							))}
+							{canGoBack ? (
+								<button
+									type="button"
+									disabled={busy}
+									onClick={() => goBack(version)}
+									className={`${buttonPaper} mt-2`}
+								>
+									Go back to this
+								</button>
+							) : null}
 						</div>
 					</li>
 				))}
 			</ol>
 			{entries.length > 1 ? (
 				<p className="border-rule border-t border-dashed pt-3 font-mono text-muted text-xs">
-					To go back to one of these, ask Claude.
+					Going back is a change too: nothing here is lost.
 				</p>
 			) : null}
 		</>

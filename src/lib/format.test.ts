@@ -439,7 +439,7 @@ it("formatMark says whose a recipe is and who changed it last", () => {
 		detail: "added by Ada · Mon 11 Jan",
 	});
 	expect(said({ kind: "new" }).detail).toMatch(/^changed by/);
-	expect(said({ kind: "hidden" }).title).toBe("Hidden from your recipes");
+	expect(said({ kind: "hidden" }).title).toBe("Deleted from your recipes");
 	// Kept by a phone from a server that didn't say.
 	expect(said({ by: undefined, date: undefined }).detail).toBe("");
 });

@@ -8,7 +8,7 @@
  * and is reported; what is stored stays as it is.
  */
 import { z } from "zod";
-import { buildDictionary, byTitle, type Data, resolveRecipe } from "./data";
+import { buildDictionary, byTitle, type Data, type Recipe, resolveRecipe } from "./data";
 import type { IsoDate } from "./dates";
 import {
 	type Ingredient,
@@ -92,7 +92,14 @@ export type Mark = {
 };
 
 /** One change of a recipe, for the list of them. */
-export type Change = { version: number; date: IsoDate; by: string; what: string };
+export type Change = {
+	version: number;
+	date: IsoDate;
+	by: string;
+	what: string;
+	/** It was deleted then. Older servers don't say. */
+	hidden?: boolean | undefined;
+};
 
 const ownSchema = z.object({
 	rev: z.string(),
@@ -109,7 +116,13 @@ const entrySchema = z.object({
 });
 const changesSchema = z.object({
 	changes: z.array(
-		z.object({ version: z.number(), date: isoDate, by: z.string(), what: z.string() }),
+		z.object({
+			version: z.number(),
+			date: isoDate,
+			by: z.string(),
+			what: z.string(),
+			hidden: z.boolean().optional().catch(undefined),
+		}),
 	),
 });
 const step = stepDetailsSchema.shape;
@@ -239,6 +252,19 @@ export function withOwn(shared: Data, own: Own): WithOwn {
 	});
 	const recipes = [...recipeById.values()].filter(({ id }) => !hidden.has(id)).sort(byTitle);
 	return { data: { dictionary, recipes, recipeById }, marks, problems };
+}
+
+/** The recipes that were deleted and can be brought back, by title. */
+export function deletedRecipes(
+	{ recipeById }: Data,
+	marks: ReadonlyMap<string, Mark>,
+): { recipe: Recipe; mark: Mark }[] {
+	return [...marks]
+		.flatMap(([id, mark]) => {
+			const recipe = mark.kind === "hidden" && recipeById.get(id);
+			return recipe ? [{ recipe, mark }] : [];
+		})
+		.sort((a, b) => byTitle(a.recipe, b.recipe));
 }
 
 /** The first field that is wrong: enough to find it, without what was written there. */

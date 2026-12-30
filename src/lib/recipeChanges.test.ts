@@ -350,6 +350,22 @@ describe("hiding a recipe", () => {
 		expect(h.data().recipes.map(({ id }) => id)).toEqual(["dal", "pasta"]);
 	});
 
+	it("is brought back as it was, with a change made meanwhile", () => {
+		const h = household();
+		expect(h.ask({ do: "unhide", recipe: "pasta" }).save).toBeUndefined();
+		h.ask({ do: "hide", recipe: "pasta" });
+		h.change(1, { title: "Carbonara" });
+		expect(h.data().recipes.map(({ id }) => id)).toEqual(["dal"]);
+		h.ask({ do: "unhide", recipe: "pasta" });
+		expect(h.data().recipes.map(({ title }) => title)).toEqual(["Carbonara", "DAL"]);
+		expect(h.versions().map(({ what }) => what)).toEqual([
+			"Deleted",
+			"title PASTA → Carbonara",
+			"Brought back",
+		]);
+		expect(h.ask({ do: "unhide", recipe: "pesto" }).failed).toBe(true);
+	});
+
 	it("keeps the household's version", () => {
 		const h = household();
 		h.change(0, { title: "Carbonara" });

@@ -108,6 +108,8 @@ const OWN = JSON.stringify({
 				],
 			},
 		},
+		{ id: "lasagna", version: 1, hidden: true, by: "Ada", date: "2026-01-12", recipe: null },
+		{ id: "affogato", version: 1, hidden: true, by: "Zoe", date: "2026-01-04", recipe: null },
 	],
 	ingredients: {},
 });
@@ -134,6 +136,8 @@ const SCREENS = [
 	{ name: "recipe", hash: "#/recipe/carbonara" },
 	{ name: "recipe-own", hash: "#/recipe/carbonara", own: true },
 	{ name: "recipe-changes", hash: "#/recipe/carbonara", own: true, open: /^Your version/ },
+	{ name: "recipe-delete", hash: "#/recipe/carbonara", plan: true, own: true, open: /^Delete$/ },
+	{ name: "deleted", hash: "#/deleted", own: true },
 	{ name: "grocery", hash: "#/grocery", plan: true },
 	{ name: "grocery-meals", hash: "#/grocery", plan: true, open: /^resolved from/ },
 	{ name: "grocery-empty", hash: "#/grocery" },

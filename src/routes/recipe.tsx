@@ -18,6 +18,7 @@ import type { Step } from "../lib/steps";
 import { useApp } from "../state/app";
 import { wakeSound } from "../state/sound";
 import { DayPicker } from "../ui/DayPicker";
+import { RecipeDelete } from "../ui/RecipeDelete";
 import { RecipeMark } from "../ui/RecipeMark";
 import { Roll } from "../ui/Roll";
 import { imageCrop, imageTransition, imageUrl } from "../ui/recipeImage";
@@ -119,7 +120,10 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 
 	return (
 		<article className="pt-3 pb-24">
-			<BackButton />
+			<div className="flex justify-between gap-3">
+				<BackButton />
+				<RecipeDelete recipe={recipe} mark={mark} />
+			</div>
 			<div
 				className={`mt-4 border border-rule-soft bg-inset p-2 shadow-lift ${mark ? "pb-1" : "pb-4"}`}
 			>

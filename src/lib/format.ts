@@ -197,7 +197,7 @@ export function formatMark(mark: Mark, today: IsoDate): { title: string; detail:
 		version: "Your version",
 		original: "The original again",
 		unreadable: "The original: your version can’t be read",
-		hidden: "Hidden from your recipes",
+		hidden: "Deleted from your recipes",
 	}[mark.kind];
 	const did = mark.kind === "new" && mark.version === 1 ? "added" : "changed";
 	const detail = [
@@ -205,6 +205,11 @@ export function formatMark(mark: Mark, today: IsoDate): { title: string; detail:
 		mark.date && formatChangedOn(mark.date, today),
 	];
 	return { title, detail: detail.filter(Boolean).join(" · ") };
+}
+
+/** Who deleted a recipe and when: "Ada · Mon 28 Dec". */
+export function formatDeletedBy({ by, date }: Mark, today: IsoDate): string {
+	return [by, date && formatChangedOn(date, today)].filter(Boolean).join(" · ");
 }
 
 /** A plan day as a label: "Today", "Tomorrow", otherwise "Mon 27 Oct". */
