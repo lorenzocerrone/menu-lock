@@ -33,7 +33,14 @@ import { resolveUnit, toShopping } from "./units";
 /** A change to one ingredient of a planned recipe: the first field says which kind. */
 type WireChange =
 	| { skip: string }
-	| { swap: string; for: string; amount?: number; unit?: string; servings?: number }
+	| {
+			swap: string;
+			for: string;
+			amount?: number;
+			unit?: string;
+			servings?: number;
+			toTaste?: true;
+	  }
 	| { set: string; amount?: number; unit?: string; servings?: number }
 	| { add: string; amount?: number; unit?: string; servings?: number }
 	/** Freely typed, not in the dictionary: the name and the quantity as written. */
@@ -79,6 +86,7 @@ const wireChange = z.looseObject({
 	amount: z.number().positive().nullish().catch(undefined),
 	unit: z.string().nullish().catch(undefined),
 	servings: z.number().int().min(1).nullish().catch(undefined),
+	toTaste: z.literal(true).nullish().catch(undefined),
 });
 
 const wireExtra = z.looseObject({
@@ -124,7 +132,12 @@ function writeChange(change: MealChange): WireChange {
 		case "skip":
 			return { skip: change.key };
 		case "swap":
-			return { swap: change.key, for: change.for, ...quantity };
+			return {
+				swap: change.key,
+				for: change.for,
+				...quantity,
+				...(change.toTaste ? { toTaste: true } : {}),
+			};
 		case "set":
 			return { set: change.key, ...quantity };
 		case "add":
@@ -187,7 +200,16 @@ function readChange(raw: unknown, dictionary: Dictionary): MealChange | null {
 		return { kind: "swapFree", key: c.swap, name, quantity: text };
 	if (c.addName !== undefined)
 		return name ? { kind: "addFree", key: freeKey(name), name, quantity: text } : null;
-	if (c.swap) return known(c.for) ? { kind: "swap", key: c.swap, for: c.for, ...quantity } : null;
+	if (c.swap)
+		return known(c.for)
+			? {
+					kind: "swap",
+					key: c.swap,
+					for: c.for,
+					...quantity,
+					...(c.toTaste ? { toTaste: true } : {}),
+				}
+			: null;
 	if (c.set) return { kind: "set", key: c.set, ...quantity };
 	if (known(c.add)) return { kind: "add", key: c.add, ...quantity };
 	return null;

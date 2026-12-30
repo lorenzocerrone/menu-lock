@@ -135,6 +135,16 @@ describe("applyChanges", () => {
 		});
 	});
 
+	it("swaps one in to taste, also for one that had an amount (#52)", () => {
+		expect(brief({ kind: "swap", key: "scallion", for: "onion", toTaste: true })[0]).toEqual([
+			"onion",
+			null,
+			null,
+			null,
+			"swap",
+		]);
+	});
+
 	it("adds an ingredient after the recipe's own", () => {
 		const { lines } = apply({ kind: "add", key: "lemon", amount: 1 }, { kind: "add", key: "milk" });
 		expect(lines.slice(4).map((l) => [l.key, l.amount, l.perServing, l.change])).toEqual([

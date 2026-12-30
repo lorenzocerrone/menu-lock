@@ -361,3 +361,26 @@ test("an amount that doesn't add up is listed beside the total", async ({ page }
 	await expect(row(page, "Mozzarella")).toContainText("1");
 	await expect(row(page, "Mozzarella")).not.toContainText("250 g");
 });
+
+test("a swapped ingredient can be to taste, and stays so (#52)", async ({ page }) => {
+	await open(page, "/", { dates: { [iso(0)]: ["carbonara"] } });
+	const dialog = page.getByRole("dialog");
+	const onion = dialog
+		.getByRole("list", { name: "Ingredients of this meal" })
+		.getByRole("button", { name: /^Onion/ });
+	const meal = page.getByRole("button", { name: /^Spaghetti Carbonara/ }).first();
+	await meal.click();
+	await dialog.getByRole("button", { name: /^Guanciale/ }).click();
+	await dialog.getByLabel("Use instead").fill("onion");
+	await dialog.getByRole("button", { name: /^Onion/ }).click();
+	await expect(onion).toContainText("150 g"); // the recipe's
+	await onion.click();
+	await dialog.getByLabel("Amount").fill("");
+	await dialog.getByRole("button", { name: "Save" }).click();
+	await expect(onion).toContainText("to taste");
+
+	await page.goto("/#/grocery");
+	await page.reload();
+	await expect(row(page, "Onion")).toContainText("to taste");
+	await expect(row(page, "Onion")).not.toContainText("150 g");
+});

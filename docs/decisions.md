@@ -277,7 +277,8 @@ for into the edits the app makes (`changeMeal`, `resetChange`). Nothing is store
 - **The same call twice changes nothing**, and nor does an amount that is the same in another unit.
 - **Something that is in the meal already can't be swapped in or added**, as in the app: Claude is told
   to set how much there should be altogether.
-- **A swapped ingredient can't be "to taste"**: stored without an amount, it takes the recipe's.
+- **A swapped ingredient "to taste" is stored with `toTaste`** (issue #52, 2026-12-30): without an amount it takes
+  the recipe's. An app or server from before that leaves the word out and shows the recipe's amount, as it did.
 - **What isn't added up on the grocery list is named in the answer**, so a mistyped unit is seen.
 - **Asking first is only asked of Claude**, in the description, as with the other tools.
 

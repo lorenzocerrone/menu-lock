@@ -123,6 +123,20 @@ describe("changing one planned meal for an AI app", () => {
 		expect(change(added.plan, { do: "leave_out", ingredient: "Sumac" }).stored).toBeUndefined();
 	});
 
+	it("swaps one in to taste, or makes it so later (#52)", () => {
+		const swap = { do: "swap", ingredient: "guanciale", instead: "egg" } as const;
+		const stored = [{ kind: "swap", key: "guanciale", for: "egg", toTaste: true }];
+		const at = change(PLAN, { ...swap, quantity: "to taste" });
+		expect(at.stored).toEqual(stored);
+		expect(at.text).toContain("Egg to taste");
+		expect(change(at.plan, { ...swap, quantity: "to taste" }).edits).toBe(0);
+		const first = change(PLAN, { ...swap, quantity: "2" });
+		const set = { do: "set", ingredient: "egg", quantity: "to taste" } as const;
+		expect(change(first.plan, set).stored).toEqual(stored);
+		// And an amount again.
+		expect(change(at.plan, { ...set, quantity: "3" }).stored?.[0]).not.toHaveProperty("toTaste");
+	});
+
 	it("changes nothing when one can't be done, and says what the meal has", () => {
 		const { edits, failed, text } = change(
 			PLAN,
@@ -131,14 +145,12 @@ describe("changing one planned meal for an AI app", () => {
 			{ do: "add", ingredient: "salt", quantity: "3 g" },
 			{ do: "swap", ingredient: "guanciale", instead: "salt" },
 			{ do: "set", ingredient: "guanciale", quantity: "a bit" },
-			{ do: "swap", ingredient: "guanciale", instead: "egg", quantity: "to taste" },
 		);
 		expect([edits, failed]).toEqual([0, true]);
 		expect(text).toContain('"chicken" is not in this meal');
 		expect(text).toContain("Salt is in this meal already");
 		expect(text).toContain("leave out Guanciale, and set how much");
 		expect(text).toContain('"a bit" is not an amount');
-		expect(text).toContain("Egg replaces another ingredient, so it needs an amount");
 		expect(text).toMatch(/This meal has: Onion 1, Guanciale 100 g, Salt to taste\.$/);
 	});
 

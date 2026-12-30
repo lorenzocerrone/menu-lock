@@ -108,7 +108,15 @@ const item = z.discriminatedUnion("kind", [
 ]);
 export const changeSchema = z.discriminatedUnion("kind", [
 	z.object({ kind: z.literal("skip"), key }),
-	z.object({ kind: z.literal("swap"), key, for: key, amount, unit, servings: amountServings }),
+	z.object({
+		kind: z.literal("swap"),
+		key,
+		for: key,
+		amount,
+		unit,
+		servings: amountServings,
+		toTaste: z.literal(true).exactOptional(),
+	}),
 	z.object({ kind: z.literal("set"), key, amount, unit, servings: amountServings }),
 	z.object({ kind: z.literal("add"), key, amount, unit, servings: amountServings }),
 	z.object({ kind: z.literal("swapFree"), key, name: text, quantity }),
