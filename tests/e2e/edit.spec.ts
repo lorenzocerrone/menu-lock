@@ -36,7 +36,7 @@ test("the ingredients of a recipe are changed in its form", async ({ page }) => 
 	// A new ingredient goes straight to its amount; one that doesn't exist is said.
 	await page.getByRole("button", { name: "+ Ingredient" }).click();
 	await sheet.getByLabel("Add an ingredient").fill("xyzzy");
-	await expect(sheet).toContainText("Not in the ingredient list");
+	await expect(sheet.getByRole("button", { name: "New: “Xyzzy”" })).toBeVisible();
 	await sheet.getByLabel("Add an ingredient").fill("garlic");
 	await sheet
 		.getByRole("button", { name: /^Garlic/ })
@@ -100,4 +100,56 @@ test("the steps and tags too, and what was typed is kept until it can be saved",
 	await expect(page.getByRole("heading", { name: "Spaghetti Carbonara" })).toBeVisible();
 	await page.getByRole("link", { name: "Edit", exact: true }).click();
 	await expect(page.getByLabel("Title")).toHaveValue("Spaghetti Carbonara");
+});
+
+test("a new recipe starts empty, takes an ingredient that isn't there yet, and is kept", async ({
+	page,
+}) => {
+	await open(page, "/recipes");
+	await page.getByRole("link", { name: "+ New recipe" }).click();
+	const status = page.getByRole("article").getByRole("status");
+	const sheet = page.getByRole("dialog");
+	const ingredients = page.getByRole("list", { name: "Ingredients" });
+	await expect(status).toContainText("The recipe needs a title");
+	await page.getByLabel("Title").fill("hummus");
+	await expect(status).toContainText("There is already a recipe with this title");
+	await page.getByLabel("Title").fill("Nduja Toast");
+	await page.getByLabel("Whose recipe").fill("Ada");
+
+	await page.getByRole("button", { name: "+ Ingredient" }).click();
+	await sheet.getByLabel("Add an ingredient").fill("nduja");
+	await sheet.getByRole("button", { name: "New: “Nduja”" }).click();
+	await sheet.getByRole("button", { name: "Add Nduja" }).click();
+	await expect(sheet.getByRole("alert")).toHaveText("Say how it is bought.");
+	await sheet.getByRole("button", { name: "grams" }).click();
+	await sheet.getByRole("button", { name: "Pantry" }).click();
+	await expect(sheet.getByLabel("Made from meat or fish")).toBeVisible();
+	await sheet.getByRole("button", { name: "Meat", exact: true }).click();
+	await expect(sheet.getByLabel("Made from meat or fish")).toHaveCount(0);
+	await sheet.getByRole("button", { name: "Add Nduja" }).click();
+	await expect(sheet.getByRole("heading", { name: "Nduja" })).toBeVisible();
+	await sheet.getByLabel("How much, for 4").fill("80");
+
+	// Until the recipe is saved, what it is can be changed.
+	await sheet.getByRole("button", { name: /^New: change/ }).click();
+	await sheet.getByLabel("Name").fill("Hot nduja");
+	await sheet.getByRole("button", { name: "Done" }).click();
+	await expect(sheet.getByRole("heading", { name: "Hot nduja" })).toBeVisible();
+	await sheet.getByRole("button", { name: "Done" }).click();
+	await expect(ingredients).toContainText("Hot nduja80 g");
+
+	await expect(status).toHaveText("The recipe needs a step");
+	await page.getByRole("button", { name: "+ Step" }).click();
+	await sheet.getByLabel("What to do").fill("Spread it.");
+	await sheet.getByRole("button", { name: "Hot nduja" }).click();
+	await sheet.getByRole("button", { name: "Done" }).click();
+	await expect(status).toContainText("Saving needs a connection");
+
+	await page.reload();
+	await expect(page.getByText("With what you typed before")).toBeVisible();
+	await expect(ingredients).toContainText("Hot nduja80 g");
+	await page.getByRole("button", { name: "Cancel" }).click();
+	await sheet.getByRole("button", { name: "Throw away" }).click();
+	await page.getByRole("link", { name: "+ New recipe" }).click();
+	await expect(page.getByLabel("Title")).toHaveValue("");
 });

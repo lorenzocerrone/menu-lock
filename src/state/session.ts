@@ -23,8 +23,10 @@ type Session = {
 	refused: string | null;
 	/** Why nobody gets anything now, in the same way. */
 	stopped: string | null;
+	/** Who is signed in, by first name; `null` when nobody said. */
+	name: string | null;
 };
-const FINE: Session = { signedOut: false, refused: null, stopped: null };
+const FINE: Session = { signedOut: false, refused: null, stopped: null, name: null };
 
 /** How things stand, or `null` when there is no telling (offline). */
 export async function askSession(fetcher: typeof fetch): Promise<Session | null> {
@@ -42,7 +44,8 @@ export async function askSession(fetcher: typeof fetch): Promise<Session | null>
 		const said = await response.json().catch(() => null);
 		const words = (value: unknown) => (typeof value === "string" ? value : null);
 		if (response.status === 403) return { ...FINE, refused: words(said?.refused) };
-		return { ...FINE, stopped: response.ok ? words(said?.stopped) : null };
+		if (!response.ok) return FINE;
+		return { ...FINE, stopped: words(said?.stopped), name: words(said?.name) };
 	} catch {
 		return null;
 	}
@@ -58,7 +61,7 @@ export async function checkSession(): Promise<void> {
 
 /** The server let this phone in. */
 export function letIn(): void {
-	session.setState(FINE);
+	session.setState(({ name }) => ({ ...FINE, name }));
 }
 
 /** Check now, and whenever the app is looked at again or is back online. */
@@ -68,6 +71,11 @@ export function startSessionCheck(): void {
 	document.addEventListener("visibilitychange", () => {
 		if (document.visibilityState === "visible") void checkSession();
 	});
+}
+
+/** Who is signed in, or `null` when that isn't known. */
+export function useName(): string | null {
+	return useStore(session, (s) => s.name);
 }
 
 export function useSignedOut(): boolean {

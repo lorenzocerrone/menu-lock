@@ -1,15 +1,30 @@
 /**
- * The form that edits a recipe (docs/ROADMAP.md, step R): the recipe as it is while someone types.
+ * The form that edits a recipe, or makes one (docs/ROADMAP.md, step R): the recipe as it is while someone types.
  * Every field is text and may be wrong for now; `readForm` makes the recipe of it, or says what is
  * wrong. What isn't shown in the form, or was left alone, comes back exactly as it was.
  */
 import { z } from "zod";
 import { carryOver } from "./changes";
-import { type Dictionary, makeLine, resolveRecipe } from "./data";
+import {
+	buildDictionary,
+	type Dictionary,
+	lookup,
+	makeLine,
+	plainText,
+	resolveRecipe,
+} from "./data";
 import { parseNumber } from "./extras";
 import { formatAmountInput, formatLineAmount } from "./format";
+import { capitalize } from "./grocery";
 import { MAX_SERVINGS } from "./planCodec";
-import { compareRecipes, MAX_RECIPE, type WrittenRecipe } from "./recipeChanges";
+import {
+	compareRecipes,
+	MAX_RECIPE,
+	type NewIngredient,
+	newIngredientSchema,
+	sameEntry,
+	type WrittenRecipe,
+} from "./recipeChanges";
 import {
 	type RawRecipe,
 	type RawRecipeLine,
@@ -68,12 +83,18 @@ const formSchema = z.object({
 	tags: z.array(z.string()),
 	lines: z.array(lineSchema),
 	steps: z.array(stepSchema),
+	/** Ingredients that aren't there yet, saved with the recipe if it uses them. Older drafts have none. */
+	made: z.array(newIngredientSchema).default([]),
 });
 export type RecipeForm = z.infer<typeof formSchema>;
 
-/** A form being filled in, as the phone keeps it: also what it was made from. */
-export type Draft = { version: number; base: RawRecipe; form: RecipeForm };
-const draftSchema = z.object({ version: z.number(), base: recipeSchema, form: formSchema });
+/** A form being filled in, as the phone keeps it: also what it was made from; `null`: a new recipe. */
+export type Draft = { version: number; base: RawRecipe | null; form: RecipeForm };
+const draftSchema = z.object({
+	version: z.number(),
+	base: recipeSchema.nullable(),
+	form: formSchema,
+});
 
 /** A draft as it was kept; `null` when it is none, or from another version of the form. */
 export function readDraft(value: unknown): Draft | null {
@@ -112,8 +133,27 @@ export function startForm(recipe: RawRecipe): RecipeForm {
 				kept: { ...kept, ...(time?.timer === undefined ? {} : { timer: time.timer }) },
 			};
 		}),
+		made: [],
 	};
 }
+
+/** For a recipe that isn't there yet, by whoever is typing. */
+export const emptyForm = (author: string): RecipeForm => ({
+	title: "",
+	description: "",
+	servings: "4",
+	prepTime: "",
+	cookTime: "",
+	cuisine: "",
+	author,
+	tags: [],
+	lines: [],
+	steps: [],
+	made: [],
+});
+/** Nothing was put in it, but maybe a name. */
+export const isEmptyForm = (form: RecipeForm) =>
+	JSON.stringify(form) === JSON.stringify(emptyForm(form.author));
 
 export const EMPTY_STEP: FormStep = {
 	text: "",
@@ -126,18 +166,34 @@ export const EMPTY_STEP: FormStep = {
 /** Nothing was ever put in it. */
 export const isEmptyStep = (step: FormStep) => JSON.stringify(step) === JSON.stringify(EMPTY_STEP);
 
-/** What is wrong, and with which field: its name, "line 2" or "step 3", from 0. */
-export type Problem = { at: string; text: string };
+/**
+ * What is wrong, and with which field: its name, "line 2" or "step 3", from 0. `missing`: it isn't
+ * there yet, which is no mistake in a new recipe.
+ */
+export type Problem = { at: string; text: string; missing?: true };
 
 const nameOf = (dictionary: Dictionary, key: string) => dictionary.entries.get(key)?.name ?? key;
 
-/** The recipe a form makes; only to be saved when there are no `problems`. */
+/** The dictionary with a form's new ingredients: what the form's screens read. */
+export function withMade(dictionary: Dictionary, { made }: Pick<RecipeForm, "made">): Dictionary {
+	if (made.length === 0) return dictionary;
+	const added = made.map(({ key, ...entry }) => [key, entry] as const);
+	return buildDictionary(Object.fromEntries([...dictionary.entries, ...added]));
+}
+
+/**
+ * The recipe a form makes, with the new ingredients it uses; only to be saved when there are no
+ * `problems`. `known`: the dictionary as it is, without them.
+ */
 export function readForm(
 	form: RecipeForm,
 	id: string,
-	dictionary: Dictionary,
-): { recipe: WrittenRecipe; problems: Problem[] } {
+	known: Dictionary,
+): { recipe: WrittenRecipe; ingredients: NewIngredient[]; problems: Problem[] } {
+	const dictionary = withMade(known, form);
 	const problems: Problem[] = [];
+	const missing = (at: string, what: string) =>
+		void problems.push({ at, text: what, missing: true });
 	const wrong = (at: string, what: string) => void problems.push({ at, text: what });
 	const whole = (at: string, value: string, what: string) => {
 		const typed = value.trim();
@@ -148,22 +204,27 @@ export function readForm(
 	};
 
 	const title = form.title.trim();
-	if (!title) wrong("title", "The recipe needs a title");
+	if (!title) missing("title", "The recipe needs a title");
 	const servings = /^\d{1,5}$/.test(form.servings.trim()) ? Number(form.servings) : 0;
 	if (servings < 1 || servings > MAX_SERVINGS)
 		wrong("servings", `Serves: a number from 1 to ${MAX_SERVINGS}`);
 	const prep = whole("prepTime", form.prepTime, "Prep");
 	const cook = whole("cookTime", form.cookTime, "Cook");
 	const author = form.author.trim();
-	if (!author) wrong("author", "Say whose recipe it is");
+	if (!author) missing("author", "Say whose recipe it is");
 	const description = form.description.trim();
 	const cuisine = form.cuisine.trim();
 
-	if (form.lines.length === 0) wrong("lines", "The recipe needs an ingredient");
+	if (form.lines.length === 0) missing("lines", "The recipe needs an ingredient");
 	const ingredients = form.lines.map((line, i): RawRecipeLine => {
 		const name = nameOf(dictionary, line.key);
 		if (!dictionary.entries.has(line.key))
 			wrong(`line ${i}`, `${name}: no longer among the ingredients`);
+		// Someone else added it since: two of them would split the grocery list.
+		const made = form.made.find(({ key }) => key === line.key);
+		const there = made && (known.entries.get(made.key) ?? lookup(known, made.name)?.ingredient);
+		if (made && there && !sameEntry(there, made))
+			wrong(`line ${i}`, `${name}: it is in the list by now. Use that one instead`);
 		const amount = amountOf(line);
 		if (amount === null) wrong(`line ${i}`, `${name}: the amount is a number, or nothing`);
 		const unit = line.unit.trim();
@@ -177,7 +238,7 @@ export function readForm(
 		};
 	});
 
-	if (form.steps.length === 0) wrong("steps", "The recipe needs a step");
+	if (form.steps.length === 0) missing("steps", "The recipe needs a step");
 	const steps = form.steps.map((step, i) => {
 		const read = readStep(step);
 		if (read.problem) wrong(`step ${i}`, `Step ${i + 1}: ${read.problem}`);
@@ -197,8 +258,10 @@ export function readForm(
 		ingredients,
 		steps,
 	};
-	if (JSON.stringify(recipe).length > MAX_RECIPE - 100) wrong("", "The recipe is too long");
-	return { recipe, problems };
+	const ingredientsMade = form.made.filter(({ key }) => isThere(form.lines, key));
+	if (JSON.stringify([recipe, ingredientsMade]).length > MAX_RECIPE - 100)
+		wrong("", "The recipe is too long");
+	return { recipe, ingredients: ingredientsMade, problems };
 }
 
 /** `undefined`: to taste. `null`: not a number. */
@@ -293,6 +356,81 @@ const defaultUnit = (key: string, dictionary: Dictionary) => {
 	const entry = dictionary.entries.get(key);
 	return (entry?.unit === "pcs" ? entry.count?.label : entry?.unit) ?? "pcs";
 };
+
+/** What is typed about an ingredient that isn't there yet. */
+export type TypedIngredient = {
+	name: string;
+	unit: NewIngredient["unit"] | null;
+	aisle: NewIngredient["aisle"] | null;
+	/** What one piece weighs, or holds. */
+	perPiece: string;
+	/** Gelatin: from an animal, in an aisle that doesn't say so. */
+	animal: boolean;
+};
+
+export function typedFrom(made: NewIngredient): TypedIngredient {
+	const { name, unit, aisle, count, vegetarian } = made;
+	const perPiece = formatAmountInput(count?.per_piece ?? null);
+	return { name, unit, aisle, perPiece, animal: vegetarian === false };
+}
+
+/** Aisles that say by themselves that a recipe isn't vegetarian. */
+export const saysAnimal = (aisle: string | null) => aisle === "Meat" || aisle === "Fish";
+
+/**
+ * The new ingredient, or what is still wrong with it. `dictionary`: with the form's own. `key`: the
+ * one it has, when it is being changed.
+ */
+export function makeIngredient(
+	typed: TypedIngredient,
+	dictionary: Dictionary,
+	key?: string,
+): { made: NewIngredient } | { problem: string } {
+	const name = capitalize(typed.name.trim().replace(/\s+/g, " "));
+	if (!name) return { problem: "Give it a name." };
+	const there = lookup(dictionary, name);
+	if (there && there.key !== key)
+		return { problem: `${there.ingredient.name} is already in the list.` };
+	if (!typed.unit) return { problem: "Say how it is bought." };
+	if (!typed.aisle) return { problem: "Choose its aisle." };
+	const weight = typed.perPiece.trim();
+	const perPiece = weight ? parseNumber(weight) : undefined;
+	if (perPiece === null) return { problem: "What one piece weighs is a number, or nothing." };
+	return {
+		made: {
+			key: key ?? keyFor(name, dictionary),
+			name,
+			unit: typed.unit,
+			aisle: typed.aisle,
+			...(typed.animal && !saysAnimal(typed.aisle) ? { vegetarian: false as const } : {}),
+			...(perPiece ? { count: { per_piece: perPiece } } : {}),
+		},
+	};
+}
+
+/** What the recipe calls it until it is saved, when it gets a key of its own. */
+function keyFor(name: string, { entries }: Dictionary): string {
+	const slug = (plainText(name).match(/[a-z0-9]+/g) ?? ["ingredient"]).join("_");
+	const short = slug.slice(0, 30).replace(/_$/, "");
+	for (let n = 1; ; n++) {
+		const key = n === 1 ? short : `${short}_${n}`;
+		if (!entries.has(key)) return key;
+	}
+}
+
+/** The form knowing that new ingredient, in place of what it was before. */
+export function putMade(form: RecipeForm, one: NewIngredient, known: Dictionary): RecipeForm {
+	const before = withMade(known, form);
+	const made = [...form.made.filter(({ key }) => key !== one.key), one];
+	const now = withMade(known, { made });
+	// Without an amount its unit is only the usual one.
+	const lines = form.lines.map((line) =>
+		line.key === one.key && !line.amount.trim() && line.unit === defaultUnit(line.key, before)
+			? { ...line, unit: defaultUnit(line.key, now) }
+			: line,
+	);
+	return { ...form, lines, made };
+}
 
 /** Without that ingredient. The steps let go of it too, unless it is there a second time. */
 export function removeLine(form: RecipeForm, at: number): RecipeForm {

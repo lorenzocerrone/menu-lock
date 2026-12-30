@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { DATA } from "../dataset";
+import { buildDictionary } from "./data";
 import { fixtureData, recipeFile } from "./fixtures";
-import { toWritten, writtenSchema } from "./recipeChanges";
+import { newIngredientSchema, toWritten, writtenSchema } from "./recipeChanges";
 import {
 	addLine,
 	changesBetween,
 	EMPTY_STEP,
+	emptyForm,
 	flipUse,
 	formatFormLine,
+	isEmptyForm,
 	isEmptyStep,
+	makeIngredient,
 	move,
+	putMade,
 	type RecipeForm,
 	readDraft,
 	readForm,
@@ -18,7 +23,9 @@ import {
 	startForm,
 	stepsUsing,
 	swapLine,
+	typedFrom,
 	unitsFor,
+	withMade,
 } from "./recipeForm";
 import type { RawRecipe } from "./schema";
 
@@ -213,4 +220,114 @@ it("a draft is read as it was kept, or not at all", () => {
 	expect(readDraft(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
 	expect(readDraft(null)).toBeNull();
 	expect(readDraft({ ...draft, form: { title: "x" } })).toBeNull();
+});
+
+describe("a new recipe", () => {
+	it("starts empty, and what isn't there yet is no mistake", () => {
+		const empty = emptyForm("Ada");
+		expect(isEmptyForm(empty)).toBe(true);
+		expect(isEmptyForm({ ...empty, title: "x" })).toBe(false);
+		const { problems } = readForm(empty, "new", dictionary);
+		expect(problems.map(({ at, missing }) => [at, missing])).toEqual([
+			["title", true],
+			["lines", true],
+			["steps", true],
+		]);
+		const filled = {
+			...addLine({ ...empty, title: "Toast" }, "bread", dictionary),
+			steps: [{ ...EMPTY_STEP, text: "Toast it." }],
+		};
+		expect(readForm(filled, "new", dictionary)).toEqual({
+			problems: [],
+			ingredients: [],
+			recipe: {
+				id: "new",
+				title: "Toast",
+				author: "Ada",
+				servings: 4,
+				ingredients: [{ ingredient: "bread" }],
+				steps: ["Toast it."],
+			},
+		});
+	});
+});
+
+describe("an ingredient that isn't there yet", () => {
+	const typed = { name: " nduja ", unit: "g", aisle: "Meat", perPiece: "", animal: false } as const;
+	const make = (more: object, key?: string) =>
+		makeIngredient({ ...typed, ...more }, dictionary, key);
+	const nduja = { key: "nduja", name: "Nduja", unit: "g", aisle: "Meat" } as const;
+
+	it("is made of what is typed, or says what is wrong", () => {
+		expect(make({})).toEqual({ made: nduja });
+		expect(make({ perPiece: "2,5" })).toEqual({ made: { ...nduja, count: { per_piece: 2.5 } } });
+		// Meat says so by itself; gelatin has to be told.
+		expect(make({ animal: true })).toEqual({ made: nduja });
+		expect(make({ animal: true, aisle: "Pantry" })).toHaveProperty("made.vegetarian", false);
+		expect(make({ name: " " })).toEqual({ problem: "Give it a name." });
+		expect(make({ name: "eggs" })).toEqual({ problem: "Egg is already in the list." });
+		expect(make({ unit: null })).toHaveProperty("problem");
+		expect(make({ aisle: null })).toHaveProperty("problem");
+		expect(make({ perPiece: "big" })).toHaveProperty("problem");
+		expect(typedFrom({ ...nduja, count: { per_piece: 2.5 } })).toEqual({
+			...typed,
+			name: "Nduja",
+			perPiece: "2.5",
+		});
+	});
+
+	it("has a key the server takes, whatever it is called", () => {
+		for (const name of ["Crème fraîche", "味噌", "Egg-white powder", "x ".repeat(60)]) {
+			const made = make({ name });
+			expect(newIngredientSchema.safeParse("made" in made && made.made).success, name).toBe(true);
+		}
+		const first = make({ name: "味噌" });
+		if (!("made" in first)) throw new Error("not made");
+		const now = withMade(dictionary, { made: [first.made] });
+		const second = makeIngredient({ ...typed, name: "豆腐" }, now);
+		expect(first.made.key).toBe("ingredient");
+		expect(second).toHaveProperty("made.key", "ingredient_2");
+	});
+
+	it("goes with the recipe that uses it, and can still be changed", () => {
+		const known = putMade(form, nduja, dictionary);
+		expect(readForm(known, "pasta", dictionary).ingredients).toEqual([]); // nothing uses it yet
+		const all = withMade(dictionary, known);
+		const swapped = swapLine(known, 0, "nduja", all);
+		const made = readForm(swapped, "pasta", dictionary);
+		expect(made.problems).toEqual([]);
+		expect(made.ingredients).toEqual([nduja]);
+		expect(changesBetween(base, made.recipe, all)[0]).toContain("added Nduja");
+
+		// Bought by the piece after all: the unit follows only where no amount was given.
+		const toTaste = addLine(known, "nduja", all);
+		const pieces = { ...nduja, unit: "pcs" } as const;
+		expect(putMade(toTaste, pieces, dictionary).lines.at(-1)?.unit).toBe("pcs");
+		expect(putMade(swapped, pieces, dictionary).lines[0]).toEqual(swapped.lines[0]);
+		expect(putMade(toTaste, pieces, dictionary).made).toEqual([pieces]);
+	});
+
+	it("is no longer new when someone else added it meanwhile", () => {
+		const uses = addLine(
+			putMade(form, nduja, dictionary),
+			"nduja",
+			withMade(dictionary, { made: [nduja] }),
+		);
+		const { key: _, ...entry } = nduja;
+		const later = (more: object) =>
+			buildDictionary({
+				...Object.fromEntries(dictionary.entries),
+				"nduja-k3f9": { ...entry, ...more },
+			});
+		const at = (now: typeof dictionary) =>
+			readForm(uses, "pasta", now).problems.map((problem) => problem.at);
+		expect(at(later({}))).toEqual([]); // the same one: the server uses it
+		expect(at(later({ unit: "pcs" }))).toEqual(["line 4"]);
+	});
+});
+
+it("a draft from before there were new ingredients is still read", () => {
+	const { made: _, ...older } = form;
+	expect(readDraft({ version: 1, base, form: older })?.form).toEqual(form);
+	expect(readDraft({ version: 0, base: null, form: emptyForm("") })?.base).toBeNull();
 });

@@ -31,11 +31,9 @@ export async function changeRecipe(wish: AppWish | readonly AppWish[]): Promise<
 	return false;
 }
 
-/** Saves an edited recipe for everyone. `refused`: it isn't what the change was made from any more. */
-export async function saveRecipe(
-	change: Omit<AppChange, "do">,
-): Promise<"saved" | "refused" | "unreachable"> {
-	const how = await post("recipe", { do: "change", ...change } satisfies AppChange, fetch);
+/** Saves a recipe that was edited, or a new one. `refused`: something it was made from is no longer so. */
+export async function saveRecipe(change: AppChange): Promise<"saved" | "refused" | "unreachable"> {
+	const how = await post("recipe", change, fetch);
 	if (how === "unreachable") void checkSession();
 	return how;
 }

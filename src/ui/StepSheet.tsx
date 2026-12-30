@@ -1,6 +1,6 @@
+import type { Dictionary } from "../lib/data";
 import { formatKeptDetails, formatStepNumber, formatUse } from "../lib/format";
 import { type FormStep, flipUse, type RecipeForm, readStep } from "../lib/recipeForm";
-import { useApp } from "../state/app";
 import { Chip } from "./Chip";
 import { Field, TextArea, YesNo } from "./Field";
 import { Sheet } from "./Sheet";
@@ -12,11 +12,13 @@ type Props = {
 	onChange: (form: RecipeForm) => void;
 	/** Which step; `null`: closed. */
 	at: number | null;
+	/** With the form's new ingredients. */
+	dictionary: Dictionary;
 	onClose: () => void;
 };
 
 /** One step of a recipe being edited. What is typed goes into the form at once. */
-export function StepSheet({ form, onChange, at, onClose }: Props) {
+export function StepSheet({ form, onChange, at, dictionary, onClose }: Props) {
 	const shown = useLast(at);
 	const step = shown === null ? undefined : form.steps[shown];
 	return (
@@ -45,6 +47,7 @@ export function StepSheet({ form, onChange, at, onClose }: Props) {
 			{step && shown !== null ? (
 				<StepFields
 					step={step}
+					dictionary={dictionary}
 					keys={[...new Set(form.lines.map(({ key }) => key))]}
 					onChange={(next) => onChange({ ...form, steps: form.steps.with(shown, next) })}
 				/>
@@ -57,11 +60,11 @@ type FieldsProps = {
 	step: FormStep;
 	/** The recipe's ingredients. */
 	keys: readonly string[];
+	dictionary: Dictionary;
 	onChange: (step: FormStep) => void;
 };
 
-function StepFields({ step, keys, onChange }: FieldsProps) {
-	const dictionary = useApp((s) => s.data.dictionary);
+function StepFields({ step, keys, dictionary, onChange }: FieldsProps) {
 	const set = (more: Partial<FormStep>) => onChange({ ...step, ...more });
 	const { problem } = readStep(step);
 	const kept = formatKeptDetails(step.kept);
@@ -99,7 +102,9 @@ function StepFields({ step, keys, onChange }: FieldsProps) {
 					/>
 				</div>
 			) : null}
-			<p className="mt-4 mb-1 font-mono text-muted text-xs">Ingredients used</p>
+			<p className="mt-4 mb-1 font-mono text-muted text-xs">
+				{keys.length > 0 ? "Ingredients used" : "Ingredients used: add them to the recipe first."}
+			</p>
 			<div className="flex flex-wrap gap-2">
 				{keys.map((key) => {
 					const name = dictionary.entries.get(key)?.name ?? key;

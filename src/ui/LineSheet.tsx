@@ -1,17 +1,22 @@
 import { useState } from "react";
+import type { Dictionary } from "../lib/data";
 import { formatSteps } from "../lib/format";
+import type { NewIngredient as Made } from "../lib/recipeChanges";
 import {
 	addLine,
 	type FormLine,
+	putMade,
 	type RecipeForm,
 	removeLine,
 	stepsUsing,
 	swapLine,
 	unitsFor,
+	withMade,
 } from "../lib/recipeForm";
 import { useApp } from "../state/app";
 import { Field, YesNo } from "./Field";
 import { IngredientSearch } from "./IngredientSearch";
+import { NewIngredient } from "./NewIngredient";
 import { Sheet } from "./Sheet";
 import { buttonPaper, buttonPrimary, rowButton } from "./styles";
 import { useLast } from "./useLast";
@@ -24,78 +29,118 @@ type Props = {
 	onAt: (at: number | null) => void;
 	/** Its amount can't be read. */
 	wrong: boolean;
+	/** With the form's new ingredients. */
+	dictionary: Dictionary;
 };
 
-const NONE: ReadonlySet<string> = new Set();
+/** Beside the ingredient itself: looking for another one, or making one that isn't there yet. */
+type View = "line" | "search" | { make: string | Made };
 
 /** One ingredient of a recipe being edited. What is typed goes into the form at once. */
-export function LineSheet({ form, onChange, at, onAt, wrong }: Props) {
-	const dictionary = useApp((s) => s.data.dictionary);
+export function LineSheet({ form, onChange, at, onAt, wrong, dictionary }: Props) {
+	const known = useApp((s) => s.data.dictionary);
 	const shown = useLast(at);
+	const [chosen, setView] = useState<View>("line");
 	const line = typeof shown === "number" ? form.lines[shown] : undefined;
+	const view = chosen === "line" && !line ? "search" : chosen;
 	const name = line && (dictionary.entries.get(line.key)?.name ?? line.key);
+	const go = (next: number | null) => {
+		setView("line");
+		onAt(next);
+	};
+	/** In place of the ingredient that is open, or as one more. */
+	const use = (key: string, now = form, all = dictionary) => {
+		if (typeof shown === "number") {
+			onChange(swapLine(now, shown, key, all));
+			setView("line");
+		} else {
+			onChange(addLine(now, key, all));
+			go(form.lines.length); // straight to its amount
+		}
+	};
+	const made = form.made.find(({ key }) => key === line?.key);
+	const title =
+		typeof view === "object"
+			? "New ingredient"
+			: view === "line"
+				? name
+				: line
+					? `Instead of ${name}`
+					: "Add an ingredient";
 	return (
 		<Sheet
 			open={at === "new" || (at !== null && !!line)}
-			onClose={() => onAt(null)}
-			title={name ?? "Add an ingredient"}
+			onClose={() => go(null)}
+			title={title ?? ""}
 			footer={
-				line ? (
-					<button type="button" onClick={() => onAt(null)} className={`${buttonPrimary} flex-1`}>
+				view === "line" ? (
+					<button type="button" onClick={() => go(null)} className={`${buttonPrimary} flex-1`}>
 						Done
 					</button>
 				) : undefined
 			}
 		>
-			{line && typeof shown === "number" ? (
+			{typeof view === "object" ? (
+				<NewIngredient
+					from={view.make}
+					dictionary={dictionary}
+					onMade={(one) => {
+						const now = putMade(form, one, known);
+						if (typeof view.make === "string") use(one.key, now, withMade(known, now));
+						else {
+							onChange(now);
+							setView("line");
+						}
+					}}
+					onPick={(key) => use(key)}
+					onBack={() => setView(typeof view.make === "string" ? "search" : "line")}
+				/>
+			) : view === "line" && line && typeof shown === "number" ? (
 				<LineFields
-					key={`${shown}:${line.key}`}
+					// Its units are those of the ingredient, which may be changed here.
+					key={`${shown}:${line.key}:${JSON.stringify(made)}`}
 					at={shown}
-					{...{ form, onChange, line, wrong }}
-					onRemoved={() => onAt(null)}
+					{...{ form, onChange, line, wrong, dictionary }}
+					onSwap={() => setView("search")}
+					onMade={made && (() => setView({ make: made }))}
+					onRemoved={() => go(null)}
 				/>
 			) : (
-				<IngredientSearch
-					label="Add an ingredient"
-					exclude={NONE}
-					taken=""
-					autoFocus
-					onPick={(key) => {
-						onChange(addLine(form, key, dictionary));
-						onAt(form.lines.length); // straight to its amount
-					}}
-				/>
+				<>
+					{line ? (
+						<button type="button" onClick={() => setView("line")} className={`${buttonPaper} mb-4`}>
+							‹ Back
+						</button>
+					) : null}
+					<IngredientSearch
+						label={line ? "Use instead" : "Add an ingredient"}
+						exclude={line ? new Set(form.lines.map(({ key }) => key)) : NONE}
+						taken="in this recipe"
+						dictionary={dictionary}
+						autoFocus
+						onPick={(key) => use(key)}
+						onNew={(typed) => setView({ make: typed })}
+					/>
+				</>
 			)}
 		</Sheet>
 	);
 }
+const NONE: ReadonlySet<string> = new Set();
 
-type FieldsProps = Pick<Props, "form" | "onChange" | "wrong"> & {
+type FieldsProps = Pick<Props, "form" | "onChange" | "wrong" | "dictionary"> & {
 	at: number;
 	line: FormLine;
+	onSwap: () => void;
+	/** Changes what it is: only for one that isn't saved yet. */
+	onMade: (() => void) | undefined;
 	onRemoved: () => void;
 };
 
-function LineFields({ form, onChange, at, line, wrong, onRemoved }: FieldsProps) {
-	const dictionary = useApp((s) => s.data.dictionary);
-	const [swapping, setSwapping] = useState(false);
+function LineFields(props: FieldsProps) {
+	const { form, onChange, at, line, wrong, dictionary, onSwap, onMade, onRemoved } = props;
 	const set = (more: Partial<FormLine>) =>
 		onChange({ ...form, lines: form.lines.with(at, { ...line, ...more }) });
-	if (swapping)
-		return (
-			<>
-				<button type="button" onClick={() => setSwapping(false)} className={`${buttonPaper} mb-4`}>
-					‹ Back
-				</button>
-				<IngredientSearch
-					label="Use instead"
-					exclude={new Set(form.lines.map(({ key }) => key))}
-					taken="in this recipe"
-					autoFocus
-					onPick={(key) => onChange(swapLine(form, at, key, dictionary))}
-				/>
-			</>
-		);
 	// There a second time: the steps keep the other one.
 	const twice = form.lines.filter(({ key }) => key === line.key).length > 1;
 	const steps = twice ? "" : formatSteps(stepsUsing(form, line.key));
@@ -111,7 +156,7 @@ function LineFields({ form, onChange, at, line, wrong, onRemoved }: FieldsProps)
 					placeholder="to taste"
 					className="flex-1"
 				/>
-				<UnitField line={line} onChange={(unit) => set({ unit })} />
+				<UnitField line={line} dictionary={dictionary} onChange={(unit) => set({ unit })} />
 			</div>
 			<p className="mt-1 font-mono text-muted text-xs">
 				{wrong ? "A number, or nothing for “to taste”." : "Empty means “to taste”."}
@@ -128,7 +173,18 @@ function LineFields({ form, onChange, at, line, wrong, onRemoved }: FieldsProps)
 				<YesNo label="Optional" value={line.optional} onChange={(optional) => set({ optional })} />
 			</div>
 			<div className="mt-4 rounded-card border border-rule-soft bg-inset px-3 shadow-card">
-				<button type="button" onClick={() => setSwapping(true)} className={rowButton}>
+				{onMade ? (
+					<button type="button" onClick={onMade} className={rowButton}>
+						<span className="py-2">
+							New: change its name, unit or aisle
+							<span className="block font-mono text-muted text-xs">Until the recipe is saved</span>
+						</span>
+						<span aria-hidden="true" className="font-mono text-sienna">
+							›
+						</span>
+					</button>
+				) : null}
+				<button type="button" onClick={onSwap} className={rowButton}>
 					<span className="py-2">
 						Use something else instead
 						{steps ? (
@@ -164,8 +220,15 @@ function LineFields({ form, onChange, at, line, wrong, onRemoved }: FieldsProps)
 }
 
 /** The unit: one of those that make sense for it, or a word of one's own ("ball"). */
-function UnitField({ line, onChange }: { line: FormLine; onChange: (unit: string) => void }) {
-	const dictionary = useApp((s) => s.data.dictionary);
+function UnitField({
+	line,
+	dictionary,
+	onChange,
+}: {
+	line: FormLine;
+	dictionary: Dictionary;
+	onChange: (unit: string) => void;
+}) {
 	// Those at first: a word that is being typed is no choice yet.
 	const [units] = useState(() => unitsFor(line, dictionary));
 	const [own, setOwn] = useState(false);

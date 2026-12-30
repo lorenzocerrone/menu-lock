@@ -441,6 +441,11 @@ export function formatFormChanges(changes: readonly string[]): string {
 	return `${formatCount(changes.length, "change")}: ${changes.join("; ")}`;
 }
 
+/** What saving a new recipe would add: "New recipe: 5 ingredients, 3 steps". */
+export function formatNewRecipe(ingredients: number, steps: number): string {
+	return `New recipe: ${formatCount(ingredients, "ingredient")}, ${formatCount(steps, "step")}`;
+}
+
 /** What is wrong with a form: the first of it, and how much more there is. */
 export function formatProblems(problems: readonly string[]): string {
 	const [first = "", ...more] = problems;

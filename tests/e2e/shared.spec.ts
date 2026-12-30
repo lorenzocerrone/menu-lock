@@ -368,6 +368,58 @@ test("a recipe edited on one phone shows on the other, and two edits don't overw
 	for (const phone of [a, b]) await expect(title(phone, "Their Hummus")).toBeVisible();
 });
 
+test("a recipe made on one phone, with a new ingredient, is there on the other to plan and shop for", async () => {
+	const sheet = a.page.getByRole("dialog");
+	const add = async (name: string, amount: string) => {
+		await sheet.getByLabel("How much, for 4").fill(amount);
+		await sheet.getByRole("button", { name: "Done" }).click();
+		await expect(a.page.getByRole("list", { name: "Ingredients" })).toContainText(name);
+	};
+	await b.page.goto("/#/recipes");
+	await a.page.goto("/#/recipes");
+	await a.page.getByRole("link", { name: "+ New recipe" }).click();
+	await expect(a.page.getByLabel("Whose recipe")).toHaveValue("Ada"); // who is signed in
+	await a.page.getByLabel("Title").fill("Nduja Toast");
+	await a.page.getByRole("button", { name: "+ Ingredient" }).click();
+	await sheet.getByLabel("Add an ingredient").fill("nduja");
+	await sheet.getByRole("button", { name: "New: “Nduja”" }).click();
+	await sheet.getByRole("button", { name: "grams" }).click();
+	await sheet.getByRole("button", { name: "Meat", exact: true }).click();
+	await sheet.getByRole("button", { name: "Add Nduja" }).click();
+	await add("Nduja", "80");
+	await a.page.getByRole("button", { name: "+ Step" }).click();
+	await sheet.getByLabel("What to do").fill("Spread it.");
+	await sheet.getByRole("button", { name: "Nduja" }).click();
+	await sheet.getByRole("button", { name: "Done" }).click();
+	await a.page.getByRole("button", { name: "Save for everyone" }).click();
+
+	// It opens, and says whose it is; the other phone has it too.
+	await expect(a.page).toHaveURL(/#\/recipe\/nduja_toast-[a-z0-9]{4}$/);
+	await expect(a.page.getByRole("button", { name: /^Your recipe added by Ada/ })).toBeVisible();
+	await b.page.getByRole("heading", { name: "Nduja Toast" }).click();
+	await b.page.getByRole("button", { name: "Add to week" }).click();
+	await b.page
+		.getByRole("dialog")
+		.getByRole("button", { name: /^Today/ })
+		.click();
+	await b.page.goto("/#/grocery");
+	await expect(row(b.page, "Nduja")).toContainText("80 g");
+
+	// Its ingredient is one like any other now, also for a recipe that is there already.
+	await a.page.getByRole("link", { name: "Edit", exact: true }).click();
+	await a.page.getByRole("button", { name: "+ Ingredient" }).click();
+	await sheet.getByLabel("Add an ingredient").fill("nduj");
+	await expect(sheet.getByRole("button", { name: /^Nduja/ })).toBeVisible();
+	await sheet.getByLabel("Add an ingredient").fill("friselle");
+	await sheet.getByRole("button", { name: "New: “Friselle”" }).click();
+	await sheet.getByRole("button", { name: "pieces" }).click();
+	await sheet.getByRole("button", { name: "Bakery" }).click();
+	await sheet.getByRole("button", { name: "Add Friselle" }).click();
+	await add("Friselle", "4");
+	await a.page.getByRole("button", { name: "Save for everyone" }).click();
+	await expect(row(b.page, "Friselle")).toContainText("4");
+});
+
 test("a reset empties both phones, and drops what one of them changed without a connection", async () => {
 	for (const { page } of [a, b]) {
 		await page.goto("/#/grocery");

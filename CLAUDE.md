@@ -70,9 +70,9 @@ src/state/       the store (store.ts), its one instance and hooks (app.ts), the 
                  sound.ts (a timer that is done rings)
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
                  RecipePicker, DayPicker, MealSheet, MealShopping, MealChanges, ShoppingLine,
-                 ExtraInput, IngredientSearch, Field, LineSheet, StepSheet (both of the form that edits a recipe), ItemEditor, CookingStrip, StepTree, StepActions, TimerCard, RecipeMark, RecipeDelete, PageTitle, Stamp, Roll, Underline, Toasts;
+                 ExtraInput, IngredientSearch, Field, RecipeFields, LineSheet, StepSheet, NewIngredient (all of the form that edits a recipe), ItemEditor, CookingStrip, StepTree, StepActions, TimerCard, RecipeMark, RecipeDelete, PageTitle, Stamp, Roll, Underline, Toasts;
                  styles.ts, motion.ts
-src/routes/      pages: planner (`/`), recipes, recipe, editRecipe (`/recipe/$id/edit`), household (`/household`: the deleted recipes, both resets), deleted (`/deleted`), grocery, cook (`/cook`, cards on a phone, a map beside one step on a wide screen); the route table is src/router.tsx
+src/routes/      pages: planner (`/`), recipes, recipe, editRecipe (`/recipe/$id/edit`, and `/recipe/new`), household (`/household`: the deleted recipes, both resets), deleted (`/deleted`), grocery, cook (`/cook`, cards on a phone, a map beside one step on a wide screen); the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
 worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
                  mcp.ts (the tools an AI app has: read and change the plan, the grocery list and recipes, and cook),
@@ -111,7 +111,7 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - **Never import `DATA` in a screen or a tool**: a household is getting recipes of its own (roadmap,
   step E). Screens read `useApp((s) => s.data)`, everything else takes the data as a parameter.
 - **Household recipes** (roadmap, step E) are versions of shared ones, or new ones with their own
-  ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). New ones are added only through an AI app; editing, deleting (hiding), bringing back and going back to a version can be done in the app too (roadmap, step R), which needs a connection: `/api/recipe`, never an `Edit`. The form is `src/lib/recipeForm.ts`: what it doesn't show or wasn't touched must come back exactly as it was (a test puts every shared recipe through it). Both go through `src/lib/recipeChanges.ts`. They are stored by the server, sent in the
+  ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). An AI app and the app itself can add and change them, delete (hide) and bring them back, and go back to a version. In the app (roadmap, step R) this needs a connection: `/api/recipe`, never an `Edit`. The form is `src/lib/recipeForm.ts`: what it doesn't show or wasn't touched must come back exactly as it was (a test puts every shared recipe through it). Both go through `src/lib/recipeChanges.ts`. They are stored by the server, sent in the
   `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
   read is left out, never deleted. Their tables are only ever added to, except by a reset, and keep the old names of fields
   (`asStored`, `prepTime`), which older phones need. A hidden one is in

@@ -1,38 +1,34 @@
 import { getRouteApi, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { type ReactNode, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { findRecipe } from "../lib/assistant";
 import type { Recipe } from "../lib/data";
-import { formatFormChanges, formatProblems, formatStepNumber, formatStepUses } from "../lib/format";
+import { formatFormChanges, formatNewRecipe, formatProblems } from "../lib/format";
 import { canEdit, type Mark } from "../lib/own";
 import { toWritten } from "../lib/recipeChanges";
 import {
 	changesBetween,
 	type Draft,
-	EMPTY_STEP,
-	formatFormLine,
-	isEmptyStep,
-	move,
+	emptyForm,
+	isEmptyForm,
+	type Problem,
 	type RecipeForm,
 	readForm,
-	readStep,
-	readTag,
 	startForm,
+	withMade,
 } from "../lib/recipeForm";
-import { VEGETARIAN_TAG } from "../lib/schema";
 import { useApp } from "../state/app";
 import { keepDraft, loadDraft } from "../state/draft";
 import { saveRecipe } from "../state/recipeChanges";
+import { useName } from "../state/session";
 import { useOffline } from "../state/sync";
-import { Chip } from "../ui/Chip";
-import { Field, TextArea } from "../ui/Field";
-import { LineSheet } from "../ui/LineSheet";
+import { whenThere } from "../state/whenThere";
 import { PageTitle } from "../ui/PageTitle";
+import { RecipeFields } from "../ui/RecipeFields";
 import { Sheet } from "../ui/Sheet";
-import { StepSheet } from "../ui/StepSheet";
-import { buttonDanger, buttonPaper, buttonPrimary, input, rowButton } from "../ui/styles";
+import { buttonDanger, buttonPaper, buttonPrimary } from "../ui/styles";
 import { toast } from "../ui/toast";
 
 const route = getRouteApi("/shell/recipe/$id/edit");
-const card = "rounded-card border border-rule-soft bg-inset px-3 shadow-card";
 
 /** Changes a recipe for everyone, as the household's version of it. */
 export function EditRecipePage() {
@@ -53,15 +49,14 @@ export function EditRecipePage() {
 				</Link>
 			</div>
 		);
-	return <RecipeEditor key={id} recipe={recipe} mark={mark} />;
+	return <EditRecipe key={id} recipe={recipe} mark={mark} />;
 }
 
-function RecipeEditor({ recipe, mark }: { recipe: Recipe; mark: Mark | undefined }) {
+function EditRecipe({ recipe, mark }: { recipe: Recipe; mark: Mark | undefined }) {
 	const { id } = recipe;
-	const { dictionary } = useApp((s) => s.data);
+	const known = useApp((s) => s.data.dictionary);
 	const router = useRouter();
 	const navigate = useNavigate();
-	const offline = useOffline();
 	const version = mark?.version ?? 0;
 	const fresh = (): Draft => {
 		const base = toWritten(recipe);
@@ -69,14 +64,14 @@ function RecipeEditor({ recipe, mark }: { recipe: Recipe; mark: Mark | undefined
 	};
 	const [found] = useState(() => loadDraft(id));
 	const [draft, setDraft] = useState(() => found ?? fresh());
-	const [ask, setAsk] = useState<"leave" | "clash" | null>(null);
+	const [clashing, setClashing] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const { form, base } = draft;
+	const { form } = draft;
+	const base = draft.base ?? toWritten(recipe);
 
-	const { recipe: written, problems } = useMemo(
-		() => readForm(form, id, dictionary),
-		[form, id, dictionary],
-	);
+	const read = useMemo(() => readForm(form, id, known), [form, id, known]);
+	const dictionary = useMemo(() => withMade(known, form), [known, form]);
+	const { recipe: written, ingredients, problems } = read;
 	const mine = useMemo(
 		() => changesBetween(base, written, dictionary),
 		[base, written, dictionary],
@@ -93,11 +88,11 @@ function RecipeEditor({ recipe, mark }: { recipe: Recipe; mark: Mark | undefined
 	// Nothing was typed yet: it simply follows what is new.
 	if (version !== draft.version && mine.length + problems.length === 0) setDraft(fresh());
 
-	const keep = (next: Draft) => {
-		setDraft(next);
-		keepDraft(id, next);
+	const change = (next: RecipeForm) => {
+		const kept = { ...draft, form: next };
+		setDraft(kept);
+		keepDraft(id, kept);
 	};
-	const change = (next: RecipeForm) => keep({ ...draft, form: next });
 	const leave = () => {
 		keepDraft(id, null);
 		if (router.history.canGoBack()) router.history.back();
@@ -105,88 +100,34 @@ function RecipeEditor({ recipe, mark }: { recipe: Recipe; mark: Mark | undefined
 	};
 	const save = async () => {
 		setBusy(true);
-		const how = await saveRecipe({ version, recipe: written });
+		const how = await saveRecipe({ do: "change", version, recipe: written, ingredients });
 		setBusy(false);
 		if (how === "saved") {
-			setAsk(null);
+			setClashing(false);
 			leave();
 			toast(`${written.title}: saved for everyone`);
 		} else
 			toast(
-				how === "refused"
-					? "Not saved: the recipe changed meanwhile. Look and try again."
-					: "Not saved: no connection. What you typed is kept.",
+				how === "refused" ? "Not saved: something changed meanwhile. Look and try again." : UNSENT,
 			);
 	};
 
 	return (
-		<article className="pb-40">
-			<PageTitle>Edit recipe</PageTitle>
-			{found && mine.length > 0 ? (
-				<p className="-mt-2 mb-4 font-mono text-sienna text-xs">
-					With what you typed before and didn’t save.
-				</p>
-			) : null}
-			<Fields form={form} onChange={change} wrong={new Set(problems.map(({ at }) => at))} />
-
-			<div
-				data-fixed
-				className="fixed inset-x-0 bottom-0 z-10 border-rule-soft border-t bg-panel px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
-			>
-				<div className="mx-auto max-w-3xl">
-					<p
-						role="status"
-						className={`mb-2 line-clamp-2 font-mono text-xs ${problems.length > 0 ? "text-danger" : mine.length > 0 ? "text-sienna" : "text-muted"}`}
-					>
-						{problems.length > 0
-							? formatProblems(problems.map(({ text }) => text))
-							: offline && mine.length > 0
-								? "Saving needs a connection. What you typed stays on this phone."
-								: clash
-									? `${who} saved a change to this recipe meanwhile.`
-									: formatFormChanges(mine)}
-					</p>
-					<div className="flex gap-3">
-						<button
-							type="button"
-							onClick={() => (mine.length + problems.length > 0 ? setAsk("leave") : leave())}
-							className={buttonPaper}
-						>
-							Cancel
-						</button>
-						<button
-							type="button"
-							disabled={busy || offline || problems.length > 0 || mine.length === 0}
-							onClick={() => (clash ? setAsk("clash") : save())}
-							className={`${buttonPrimary} flex-1`}
-						>
-							Save for everyone
-						</button>
-					</div>
-				</div>
-			</div>
-
-			<Sheet
-				open={ask === "leave"}
-				onClose={() => setAsk(null)}
-				title="Throw away your changes?"
-				footer={
-					<>
-						<button type="button" onClick={() => setAsk(null)} className={`${buttonPaper} flex-1`}>
-							Keep editing
-						</button>
-						<button type="button" onClick={leave} className={`${buttonDanger} flex-1`}>
-							Throw away
-						</button>
-					</>
-				}
-			>
-				<p>The recipe stays as it is. What you typed is gone.</p>
-			</Sheet>
-
-			<Sheet open={ask === "clash"} onClose={() => setAsk(null)} title={`${who} changed this too`}>
+		<Editor
+			title="Edit recipe"
+			again={!!found && mine.length > 0}
+			{...{ form, dictionary, problems, busy }}
+			onChange={change}
+			touched={mine.length + problems.length > 0}
+			ready={mine.length > 0}
+			says={clash ? `${who} saved a change to this recipe meanwhile.` : formatFormChanges(mine)}
+			lose="The recipe stays as it is. What you typed is gone."
+			onLeave={leave}
+			onSave={() => (clash ? setClashing(true) : save())}
+		>
+			<Sheet open={clashing} onClose={() => setClashing(false)} title={`${who} changed this too`}>
 				<p>A new version was saved while you were editing.</p>
-				<div className={`${card} my-3 py-3`}>
+				<div className="my-3 rounded-card border border-rule-soft bg-inset p-3 shadow-card">
 					<p className="font-bold">{who}</p>
 					<Lines lines={deleted ? ["deleted the recipe", ...theirs] : theirs} />
 					<p className="mt-3 border-rule-soft border-t pt-3 font-bold">You, not saved yet</p>
@@ -198,7 +139,7 @@ function RecipeEditor({ recipe, mark }: { recipe: Recipe; mark: Mark | undefined
 						: "Whichever you choose, the other version stays in the list of changes."}
 				</p>
 				<div className="flex flex-col gap-2.5">
-					<button type="button" disabled={busy || offline} onClick={save} className={buttonPrimary}>
+					<button type="button" disabled={busy} onClick={save} className={buttonPrimary}>
 						Save mine instead
 					</button>
 					<button
@@ -206,17 +147,200 @@ function RecipeEditor({ recipe, mark }: { recipe: Recipe; mark: Mark | undefined
 						onClick={() => {
 							keepDraft(id, null);
 							setDraft(fresh());
-							setAsk(null);
+							setClashing(false);
 						}}
 						className={buttonPaper}
 					>
 						Start again from the new version
 					</button>
-					<button type="button" onClick={() => setAsk(null)} className={buttonPaper}>
+					<button type="button" onClick={() => setClashing(false)} className={buttonPaper}>
 						Keep editing
 					</button>
 				</div>
 			</Sheet>
+		</Editor>
+	);
+}
+
+/** Where the form of a new recipe is kept: no recipe has this id. */
+const NEW = "new";
+const UNSENT = "Not saved: no connection. What you typed is kept.";
+
+/** Makes a recipe for the household, with the same form. */
+export function NewRecipePage() {
+	const data = useApp((s) => s.data);
+	const router = useRouter();
+	const navigate = useNavigate();
+	const name = useName();
+	const [found] = useState(() => loadDraft(NEW));
+	const [form, setForm] = useState(() => found?.form ?? emptyForm(name ?? ""));
+	const [busy, setBusy] = useState(false);
+	const dictionary = useMemo(() => withMade(data.dictionary, form), [data, form]);
+	const read = useMemo(() => {
+		const made = readForm(form, NEW, data.dictionary);
+		// The server refuses a second one too: nobody could tell them apart.
+		const there = made.recipe.title ? findRecipe(made.recipe.title, data) : undefined;
+		if (!there) return made;
+		const where = data.recipes.includes(there)
+			? "There is already a recipe with this title"
+			: "A deleted recipe has this title: bring it back on the Household page";
+		return { ...made, problems: [{ at: "title", text: where }, ...made.problems] };
+	}, [form, data]);
+	const { recipe: written, ingredients } = read;
+	const problems = busy ? [] : read.problems; // once saved, it is that other recipe itself
+	const touched = !isEmptyForm(form);
+
+	// Who is signed in may be known only now.
+	if (name && !touched && form.author === "") setForm(emptyForm(name));
+
+	const change = (next: RecipeForm) => {
+		setForm(next);
+		keepDraft(NEW, isEmptyForm(next) ? null : { version: 0, base: null, form: next });
+	};
+	const leave = () => {
+		keepDraft(NEW, null);
+		if (router.history.canGoBack()) router.history.back();
+		else navigate({ to: "/recipes", replace: true });
+	};
+	const save = async () => {
+		setBusy(true);
+		const { id: _, ...recipe } = written;
+		const how = await saveRecipe({ do: "add", recipe, ingredients });
+		if (how === "saved") {
+			keepDraft(NEW, null);
+			const saved = await whenThere(recipe.title);
+			if (saved) navigate({ to: "/recipe/$id", params: { id: saved.id }, replace: true });
+			else navigate({ to: "/recipes", replace: true });
+			toast(`${recipe.title}: saved for everyone`);
+			return;
+		}
+		setBusy(false);
+		toast(
+			how === "refused" ? "Not saved: something changed meanwhile. Look and try again." : UNSENT,
+		);
+	};
+	return (
+		<Editor
+			title="New recipe"
+			again={!!found && touched}
+			{...{ form, dictionary, problems, busy, touched }}
+			onChange={change}
+			isNew
+			ready
+			says={formatNewRecipe(form.lines.length, form.steps.length)}
+			lose="What you typed is gone."
+			onLeave={leave}
+			onSave={save}
+		/>
+	);
+}
+
+type EditorProps = {
+	title: string;
+	/** It has what was typed another time. */
+	again: boolean;
+	form: RecipeForm;
+	onChange: (form: RecipeForm) => void;
+	dictionary: React.ComponentProps<typeof RecipeFields>["dictionary"];
+	problems: readonly Problem[];
+	/** What is still missing is no mistake yet. */
+	isNew?: boolean;
+	/** There is something to lose. */
+	touched: boolean;
+	/** There is something to save, once nothing is wrong. */
+	ready: boolean;
+	busy: boolean;
+	/** What saving would do. */
+	says: string;
+	/** What is lost by leaving. */
+	lose: string;
+	onLeave: () => void;
+	onSave: () => void;
+	children?: React.ReactNode;
+};
+
+/** The form with its bar: what saving does or what is wrong, and the way out. */
+function Editor(props: EditorProps) {
+	const { title, again, form, onChange, dictionary, problems, isNew = false, touched } = props;
+	const { ready, busy, says, lose, onLeave, onSave, children } = props;
+	const offline = useOffline();
+	const [leaving, setLeaving] = useState(false);
+	const mistakes = isNew ? problems.filter(({ missing }) => !missing) : problems;
+	const missing = problems.filter((one) => !mistakes.includes(one));
+	const texts = (some: readonly Problem[]) => formatProblems(some.map(({ text }) => text));
+	const [tone, status] =
+		mistakes.length > 0
+			? ["text-danger", texts(mistakes)]
+			: missing.length > 0
+				? ["text-muted", texts(missing)]
+				: offline && ready
+					? ["text-sienna", "Saving needs a connection. What you typed stays on this phone."]
+					: [ready ? "text-sienna" : "text-muted", says];
+	return (
+		<article className="pb-40">
+			<PageTitle>{title}</PageTitle>
+			{again ? (
+				<p className="-mt-2 mb-4 font-mono text-sienna text-xs">
+					With what you typed before and didn’t save.
+				</p>
+			) : null}
+			<RecipeFields
+				form={form}
+				onChange={onChange}
+				wrong={new Set(mistakes.map(({ at }) => at))}
+				dictionary={dictionary}
+			/>
+
+			<div
+				data-fixed
+				className="fixed inset-x-0 bottom-0 z-10 border-rule-soft border-t bg-panel px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+			>
+				<div className="mx-auto max-w-3xl">
+					<p role="status" className={`mb-2 line-clamp-2 font-mono text-xs ${tone}`}>
+						{status}
+					</p>
+					<div className="flex gap-3">
+						<button
+							type="button"
+							onClick={() => (touched ? setLeaving(true) : onLeave())}
+							className={buttonPaper}
+						>
+							Cancel
+						</button>
+						<button
+							type="button"
+							disabled={busy || offline || problems.length > 0 || !ready}
+							onClick={onSave}
+							className={`${buttonPrimary} flex-1`}
+						>
+							Save for everyone
+						</button>
+					</div>
+				</div>
+			</div>
+
+			<Sheet
+				open={leaving}
+				onClose={() => setLeaving(false)}
+				title={isNew ? "Throw away this recipe?" : "Throw away your changes?"}
+				footer={
+					<>
+						<button
+							type="button"
+							onClick={() => setLeaving(false)}
+							className={`${buttonPaper} flex-1`}
+						>
+							Keep editing
+						</button>
+						<button type="button" onClick={onLeave} className={`${buttonDanger} flex-1`}>
+							Throw away
+						</button>
+					</>
+				}
+			>
+				<p>{lose}</p>
+			</Sheet>
+			{children}
 		</article>
 	);
 }
@@ -228,267 +352,3 @@ const Lines = ({ lines }: { lines: readonly string[] }) => (
 		))}
 	</ul>
 );
-
-type FieldsProps = {
-	form: RecipeForm;
-	onChange: (form: RecipeForm) => void;
-	/** The fields that can't be read yet (`Problem.at`). */
-	wrong: ReadonlySet<string>;
-};
-
-/** Everything in a recipe that a person can change. */
-function Fields({ form, onChange, wrong }: FieldsProps) {
-	const dictionary = useApp((s) => s.data.dictionary);
-	const [line, setLine] = useState<number | "new" | null>(null);
-	const [step, setStep] = useState<number | null>(null);
-	/** A text field of the form, by its name there. */
-	const field = (name: "title" | "servings" | "prepTime" | "cookTime" | "cuisine" | "author") => ({
-		value: form[name],
-		onChange: (value: string) => onChange({ ...form, [name]: value }),
-		wrong: wrong.has(name),
-	});
-	const nameOf = (key: string) => dictionary.entries.get(key)?.name ?? key;
-	return (
-		<>
-			<div className="flex flex-col gap-4">
-				<Field label="Title" {...field("title")} />
-				<TextArea
-					label="Description"
-					value={form.description}
-					onChange={(description) => onChange({ ...form, description })}
-				/>
-				<div className="flex gap-2.5">
-					<Field label="Serves" inputMode="numeric" className="flex-1" {...field("servings")} />
-					<Field label="Prep, min" inputMode="numeric" className="flex-1" {...field("prepTime")} />
-					<Field label="Cook, min" inputMode="numeric" className="flex-1" {...field("cookTime")} />
-				</div>
-				<div className="flex gap-2.5">
-					<Field label="Cuisine" className="flex-1" {...field("cuisine")} />
-					<Field label="Whose recipe" className="flex-1" {...field("author")} />
-				</div>
-				<Tags tags={form.tags} onChange={(tags) => onChange({ ...form, tags })} />
-			</div>
-
-			<Rows
-				title="Ingredients"
-				caption={form.servings.trim() ? `for ${form.servings.trim()}` : ""}
-				hint="Tap one to change it. The amounts count for every meal."
-				rows={form.lines.map((one, i) => ({
-					name: nameOf(one.key),
-					wrong: wrong.has(`line ${i}`),
-					content: (
-						<>
-							<span className="min-w-0 flex-1">
-								{nameOf(one.key)}
-								{one.note || one.optional ? (
-									<span className="block font-mono text-muted text-xs">
-										{[one.note, one.optional && "optional"].filter(Boolean).join(", ")}
-									</span>
-								) : null}
-							</span>
-							<span className="shrink-0 font-mono text-sm">{formatFormLine(one, dictionary)}</span>
-						</>
-					),
-				}))}
-				onOpen={setLine}
-				onMove={(at, by) => onChange({ ...form, lines: move(form.lines, at, by) })}
-				add="+ Ingredient"
-				onAdd={() => setLine("new")}
-			/>
-			<Rows
-				title="Steps"
-				rows={form.steps.map((one, i) => ({
-					name: `step ${formatStepNumber(i)}`,
-					wrong: wrong.has(`step ${i}`),
-					content: (
-						<>
-							<span className="self-start font-bold font-mono text-sienna">
-								{formatStepNumber(i)}
-							</span>
-							<span className="min-w-0 flex-1">
-								{one.text || "Nothing yet"}
-								<span className="block font-mono text-muted text-xs">
-									{formatStepUses(readStep(one).step, dictionary)}
-								</span>
-							</span>
-						</>
-					),
-				}))}
-				onOpen={setStep}
-				onMove={(at, by) => onChange({ ...form, steps: move(form.steps, at, by) })}
-				add="+ Step"
-				onAdd={() => {
-					onChange({ ...form, steps: [...form.steps, EMPTY_STEP] });
-					setStep(form.steps.length);
-				}}
-			/>
-
-			<LineSheet
-				{...{ form, onChange }}
-				at={line}
-				onAt={setLine}
-				wrong={wrong.has(`line ${line}`)}
-			/>
-			<StepSheet
-				{...{ form, onChange }}
-				at={step}
-				onClose={() => {
-					setStep(null);
-					// One that was added and left empty was not meant.
-					const last = form.steps.at(-1);
-					if (last && step === form.steps.length - 1 && isEmptyStep(last))
-						onChange({ ...form, steps: form.steps.slice(0, -1) });
-				}}
-			/>
-		</>
-	);
-}
-
-type RowsProps = {
-	title: string;
-	caption?: string;
-	hint?: string;
-	rows: { name: string; wrong: boolean; content: ReactNode }[];
-	onOpen: (at: number) => void;
-	onMove: (at: number, by: -1 | 1) => void;
-	add: string;
-	onAdd: () => void;
-};
-
-/** The ingredients or the steps: a tap opens one, or, while reordering, arrows move it. */
-function Rows({ title, caption, hint, rows, onOpen, onMove, add, onAdd }: RowsProps) {
-	const [ordering, setOrdering] = useState(false);
-	const arrow =
-		"flex size-11 items-center justify-center font-mono text-lg text-sienna disabled:text-faint";
-	return (
-		<section className="mt-7">
-			<div className="flex items-baseline justify-between gap-3">
-				<h3 className="font-bold text-xl">{title}</h3>
-				{caption ? <span className="font-mono text-muted text-xs">{caption}</span> : null}
-			</div>
-			{hint ? <p className="mt-1 font-mono text-muted text-xs">{hint}</p> : null}
-			{rows.length > 0 ? (
-				<ul aria-label={title} className={`${card} mt-3`}>
-					{rows.map(({ name, wrong, content }, i) => (
-						<li key={i} className="border-rule-soft border-b last:border-b-0">
-							{ordering ? (
-								<div className="flex min-h-12 items-center gap-2.5 py-1">
-									{content}
-									<span className="flex shrink-0">
-										<button
-											type="button"
-											aria-label={`Move ${name} up`}
-											disabled={i === 0}
-											onClick={() => onMove(i, -1)}
-											className={arrow}
-										>
-											↑
-										</button>
-										<button
-											type="button"
-											aria-label={`Move ${name} down`}
-											disabled={i === rows.length - 1}
-											onClick={() => onMove(i, 1)}
-											className={arrow}
-										>
-											↓
-										</button>
-									</span>
-								</div>
-							) : (
-								<button
-									type="button"
-									onClick={() => onOpen(i)}
-									className={`${rowButton} gap-2.5 border-b-0 py-2 ${wrong ? "text-danger" : ""}`}
-								>
-									{content}
-									<span aria-hidden="true" className="font-mono text-sienna">
-										›
-									</span>
-								</button>
-							)}
-						</li>
-					))}
-				</ul>
-			) : null}
-			<div className="mt-3 flex gap-2.5">
-				<button type="button" onClick={onAdd} className={`${buttonPaper} flex-1`}>
-					{add}
-				</button>
-				{rows.length > 1 ? (
-					<button
-						type="button"
-						aria-pressed={ordering}
-						onClick={() => setOrdering(!ordering)}
-						className={`${buttonPaper} flex-1`}
-					>
-						{ordering ? "Done" : "Reorder"}
-					</button>
-				) : null}
-			</div>
-		</section>
-	);
-}
-
-function Tags({ tags, onChange }: { tags: readonly string[]; onChange: (tags: string[]) => void }) {
-	const recipes = useApp((s) => s.data.recipes);
-	const known = useMemo(() => [...new Set(recipes.flatMap((one) => one.tags))].sort(), [recipes]);
-	const [typed, setTyped] = useState<string | null>(null);
-	const add = () => {
-		const tag = readTag(typed ?? "", tags);
-		if (tag) onChange([...tags, tag]);
-		setTyped(null);
-	};
-	return (
-		<div>
-			<p className="mb-1 font-mono text-muted text-xs">Tags</p>
-			<div className="flex flex-wrap gap-2">
-				{tags.map((tag) => (
-					<Chip
-						key={tag}
-						label={`${tag} ×`}
-						ariaLabel={`Remove tag ${tag}`}
-						on
-						onClick={() => onChange(tags.filter((one) => one !== tag))}
-					/>
-				))}
-				{typed === null ? (
-					<Chip label="+ Tag" on={false} onClick={() => setTyped("")} />
-				) : (
-					<form
-						onSubmit={(event) => {
-							event.preventDefault();
-							add();
-						}}
-						className="flex gap-2"
-					>
-						<input
-							value={typed}
-							onChange={(event) => setTyped(event.target.value)}
-							// Leaving the field adds it too: a tag that was typed isn't lost.
-							onBlur={add}
-							aria-label="New tag"
-							list="tags"
-							autoComplete="off"
-							autoCapitalize="none"
-							enterKeyHint="done"
-							// biome-ignore lint/a11y/noAutofocus: it was opened to type into
-							autoFocus
-							className={`${input} w-40`}
-						/>
-						<datalist id="tags">
-							{known.map((tag) => (
-								<option key={tag} value={tag} />
-							))}
-						</datalist>
-					</form>
-				)}
-			</div>
-			{typed?.trim().toLowerCase() === VEGETARIAN_TAG ? (
-				<p className="mt-1 font-mono text-muted text-xs">
-					“vegetarian” is worked out from the ingredients.
-				</p>
-			) : null}
-		</div>
-	);
-}

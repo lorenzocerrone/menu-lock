@@ -255,6 +255,7 @@ export function MealChanges(props: Props) {
 						label="Use instead"
 						exclude={inMeal}
 						taken="in this meal"
+						dictionary={dictionary}
 						onPick={(key) => {
 							onChange({ kind: "swap", key: originalKey(line), for: key });
 							toList();
@@ -293,6 +294,7 @@ export function MealChanges(props: Props) {
 					label="Add an ingredient"
 					exclude={inMeal}
 					taken="in this meal"
+					dictionary={dictionary}
 					autoFocus
 					onFree={(name) => {
 						onChange({ kind: "addFree", key: freeKey(name), name, quantity: null });
