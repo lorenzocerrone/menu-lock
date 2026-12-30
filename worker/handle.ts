@@ -5,8 +5,8 @@
 import { DATA } from "../src/dataset";
 import type { Answer } from "../src/lib/assistant";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
-import { type Erase, eraseSchema } from "../src/lib/household";
-import { HOME, householdOf, readPeople, whoIs } from "../src/lib/people";
+import { type Erase, eraseSchema, HOME, SHOWING } from "../src/lib/household";
+import { householdOf, readPeople, whoIs } from "../src/lib/people";
 import { type AppChange, type AppWish, appWishesSchema } from "../src/lib/recipeChanges";
 import { type FetchKeys, signedInAs } from "./access";
 import { type HouseholdTools, handleMcp } from "./mcp";
@@ -53,9 +53,6 @@ const MCP = "/api/mcp";
 /** How the household is told whose phone connects, and which household it is itself. Always set here, whatever the phone says. */
 export const PERSON = "X-Menu-Lock-Person";
 export const HOUSEHOLD = "X-Menu-Lock-Household";
-
-/** In the address the app asks: the id of the household it is showing. */
-const SHOWING = "household";
 
 export async function handle(
 	request: Request,

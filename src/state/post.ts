@@ -3,6 +3,8 @@
  * change to the plan it never waits on the phone.
  */
 
+import { api } from "./api";
+
 /** `refused`: the server won't, because of what there is now. `unreachable`: it may work later. */
 export async function post(
 	to: "recipe" | "erase",
@@ -10,7 +12,7 @@ export async function post(
 	fetcher: typeof fetch,
 ): Promise<"saved" | "refused" | "unreachable"> {
 	try {
-		const response = await fetcher(`${import.meta.env.BASE_URL}api/${to}`, {
+		const response = await fetcher(api(to), {
 			method: "POST",
 			cache: "no-store",
 			// An expired login answers with a redirect to its own page.

@@ -11,7 +11,7 @@ it("gets the changes of a recipe, or says that it can't", async () => {
 		return Response.json({ changes });
 	});
 	expect(got).toEqual(changes);
-	expect(asked).toBe("/api/recipe-changes?id=a%26b");
+	expect(asked).toBe("/api/recipe-changes?household=home&id=a%26b");
 
 	expect(await from(() => new Response("Sign in first", { status: 403 }))).toBeNull();
 	expect(await from(() => new Response("<!doctype html>"))).toBeNull(); // no server there

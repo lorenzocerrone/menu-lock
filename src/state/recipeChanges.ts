@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { type Change, readChanges } from "../lib/own";
 import type { AppChange, AppWish } from "../lib/recipeChanges";
 import { toast } from "../ui/toast";
+import { api } from "./api";
 import { post } from "./post";
 import { checkSession } from "./session";
 import { useOffline } from "./sync";
@@ -13,9 +14,11 @@ import { useOffline } from "./sync";
 /** Oldest first, or `null` when they can't be had. */
 export async function askChanges(id: string, fetcher: typeof fetch): Promise<Change[] | null> {
 	try {
-		const url = `${import.meta.env.BASE_URL}api/recipe-changes?id=${encodeURIComponent(id)}`;
 		// An expired login answers with a redirect to its own page, which is no list.
-		const response = await fetcher(url, { cache: "no-store", redirect: "manual" });
+		const response = await fetcher(api("recipe-changes", { id }), {
+			cache: "no-store",
+			redirect: "manual",
+		});
 		return response.ok ? readChanges(await response.json()) : null;
 	} catch {
 		return null;

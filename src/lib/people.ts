@@ -20,9 +20,7 @@ import { z } from "zod";
 import { isTimeZone } from "./dates";
 import { formatNotListed } from "./format";
 import type { Names } from "./hearts";
-
-/** The household that was there first. What doesn't say which household it is about is about this one. */
-export const HOME = "home";
+import { HOME } from "./household";
 
 const idSchema = z.string().regex(/^[a-z][a-z0-9-]{0,19}$/);
 const nameSchema = z.string().trim().min(1).max(40);

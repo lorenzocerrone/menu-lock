@@ -91,7 +91,7 @@ The Access policy says who can sign in; a list says who they are. It is a secret
   `"households": [{ "id": "mill", "name": "Mill Street", "time_zone": "Europe/London" }]`. Its `id` is
   never shown, never changes and is never used for another household; its `name` can change. `home` can
   have an entry as well, to give it another name or time zone.
-  **Don't add a second household yet**: the app can't connect to one until step D of the roadmap is done.
+  **Don't add a second household yet**: step D of the roadmap isn't finished.
 - **Check it first**: save it as `people.json` in this folder (git ignores that file) and run
   `npm run people`: it shows who will share a plan with whom. A missing comma shuts everyone out; any other mistake only the person it is
   about, and the app tells them which entry it is.

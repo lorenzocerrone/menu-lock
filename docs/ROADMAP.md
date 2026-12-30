@@ -331,16 +331,9 @@ the household wanted to try the app. `decisions.md` says how both work and the R
 1. The server: the list, each household apart, and an app that shows another one gets nothing. Made;
    `decisions.md` says how.
 2. The phone: it remembers which household its data is of, says so when it asks for anything, and
-   changes over when that person was moved. **Until then nobody may be put in a second household**: the app
-   can't connect there.
+   changes over when that person was moved. Made; `decisions.md` says how.
 3. What people see: the Household page, the welcome, the notice after a move; and the README's steps for
-   adding someone.
-
-**To get right in 2**
-
-- What a phone keeps is more than its state: its own recipes and every draft have keys of their own.
-- What a phone has today is "home"'s, and stays under the keys it has.
-- The server answers 412 to an app that shows another household; `/api/me` says which one it is.
+   adding someone. **Until then nobody is put in a second household.**
 
 ## E. Household recipes
 

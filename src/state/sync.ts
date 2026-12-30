@@ -8,6 +8,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { RECIPES, type ServerMessage } from "../lib/household";
 import { toast } from "../ui/toast";
+import { api } from "./api";
 import { checkSession, letIn } from "./session";
 import type { AppStore } from "./store";
 
@@ -157,19 +158,19 @@ export function useOffline(): boolean {
 
 /** Connect this page to the server it came from, for as long as it is open. */
 export function startLiveList(store: AppStore): void {
-	const address = `${window.location.origin.replace(/^http/, "ws")}/api/household`;
+	const server = window.location.origin.replace(/^http/, "ws");
 	const sync = startSync(store, {
 		open: () => {
 			// Which of the household's own recipes this phone has, so they come only if they changed.
 			const { rev } = store.getState().own;
-			const have = rev === "" ? "" : `?${RECIPES}=${encodeURIComponent(rev)}`;
-			return new WebSocket(address + have) as Socket;
+			const have = rev === "" ? {} : { [RECIPES]: rev };
+			return new WebSocket(server + api("household", have)) as Socket;
 		},
 		onOffline: (offline) => {
 			connection.setState({ offline });
 			if (!offline) letIn();
 		},
-		onLost: () => void checkSession(), // an expired login refuses the connection too, as does the list of people
+		onLost: () => void checkSession(), // an expired login refuses the connection too, as does the list of people, or another household
 		onRefused: () => toast("A change couldn't be saved"),
 	});
 	window.addEventListener("online", sync.wake);

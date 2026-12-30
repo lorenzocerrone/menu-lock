@@ -41,6 +41,22 @@ Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 - **Tested with several people signed in at once** (`tests/server/households.test.ts`): the test signs
   logins as Cloudflare Access does, so nothing in the server is different for it.
 
+**The phone** (the second pull request):
+
+- **Each household has storage keys of its own** (`menu-lock.in.<id>.…`): its state, its recipes and the forms
+  being typed. "home" has the keys there always were, so nothing on a phone in use moves or changes. Keys
+  apart, and not a mark in one state: what isn't read can't show or be sent by mistake.
+- **`menu-lock.household` says which one is shown.** Without it, it is "home".
+- **`/api/me` says which it should be.** The app asks on opening, when it is looked at again, and when a
+  connection is refused. If it is another, the app notes it and loads the page again: that leaves nothing of
+  the old one on the screen or in memory. It opens on the plan, as a recipe that was open may not be there.
+- **Until the server has answered, the last household shows**, as everything does without a connection.
+- **What waited stays with its household**, and is sent if that person comes back to it.
+- **A new phone starts as "home" too**, for a moment. So the first phone's plan can only ever become the plan of
+  the household it was made in.
+- **A browser that can't keep anything** can't open another household than "home", and says so: loading the page
+  again would go on for ever.
+
 ## Roadmap step F: likes and sorting (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided.

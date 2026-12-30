@@ -2,46 +2,28 @@
  * Two households on one real server, with several people signed in at once: each has a login signed as
  * Cloudflare Access signs it, by keys this test serves in its place. One story, in order.
  */
-import { createServer, type Server } from "node:http";
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { addDays } from "../../src/lib/dates";
 import type { Edit } from "../../src/lib/edits";
+import { fakeAccess, MILL, peopleList, person } from "./login";
 import { add, callTool, closePhones, connect, extras, localServer, today } from "./server";
 
 const { http, start, stop, remove } = localServer(8800);
-const LOGIN = "http://localhost:8801";
-const RSA = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" };
-
-const person = (id: string, name: string, household: string) => ({
-	id,
-	name,
-	emails: [`${id}@example.com`],
-	household,
-});
 const [ada, zoe, eve] = [
 	person("ada", "Ada", "home"),
 	person("zoe", "Zoe", "home"),
 	person("eve", "Evelyn", "mill"),
 ];
-const mill = { id: "mill", name: "Mill Street", time_zone: "Europe/London" };
-const list = (people: object[], households?: object[]) => JSON.stringify({ households, people });
 
-let access: Server;
-let keys: CryptoKeyPair;
+let access: Awaited<ReturnType<typeof fakeAccess>>;
+const login = (who: string) => access.login(who);
 const restart = async (PEOPLE: string) => {
 	await stop();
-	await start({ NO_LOGIN: "", ACCESS_TEAM: LOGIN, ACCESS_AUD: "app", PEOPLE });
+	await start({ ...access.vars, PEOPLE });
 };
 beforeAll(async () => {
-	keys = await crypto.subtle.generateKey(
-		{ ...RSA, modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) },
-		true,
-		["sign", "verify"],
-	);
-	const jwk = { ...(await crypto.subtle.exportKey("jwk", keys.publicKey)), kid: "k1" };
-	access = createServer((_, answer) => answer.end(JSON.stringify({ keys: [jwk] })));
-	await new Promise<void>((done) => access.listen(8801, done));
-	await restart(list([ada, zoe])); // as the list was before there were several
+	access = await fakeAccess(8801);
+	await restart(peopleList([ada, zoe])); // as the list was before there were several
 });
 afterAll(async () => {
 	access.close();
@@ -49,17 +31,6 @@ afterAll(async () => {
 });
 afterEach(closePhones);
 
-async function login(who: string): Promise<Record<string, string>> {
-	const exp = Date.now() / 1000 + 3600;
-	const signed = [
-		{ alg: "RS256", kid: "k1" },
-		{ email: `${who}@example.com`, iss: LOGIN, aud: ["app"], exp },
-	]
-		.map((part) => Buffer.from(JSON.stringify(part)).toString("base64url"))
-		.join(".");
-	const signature = await crypto.subtle.sign(RSA, keys.privateKey, Buffer.from(signed));
-	return { "Cf-Access-Jwt-Assertion": `${signed}.${Buffer.from(signature).toString("base64url")}` };
-}
 /** The app, showing a household; without one, an app from before there were several. */
 const phone = async (who: string, showing?: string) =>
 	connect(http, showing === undefined ? "" : `?household=${showing}`, await login(who));
@@ -125,7 +96,7 @@ it("keeps what the first household has when another one is added", async () => {
 	const before = await read("ada", "household");
 	expect(await use("eve", "get_week")).toContain("not on the list of people");
 
-	await restart(list([ada, zoe, eve], [mill]));
+	await restart(peopleList([ada, zoe, eve], [MILL]));
 	expect(await read("ada", "household")).toEqual(before);
 	homeBefore = await everything("ada", "home");
 	for (const own of ["home-candles", "home-milk", "Home Stew", "Ada", "Zoe"])
@@ -211,7 +182,7 @@ it("starts over in one household only", async () => {
 
 it("moves someone: they see only the new household, and leave no name in the old one", async () => {
 	const sam = person("sam", "Sam", "mill");
-	await restart(list([ada, zoe, { ...eve, household: "home" }, sam], [mill]));
+	await restart(peopleList([ada, zoe, { ...eve, household: "home" }, sam], [MILL]));
 	await expect(phone("eve", "mill")).rejects.toThrow("refused");
 	expect(JSON.parse((await read("eve", "me")).text).household).toEqual({
 		id: "home",
@@ -235,7 +206,7 @@ it("gives nothing to someone who was removed, or whose household is a typo", asy
 		[ada, zoe],
 		[ada, zoe, { ...eve, household: "mil" }],
 	]) {
-		await restart(list(people, [mill]));
+		await restart(peopleList(people, [MILL]));
 		for (const path of ["household", "purchases", "history", "me"])
 			expect((await read("eve", path)).status).toBe(403);
 		for (const showing of [undefined, "home", "mill"])

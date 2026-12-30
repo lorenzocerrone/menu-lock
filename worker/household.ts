@@ -24,6 +24,7 @@ import {
 	applyBatch,
 	batchSchema,
 	type Erase,
+	HOME,
 	notLater,
 	passed,
 	phoneDay,
@@ -34,15 +35,7 @@ import {
 	withoutTickedExtras,
 } from "../src/lib/household";
 import { type Change, NO_OWN, type Own, type OwnRecipe, withOwn } from "../src/lib/own";
-import {
-	HOME,
-	householdOf,
-	isMember,
-	nameOf,
-	namesOf,
-	type People,
-	readPeople,
-} from "../src/lib/people";
+import { householdOf, isMember, nameOf, namesOf, type People, readPeople } from "../src/lib/people";
 import { dropBefore, EMPTY_PLAN } from "../src/lib/plan";
 import { NOTHING_SHARED, type Planned, planChange, type Wanted } from "../src/lib/planning";
 import { NO_PURCHASES, type Purchase } from "../src/lib/purchases";

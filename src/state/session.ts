@@ -1,12 +1,14 @@
 /**
  * Whether the login in front of the app (Cloudflare Access) has expired, and
- * whether who is signed in is on the household's list, and whether the server can
- * read the plan it has. The service worker keeps
+ * whether who is signed in is on the list of people and in the household this phone
+ * shows, and whether the server can read the plan it has. The service worker keeps
  * showing the cached app, so nothing else would say so. Where there is no
  * server (local, tests) neither is ever a problem.
  */
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
+import { CANT_MOVE } from "../lib/format";
+import { browserStorage, SHOWN, saveShown } from "./storage";
 
 /** Says who is signed in (worker/handle.ts). Never in the service worker's cache. */
 const ME = `${import.meta.env.BASE_URL}api/me`;
@@ -25,8 +27,16 @@ type Session = {
 	stopped: string | null;
 	/** Who is signed in, by first name; `null` when nobody said. */
 	name: string | null;
+	/** The household they are in, by id; `null` when nobody said. */
+	household: string | null;
 };
-const FINE: Session = { signedOut: false, refused: null, stopped: null, name: null };
+const FINE: Session = {
+	signedOut: false,
+	refused: null,
+	stopped: null,
+	name: null,
+	household: null,
+};
 
 /** How things stand, or `null` when there is no telling (offline). */
 export async function askSession(fetcher: typeof fetch): Promise<Session | null> {
@@ -45,7 +55,12 @@ export async function askSession(fetcher: typeof fetch): Promise<Session | null>
 		const words = (value: unknown) => (typeof value === "string" ? value : null);
 		if (response.status === 403) return { ...FINE, refused: words(said?.refused) };
 		if (!response.ok) return FINE;
-		return { ...FINE, stopped: words(said?.stopped), name: words(said?.name) };
+		return {
+			...FINE,
+			stopped: words(said?.stopped),
+			name: words(said?.name),
+			household: words(said?.household?.id),
+		};
 	} catch {
 		return null;
 	}
@@ -56,7 +71,14 @@ const session = createStore<Session>()(() => FINE);
 /** Look how things stand. */
 export async function checkSession(): Promise<void> {
 	const now = await askSession(fetch);
-	if (now) session.setState(now);
+	if (!now) return;
+	if (now.household === null || now.household === SHOWN) session.setState(now);
+	// Who is signed in is in another household than this phone shows. Only a new start leaves nothing
+	// of this one on the screen or in memory; its plan and what waits stay where they are kept.
+	else if (saveShown(browserStorage(), now.household)) {
+		window.history.replaceState(null, "", "#/"); // the page that was open may be of a recipe only this one has
+		window.location.reload();
+	} else session.setState({ ...now, stopped: CANT_MOVE }); // or it would load again for ever
 }
 
 /** The server let this phone in. */

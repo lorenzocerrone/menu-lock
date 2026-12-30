@@ -5,6 +5,9 @@ import { defineConfig, devices } from "@playwright/test";
 const APP = "http://localhost:4173";
 const SHARED = "http://localhost:4175";
 
+/** With the household's real server, which these don't share. */
+const SERVER = /(shared|households)\.spec\.ts/;
+
 export default defineConfig({
 	testDir: "tests/e2e",
 	fullyParallel: true,
@@ -16,15 +19,15 @@ export default defineConfig({
 		trace: "off",
 	},
 	projects: [
-		{ name: "phone", testIgnore: "shared.spec.ts", use: { ...devices["Pixel 7"] } },
+		{ name: "phone", testIgnore: SERVER, use: { ...devices["Pixel 7"] } },
 		{
 			name: "desktop",
-			testIgnore: "shared.spec.ts",
+			testIgnore: SERVER,
 			use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
 		},
 		{
 			name: "shared",
-			testMatch: "shared.spec.ts",
+			testMatch: SERVER,
 			use: { ...devices["Pixel 7"], baseURL: SHARED },
 		},
 	],

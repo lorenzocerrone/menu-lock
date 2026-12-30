@@ -17,6 +17,12 @@ import { day, dropBefore, isItem, KEEP_PAST_DAYS, type Plan, plannedDates } from
 import { keepPurchases, type Purchase } from "./purchases";
 import { covers, pruneTicks, type Ticks } from "./ticks";
 
+/** The household that was there first. What doesn't say which household it is about is about this one. */
+export const HOME = "home";
+
+/** In the address of what the app asks for: the id of the household it shows. */
+export const SHOWING = "household";
+
 /**
  * Edits sent together. `id` is the batch's own: a phone that never heard back
  * sends the same batch again, and the server applies it only once. `today` is
