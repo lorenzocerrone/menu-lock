@@ -7,7 +7,9 @@
  *   { "version": 1, "plan": <planCodec.ts>,
  *     "grocery": { "ticks": { <line>: { <unit>: amount } }, "range": "all" | { "days": n } },
  *     "waiting": [{ "id", "edits": [<edits.ts>] }], "purchases": [<today's, purchases.ts>],
- *     "cooking": <cooking.ts>, absent when nothing is }
+ *     "cooking": <cooking.ts>, absent when nothing is,
+ *     "reset": the last reset this phone knows of, absent when it knows of none,
+ *     "dropped": how many changes one took, until someone has seen that; absent when none }
  */
 import { z } from "zod";
 import type { Cooking } from "./cooking";
@@ -29,6 +31,8 @@ export type StoredState = {
 	waiting: WaitingBatch[];
 	purchases: readonly Purchase[];
 	cooking?: Cooking;
+	reset?: string;
+	dropped?: number;
 };
 
 export const NOTHING_STORED: StoredState = {
@@ -53,6 +57,8 @@ const stored = z.object({
 	// Missing in what was stored before phase 2b.
 	purchases: z.array(purchaseSchema).catch([]),
 	cooking: cookingSchema.optional().catch(undefined),
+	reset: z.string().optional().catch(undefined),
+	dropped: z.number().int().positive().optional().catch(undefined),
 });
 
 export function encodeStored(state: StoredState): string {
@@ -63,6 +69,8 @@ export function encodeStored(state: StoredState): string {
 		waiting: state.waiting,
 		purchases: state.purchases,
 		cooking: state.cooking,
+		reset: state.reset || undefined,
+		dropped: state.dropped || undefined,
 	});
 }
 
@@ -96,5 +104,7 @@ export function decodeStored(
 		}),
 		purchases: parsed.data.purchases,
 		...(parsed.data.cooking ? { cooking: parsed.data.cooking } : {}),
+		...(parsed.data.reset ? { reset: parsed.data.reset } : {}),
+		...(parsed.data.dropped ? { dropped: parsed.data.dropped } : {}),
 	};
 }

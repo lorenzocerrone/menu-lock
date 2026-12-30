@@ -128,3 +128,29 @@ it("says it is offline only when that lasts", () => {
 	p.hear(EMPTY);
 	expect(p.offline.at(-1)).toBe(false);
 });
+
+it("drops what was changed before a reset it hears of only now, and says how much", () => {
+	const p = phone();
+	p.hear(EMPTY);
+	p.add("Milk");
+	expect(p.sent()[0]).toMatchObject({ reset: "" }); // it knows of none
+	p.hear({ ...(EMPTY as object), done: p.sent()[0].id } as ServerMessage);
+	p.sync.lost();
+	p.add("Soap");
+	p.add("Candles");
+	p.sync.wake();
+	const after = { ...(EMPTY as object), rev: 9, reset: "r1" } as ServerMessage;
+	p.hear(after);
+	expect(p.sent()).toEqual([]);
+	expect(p.waiting()).toEqual([]);
+	expect(p.store.getState()).toMatchObject({ plan: EMPTY_PLAN, dropped: 2, reset: "r1" });
+
+	p.add("Glue"); // made after it, so it counts
+	p.hear(after);
+	expect(p.sent()).toMatchObject([{ reset: "r1" }]);
+	p.hear(EMPTY); // an older server says nothing of resets
+	expect(p.waiting()).toHaveLength(1);
+	expect(p.store.getState()).toMatchObject({ dropped: 2, reset: "r1" });
+	p.store.getState().seenDropped();
+	expect(p.store.getState().dropped).toBe(0);
+});

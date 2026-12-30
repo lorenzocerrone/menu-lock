@@ -5,6 +5,7 @@
 import { DATA } from "../src/dataset";
 import type { Answer } from "../src/lib/assistant";
 import { type IsoDate, isoDateIn } from "../src/lib/dates";
+import { type Erase, eraseSchema } from "../src/lib/household";
 import { readPeople, whoIs } from "../src/lib/people";
 import { type AppWish, appWishesSchema } from "../src/lib/recipeChanges";
 import { type FetchKeys, signedInAs } from "./access";
@@ -18,6 +19,8 @@ export type Env = {
 			stopped(): Promise<string | null>;
 			/** Changes recipes for good, all or none; each another one. `person` is who asked. */
 			changeRecipes(wishes: readonly AppWish[], person: string, today: IsoDate): Promise<Answer>;
+			/** Erases for everyone; `false` when it can't. Not among the tools: an AI app may not. */
+			erase(what: Erase, person: string, today: IsoDate): Promise<boolean>;
 		} & HouseholdTools;
 	};
 	ACCESS_TEAM: string;
@@ -36,6 +39,8 @@ export const HISTORY = "/api/history";
 export const CHANGES = "/api/recipe-changes";
 /** Where the app changes recipes (`AppWish`, or a list of them). */
 const RECIPE = "/api/recipe";
+/** Where the app starts over (`eraseSchema`). */
+const ERASE = "/api/erase";
 /** Who is signed in, or why they get nothing; and whether the shared plan is `stopped`. */
 const ME = "/api/me";
 /** For AI apps (mcp.ts). */
@@ -51,7 +56,7 @@ export async function handle(
 	now: number,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	if (![LIST, PURCHASES, HISTORY, CHANGES, RECIPE, ME, MCP].includes(url.pathname))
+	if (![LIST, PURCHASES, HISTORY, CHANGES, RECIPE, ERASE, ME, MCP].includes(url.pathname))
 		return new Response("Not found", { status: 404 });
 
 	const token = request.headers.get("Cf-Access-Jwt-Assertion");
@@ -67,23 +72,32 @@ export async function handle(
 		return handleMcp(request, caller, DATA, now);
 	}
 
-	const method = url.pathname === RECIPE ? "POST" : "GET";
+	const changes = url.pathname === RECIPE || url.pathname === ERASE;
+	const method = changes ? "POST" : "GET";
 	if (request.method !== method) return new Response("Method not allowed", { status: 405 });
 	const headers = { "Cache-Control": "no-store" };
 	if (refused) return Response.json(who, { status: 403, headers });
-	if (url.pathname === RECIPE) {
+	if (changes) {
 		// As below: another site could send this with the visitor's login.
 		if (request.headers.get("Origin") !== url.origin)
 			return new Response("Wrong origin", { status: 403 });
-		const wishes = appWishesSchema.safeParse(await request.json().catch(() => null));
-		if (!wishes.success) return new Response("Not a change to a recipe", { status: 400 });
+		const sent = await request.json().catch(() => null);
 		const today = isoDateIn(new Date(now), TIME_ZONE);
+		const household = env.HOUSEHOLD.getByName(who.household);
+		let work: () => Promise<boolean>;
+		if (url.pathname === ERASE) {
+			const wish = eraseSchema.safeParse(sent);
+			if (!wish.success) return new Response("Not something to erase", { status: 400 });
+			work = () => household.erase(wish.data.erase, who.id, today);
+		} else {
+			const wishes = appWishesSchema.safeParse(sent);
+			if (!wishes.success) return new Response("Not a change to a recipe", { status: 400 });
+			work = async () => !(await household.changeRecipes(wishes.data, who.id, today)).failed;
+		}
 		// It may still run the code from before this question, for some minutes after a deploy.
-		const answer = await env.HOUSEHOLD.getByName(who.household)
-			.changeRecipes(wishes.data, who.id, today)
-			.catch(() => null);
-		if (!answer) return new Response("Try again in a minute", { status: 503, headers });
-		return Response.json({ saved: !answer.failed }, { status: answer.failed ? 409 : 200, headers });
+		const saved = await work().catch(() => null);
+		if (saved === null) return new Response("Try again in a minute", { status: 503, headers });
+		return Response.json({ saved }, { status: saved ? 200 : 409, headers });
 	}
 	if (url.pathname === ME) {
 		const { id, name } = who;

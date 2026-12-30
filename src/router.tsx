@@ -9,6 +9,7 @@ import { type QuerySearch, queryFromSearch, queryToSearch } from "./lib/filters"
 import { CookPage } from "./routes/cook";
 import { DeletedPage } from "./routes/deleted";
 import { GroceryPage } from "./routes/grocery";
+import { HouseholdPage } from "./routes/household";
 import { NotFoundPage } from "./routes/notFound";
 import { PlannerPage } from "./routes/planner";
 import { RecipePage } from "./routes/recipe";
@@ -61,6 +62,13 @@ const recipeRoute = createRoute({
 	}),
 });
 
+/** The household's things that are on no other page: its deleted recipes, and starting over. */
+const householdRoute = createRoute({
+	getParentRoute: () => shellRoute,
+	path: "/household",
+	component: HouseholdPage,
+});
+
 /** The deleted recipes, to bring back. */
 const deletedRoute = createRoute({
 	getParentRoute: () => shellRoute,
@@ -86,6 +94,7 @@ const routeTree = rootRoute.addChildren([
 		plannerRoute,
 		recipesRoute,
 		recipeRoute,
+		householdRoute,
 		deletedRoute,
 		groceryRoute,
 		cookRoute,

@@ -729,3 +729,113 @@ it("deletes several recipes together, or none of them", async () => {
 		expect(recipes?.recipes).toContainEqual(expect.objectContaining({ id, hidden: true }));
 	expect(await use("search_recipes")).not.toContain("lasagna");
 });
+
+const erase = async (what: string, origin = HTTP) =>
+	(
+		await fetch(`${HTTP}/api/erase`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Origin: origin },
+			body: JSON.stringify({ erase: what }),
+		})
+	).status;
+const rowsOf = (table: string): number => {
+	const files = globSync(join(data, "**/*.sqlite")).filter((file) => !file.includes("metadata"));
+	for (const file of files) {
+		const db = new DatabaseSync(file, { readOnly: true });
+		const has = db.prepare("SELECT 1 FROM sqlite_master WHERE name = ?").get(table);
+		const row = has && db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get();
+		db.close();
+		if (row) return Number(row.n);
+	}
+	throw new Error(`no table ${table}`);
+};
+
+it("starts over for everyone, but keeps what was cooked and bought", async () => {
+	const [a, b] = await Promise.all([phone(), phone()]);
+	await Promise.all([a.next(), b.next()]);
+	const day = (id: string, days: number): Edit => ({
+		do: "addMeal",
+		id,
+		date: addDays(today, days),
+		recipe: "tacos-k3f9",
+	});
+	const dish = { id: "dish", date: today, recipe: "tacos-k3f9", servings: 2, step: 0, timers: [] };
+	a.send("full", day("just-eaten", -3), day("next", 2), buy("milk"), { do: "cook", cooking: dish });
+	const [{ rev, cooking }] = await Promise.all([a.next(), b.next()]);
+	expect(cooking).toBeDefined();
+	const [cookedBefore, boughtBefore] = [await cooked(), await history()];
+	expect(cookedBefore.map(({ id }) => id)).toContain("just-eaten");
+
+	expect(await erase("everything", "https://evil.example")).toBe(403);
+	expect(await erase("everything")).toBe(200);
+	const [toA, toB] = await Promise.all([a.next(), b.next()]);
+	expect(toB).toEqual(toA);
+	expect(toA).toEqual({
+		type: "state",
+		rev: rev + 1, // and not 0, or the next phone would bring its own plan back
+		plan: { dates: {}, extras: [] },
+		ticks: {},
+		purchases: [],
+		recipes: { rev: "", recipes: [], ingredients: {} },
+		reset: expect.any(String),
+	});
+	// The meal of three days ago was only in the plan, and its recipe is gone.
+	expect(await cooked()).toEqual(cookedBefore);
+	expect((await cooked()).find(({ id }) => id === "just-eaten")?.title).toBe("Better Tacos");
+	expect(await history()).toEqual(boughtBefore);
+	for (const table of ["recipe_versions", "ingredients", "cooking", "set_aside"])
+		expect(rowsOf(table)).toBe(0);
+	expect(await use("search_recipes")).not.toContain("Tacos");
+});
+
+it("ignores what a phone changed before a reset it hadn't heard of, but not what an older app did", async () => {
+	const a = await phone();
+	const { rev, reset } = await a.next();
+	const send = (id: string, more: object) =>
+		a.raw(JSON.stringify({ id, today, edits: [add(id)], ...more }));
+	for (const [id, knew] of [
+		["before-any", ""],
+		["before-last", "an-earlier-one"],
+	]) {
+		send(id as string, { reset: knew });
+		const told = await a.next();
+		expect(told).toMatchObject({ rev, reset }); // which makes the phone drop it
+		expect(told).not.toHaveProperty("done");
+	}
+	send("after-it", { reset });
+	expect(extras(await a.next())).toEqual(["after-it"]);
+	send("older-app", {});
+	expect(extras(await a.next())).toEqual(["after-it", "older-app"]);
+	a.raw(JSON.stringify({ id: "own-plan", today, edits: [add("mine")], first: true }));
+	expect(extras(await a.next())).toEqual(["after-it", "older-app"]);
+});
+
+it("deletes the history alone, with the past days the plan still has", async () => {
+	const a = await phone();
+	await a.next();
+	const day = (id: string, days: number): Edit => ({
+		do: "addMeal",
+		id,
+		date: addDays(today, days),
+		recipe: "carbonara",
+	});
+	a.send("around", day("past", -3), day("ahead", 3), buy("eggs"));
+	const before = await a.next();
+	expect((await cooked()).map(({ id }) => id)).toContain("past");
+	expect(await erase("history")).toBe(200);
+	const after = await a.next();
+	expect(await cooked()).toEqual([]);
+	expect(await history()).toEqual([]);
+	expect(Object.keys(after.plan.dates)).toEqual([addDays(today, 3)]);
+	expect(after).toMatchObject({ reset: before.reset, purchases: before.purchases });
+	expect(extras(after)).toEqual(extras(before));
+	a.send("later", buy("bread"));
+	await a.next();
+	expect((await history()).map(({ id }) => id)).toEqual(["bread"]);
+
+	// After a restart nothing comes back, and phones still hear of the reset.
+	await stop();
+	await start();
+	expect(await cooked()).toEqual([]);
+	expect(await (await phone()).next()).toMatchObject({ reset: before.reset });
+});

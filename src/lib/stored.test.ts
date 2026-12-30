@@ -40,6 +40,8 @@ describe("stored state", () => {
 		expect(raw).toContain('"onion":{"total":250}');
 		expect(decode(raw)).toEqual(state);
 		expect(decode(encodeStored(NOTHING_STORED))).toEqual(NOTHING_STORED);
+		const reset = { ...state, reset: "r1", dropped: 2 };
+		expect(decode(encodeStored(reset))).toEqual(reset);
 		expect(encodeStored(NOTHING_STORED)).toBe(
 			'{"version":1,"plan":{},"grocery":{"ticks":{},"range":"all"},"waiting":[],"purchases":[]}',
 		);

@@ -66,13 +66,13 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
 src/dataset.ts   the bundled data, validated and resolved once (DATA). Only what starts the app or the
                  server reads it (src/state/app.ts, worker/handle.ts, worker/household.ts)
 src/state/       the store (store.ts), its one instance and hooks (app.ts), the live
-                 connection (sync.ts), the login (session.ts), changing a recipe (recipeChanges.ts), storage,
+                 connection (sync.ts), the login (session.ts), changing a recipe (recipeChanges.ts), starting over (erase.ts), storage,
                  sound.ts (a timer that is done rings)
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
                  RecipePicker, DayPicker, MealSheet, MealShopping, MealChanges, ShoppingLine,
                  ExtraInput, ItemEditor, CookingStrip, StepTree, StepActions, TimerCard, RecipeMark, RecipeDelete, PageTitle, Stamp, Roll, Underline, Toasts;
                  styles.ts, motion.ts
-src/routes/      pages: planner (`/`), recipes, recipe, deleted (`/deleted`), grocery, cook (`/cook`, cards on a phone, a map beside one step on a wide screen); the route table is src/router.tsx
+src/routes/      pages: planner (`/`), recipes, recipe, household (`/household`: the deleted recipes, both resets), deleted (`/deleted`), grocery, cook (`/cook`, cards on a phone, a map beside one step on a wide screen); the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
 worker/          the server on Cloudflare: handle.ts (the door), access.ts (checks the login, says who),
                  mcp.ts (the tools an AI app has: read and change the plan, the grocery list and recipes, and cook),
@@ -113,9 +113,12 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - **Household recipes** (roadmap, step E) are versions of shared ones, or new ones with their own
   ingredients (ids end in `-` and four letters or digits, `tacos-k3f9`). They are added and changed only through an AI app; deleting (hiding), bringing back and going back to a version can be done in the app too (roadmap, step R), which needs a connection: `/api/recipe`, never an `Edit`. Both go through `src/lib/recipeChanges.ts`. They are stored by the server, sent in the
   `state` message and kept by each phone. Read them leniently (`src/lib/own.ts`): one that can't be
-  read is left out, never deleted. Their tables are only ever added to, and keep the old names of fields
+  read is left out, never deleted. Their tables are only ever added to, except by a reset, and keep the old names of fields
   (`asStored`, `prepTime`), which older phones need. A hidden one is in
   `data.recipeById` but not in `data.recipes`. What its page says about it is its `Mark` (`own.ts`).
+- **Starting over** (roadmap, step R): `/api/erase`, never an `Edit` and never a tool for AI apps. Each reset has
+  an id that phones send with their changes, so that those from before it don't count. The state is emptied,
+  never deleted: at `rev` 0 the next phone's plan would become the household's.
 - **Cooking** (roadmap, step K): the household cooks one dish at a time, `Shared.cooking`. The server keeps it in
   a table of its own, never in the plan's state. A timer is stored as when it ends. `step` is the first step that isn't done, and `ahead` has later ones that are: an older app knows only `step`. An `Edit` about it has the
   session's id, so it does nothing once another dish is cooked.

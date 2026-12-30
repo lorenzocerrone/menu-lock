@@ -595,6 +595,19 @@ export function formatOffline(waiting: number): string {
 	return waiting === 0 ? "offline" : `offline · ${waiting} to send`;
 }
 
+/** Told once to whoever changed something on a phone that heard of a reset only later. */
+export function formatDropped(changes: number): string {
+	const were = changes === 1 ? "was" : "were";
+	return `Everything was reset for the household. ${formatCount(changes, "change")} made on this phone before it heard of that ${were} dropped.`;
+}
+
+/** What a reset leaves; without the numbers when they can't be had. */
+export function formatKept(history: { cooked: number; bought: number } | null): string {
+	return history
+		? `Kept: ${formatCount(history.cooked, "meal")} cooked and ${formatCount(history.bought, "thing")} bought.`
+		: "Kept: the meals you cooked and the things you bought.";
+}
+
 /** Told by the server, in the app, while it leaves what is stored alone (worker/household.ts). */
 export const STOPPED = "The shared plan can't be read right now.";
 

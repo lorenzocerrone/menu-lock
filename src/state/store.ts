@@ -70,6 +70,12 @@ export type AppState = {
 	base: Shared;
 	/** This phone's changes that the server doesn't have yet, oldest first. */
 	waiting: WaitingBatch[];
+	/** The last time everything was erased, as far as this phone knows; "" for never. */
+	reset: string;
+	/** How many of this phone's changes a reset took before the server had them, until that was seen. */
+	dropped: number;
+	/** That was seen. */
+	seenDropped: () => void;
 
 	/** Something arrived from the server. */
 	receive: (message: ServerMessage) => void;
@@ -200,12 +206,15 @@ export function createAppStore(
 			if (cooking) edit(change(cooking));
 		};
 
-		const { plan, grocery, waiting, purchases, cooking } = initial;
+		const { plan, grocery, waiting, purchases, cooking, reset = "", dropped = 0 } = initial;
 		const base = { plan, ticks: grocery.ticks, purchases, ...(cooking ? { cooking } : {}) };
 		const { data, marks } = withOwn(shared, own);
 		return {
 			own,
 			marks,
+			reset,
+			dropped,
+			seenDropped: () => set({ dropped: 0 }),
 			...show({
 				data,
 				today,
@@ -229,6 +238,10 @@ export function createAppStore(
 					// Before the plan is read, which may name what is new.
 					const { data, marks } = own === state.own ? state : withOwn(shared, own);
 					let waiting = state.waiting.filter((batch) => batch.id !== done);
+					// Everything was erased since: what was changed before that is not for what there is now.
+					const { reset = state.reset } = message;
+					const dropped = reset === state.reset ? 0 : waiting.length;
+					if (dropped > 0) waiting = [];
 					// Nobody has shared anything yet: this phone's plan is the household's.
 					const mine = rev === 0 ? rebuild(upcoming(state.base, state.today, data)) : [];
 					if (mine.length > 0) waiting = [{ id: newId(), edits: mine, first: true }, ...waiting];
@@ -242,6 +255,8 @@ export function createAppStore(
 						}),
 						own,
 						marks,
+						reset,
+						dropped: state.dropped + dropped,
 					};
 				}),
 			setToday: (today) => set((state) => show({ ...state, today })),

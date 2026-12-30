@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DICTIONARY, fixtureData, recipeFile } from "./fixtures";
-import { NO_OWN, type Own, type OwnRecipe, readChanges, readOwn, withOwn } from "./own";
+import { countOwn, NO_OWN, type Own, type OwnRecipe, readChanges, readOwn, withOwn } from "./own";
 
 const shared = fixtureData([
 	recipeFile("dal", 4, [{ ingredient: "onion", amount: 1 }], { image: "dal.svg" }),
@@ -83,6 +83,23 @@ describe("withOwn", () => {
 		expect(kind("dal", { title: 7 })).toBe("unreadable");
 		expect(kind("dal", raw("dal", "nothing"))).toBe("unreadable");
 		expect(kind("dal", null, { hidden: true })).toBe("hidden");
+	});
+
+	it("counts what the household has of its own, and what it changed or deleted", () => {
+		const { marks } = withOwn(
+			shared,
+			own(
+				[
+					entry("bowl-k3f9", raw("bowl-k3f9", "seitan-x1y2")),
+					entry("soup-k3f9", raw("soup-k3f9", "onion"), { hidden: true }),
+					entry("dal", null, { hidden: true }),
+					entry("carbonara", null), // the original again
+				],
+				seitan,
+			),
+		);
+		expect(countOwn(marks)).toEqual({ own: 2, changed: 1 });
+		expect(countOwn(new Map())).toEqual({ own: 0, changed: 0 });
 	});
 
 	it("never replaces a shared ingredient", () => {

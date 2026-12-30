@@ -52,6 +52,7 @@ const list = (...people: object[]) => JSON.stringify({ people });
 let reached = 0;
 let stopped: () => Promise<string | null> = async () => null;
 let changeRecipes: ReturnType<Env["HOUSEHOLD"]["getByName"]>["changeRecipes"];
+let erase: ReturnType<Env["HOUSEHOLD"]["getByName"]>["erase"];
 /** Which household was asked, and for whom. */
 let asked: (string | null)[] = [];
 const env: Env = {
@@ -70,6 +71,7 @@ const env: Env = {
 			versions: () => Promise.reject(new Error("not in these tests")),
 			changeRecipe: () => Promise.reject(new Error("not in these tests")),
 			changeRecipes: (...call) => changeRecipes(...call),
+			erase: (...call) => erase(...call),
 		}),
 	},
 	ACCESS_TEAM: TEAM,
@@ -222,6 +224,36 @@ describe("the server", () => {
 		expect(await post(ada, hide, app)).toBe(409);
 		changeRecipes = () => Promise.reject(new Error("older code"));
 		expect(await post(ada, hide, app)).toBe(503);
+	});
+
+	it("starts over for the app itself, in the name of who is signed in", async () => {
+		const calls: unknown[] = [];
+		erase = async (...call) => {
+			calls.push(call);
+			return true;
+		};
+		const app = new URL(URL_).origin;
+		const post = async (jwt: string | null, body: object, origin = app) =>
+			(await answer(jwt, "erase", {}, body, origin)).status;
+		const ada = await token();
+		for (const what of ["everything", "history"]) {
+			expect(await post(ada, { erase: what })).toBe(200);
+			expect(calls.pop()).toEqual([what, "ada", "2026-12-27"]);
+		}
+		const all = { erase: "everything" };
+		expect(await post(ada, all, "https://evil.example")).toBe(403);
+		expect(await post(ada, all, "")).toBe(403);
+		expect(await post(null, all)).toBe(403);
+		expect(await post(await token({ email: "eve@example.com" }), all)).toBe(403);
+		for (const body of [{}, { erase: "recipes" }, { ...all, person: "zoe" }])
+			expect(await post(ada, body)).toBe(400);
+		expect((await answer(ada, "erase")).status).toBe(405);
+		expect(calls).toEqual([]);
+
+		erase = async () => false;
+		expect(await post(ada, all)).toBe(409);
+		erase = () => Promise.reject(new Error("older code"));
+		expect(await post(ada, all)).toBe(503);
 	});
 
 	it("tells the app when the shared plan can't be read, and does without a household that can't say", async () => {
