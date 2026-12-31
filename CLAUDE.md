@@ -27,7 +27,8 @@ on, then discuss the plan and the open questions with the user **before** writin
 - `npm run e2e -- --trace off`: Playwright flows against the production build.
 - `npm run shots`: build and screenshot every screen into `shots/` (phone + desktop,
   light + dark). **Run after any visual change and look at the images.** New screen:
-  add it to `SCREENS` in `scripts/shots.ts`.
+  add it to `SCREENS` in `scripts/shots.ts`. Only some: `tsx scripts/shots.ts recipe cook`
+  takes those whose names start so, from the last build.
 - `npm run build`: production build: the app into `dist/`, the server into `dist-worker/`.
 - `npm run test:server`: the server for real, on this machine (`tests/server/`). Build
   first. `npm run dev:server` runs it by itself, with a made-up person instead of a login.
