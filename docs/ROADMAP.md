@@ -16,7 +16,10 @@ Cooking mode (K) is done but for saying when to start each preparation. So are r
 and likes and sorting (F).
 Several households, the rest of D, are done too (2026-12-30: someone wanted to try it).
 **Now: a round of styling**, "cut paper": the rules and the order of its pull requests are in
-[`decisions.md`](decisions.md). No step of the table is under way. Keep this line true.
+[`decisions.md`](decisions.md). No step of the table is under way.
+**Next, not started: a trial with other people** (the user, 2026-12-30): the app on a computer with an agent (L)
+and a guest version (W), to get feedback and see whether anyone is interested. Hosting your own (H) waits for that
+feedback. Their order is under "Opening it to others", proposed and not decided. Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
 | ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -32,6 +35,10 @@ Several households, the rest of D, are done too (2026-12-30: someone wanted to t
 | K. Cooking mode        | One step at a time on a big screen, run by hand or by Claude    | "Done", said to Claude on a phone, moves the tablet                     |
 | R. Recipes in the app  | Edit, add, delete and bring back recipes by hand; start over    | A recipe edited on one phone shows on the other, without an AI app      |
 | F. Likes and sorting   | A heart per person; most cooked, not cooked lately              | "What shall we cook?" has a useful first answer                         |
+| L. On a computer       | A local program: the app and an agent on the same plan          | "No onion on Thursday", said to Claude, changes the open page           |
+| W. Guest version       | A public site that keeps everything on the device               | A plan made on a computer opens on a phone, and no server has it        |
+| H. Host your own       | A setup without the user's own settings, as easy as it can be   | Someone else gets their own copy running without help                   |
+| X. Delete a household  | Erases all that is stored of a household                        | Nothing of it is left but Cloudflare's restore points                   |
 | Later                  | Buying suggestions, prices and receipts, spending               |                                                                         |
 
 S came first because the steps after it store more, and can lose more; the user then found
@@ -66,8 +73,15 @@ was learned. If a large question comes up halfway, stop and ask again.
 
 ## Who it is for
 
-The user's household and a handful of people they know, on the user's own Cloudflare
-account. **Not a product**, and these follow from that:
+Four groups (the user, 2026-12-30; until then only the first):
+
+- **The user's household and a short list of people they know**, on the user's own Cloudflare account.
+- **Anyone with an AI app on their computer**: the plan is kept there (L).
+- **Anyone, as a guest**, on a public site that stores nothing about them (W).
+- **Anyone who hosts their own copy**, on their own account (H).
+
+**What must hold for all of it** (the user, 2026-12-30): costs can't run away, security is no great
+worry, and it stays open source and free. So on what the user hosts:
 
 - No sign-up, no invitations from inside the app, no public pages with anyone's data. A
   person gets in when the user adds them, and is out when the user removes them.
@@ -75,7 +89,8 @@ account. **Not a product**, and these follow from that:
   plan includes 50 people).
 - Nothing that needs looking after: no central database, no scheduled jobs, no paid
   services, no administration screens.
-- When a feature only makes sense for strangers or for many people, it isn't built.
+- When a feature only makes sense with accounts for strangers, it isn't built (see "Public accounts" under
+  Later).
 
 ## S. Safety
 
@@ -628,6 +643,162 @@ lately".
 
 Left for later: "cooked 6 times" and "most cooked", once there is more history.
 
+## Opening it to others
+
+The user loves the part where an agent and the app work on the same plan, and wants to offer it without the risk
+and burden of holding other people's data. An agent and a page can only share a live plan if some server
+holds it, so the question is whose server. First it is the person's own computer (L), later perhaps their own
+Cloudflare account (H), and never the user's.
+
+**The first release is a trial** (the user, 2026-12-30): good enough to try, not complete. The user plans mostly on
+a phone, and finds the computer fine for this.
+
+- **In it**: L, W, and a way to send a plan from one to the other.
+- **Not in it**: live sync with the phone, sharing a live plan between people, accounts.
+- **Feedback without tracking anyone**: a link in the app, what GitHub counts, and asking a few people whether they
+  still use it in the second week.
+- **What would follow from it**: "I want this live on my phone" or "my partner on it" leads to H. Silence means stop.
+
+**Order, proposed** (to discuss with the user)
+
+1. **Try the program** (the first pull request of L), as whether it runs outside Cloudflare is the biggest unknown.
+2. **The guest version** (W), with opening a plan from a link.
+3. **The rest of L**, with "send to my phone". Then show it to people.
+4. **H**, if the feedback asks for it.
+
+X depends on none of these and is small. It is for the people the user already hosts, so it can come at any time.
+
+**Looked at and dropped** (2026-12-30): a connector on the internet that keeps nothing (an agent couldn't see
+what changed on the phone); a live plan behind a secret link (the user wasn't convinced: the link is the only key, and
+it means holding strangers' plans).
+
+## L. On a computer
+
+A small program on Windows, macOS or Linux keeps the plan in a file, shows the app in the browser at a local
+address, and gives an agent its tools. A change made by either shows in the other at once.
+
+**Agreed with the user** (2026-12-30)
+
+- **A normal program first**, started with one command. It opens the app and offers the tools, and works without any
+  agent too. A one-click install for Claude's desktop app is a thin wrapper around it, so nothing depends on Claude.
+- **For any agent that can run a local MCP program**, Claude first. No account, and nothing is sent to the user.
+- **The tools are the ones there are**, own recipes included: strangers will want theirs on the first day.
+
+**To get right**
+
+- **It has to run outside Cloudflare.** `test:server` starts our server locally with `wrangler dev`, which is a tool for
+  developers. Either Cloudflare's runtime is shipped along, or `worker/household.ts` gets another place to
+  store under it. Its rules stay the same code.
+- **The wrapper for Claude** is an [MCP bundle](https://claude.com/docs/connectors/building/mcpb) (`.mcpb`), which brings
+  Node to run it. The command alone needs Node on the computer, unless the program brings its own.
+- **Linux** has the command. Claude's desktop app wasn't confirmed for it.
+- **Agents behave differently**: the tools were written for Claude and tried with it. Another may ask less before it changes
+  something. Try each before saying that it is supported.
+- **One program, however many use it**: each agent starts its own, and two of them must not write to one file.
+- **Only this computer may reach it.** Any website can send requests to a local address, so check `Host` and
+  `Origin`, and listen on this machine only.
+- **There is no login**: one made-up person, as `NO_LOGIN` does for the tests. Never let that way in reach the live app.
+- **Updates must not lose anyone's plan**, and must still read what an older one stored. A file that can be
+  copied is the backup.
+
+**Pull requests**, as proposed: 1. a trial, not for release: the program runs by itself, an agent changes the plan and
+the open page shows it, Claude's desktop app can install it, and one other agent can use it; 2. the program as it
+should be; 3. sending to the phone (W has the other end); 4. the wrapper for Claude, and how to install both.
+
+**Open questions**
+
+- How do people get the program: through npm, or a download that needs nothing else?
+- Which other agent is tried first?
+- What does the Household page show here, where there is one person?
+
+## W. Guest version
+
+The app for anyone, without an account: the plan, the grocery list, the recipes and cooking mode, on one
+device. No agent. It is also where a plan made on a computer goes to be used in the shop.
+
+**Agreed with the user** (2026-12-30)
+
+- **A site of its own, of static files only.** Cloudflare serves those free and without a limit, so it costs
+  nothing however many people use it. The household's app and its login stay as they are.
+- **Nothing a guest does reaches a server.** No analytics, and nothing loaded from other sites.
+- **A copy by link or QR code.** The plan is in the part of the address that browsers don't send. It is a copy: a
+  change on the phone doesn't go back.
+- **A short privacy page**: plans stay on the device, Cloudflare handles visitors' IP addresses, and how to
+  reach the user.
+
+**To get right**
+
+- **It is the same app, built without a server**, not a copy of it. That build must not look for the live list or the
+  login (`src/main.tsx` starts both), or say that it is offline.
+- **Changes wait for a server** (`waiting` in the store). Without one they would pile up for ever.
+- **What only the server does today**: the names behind the hearts, the history and "last cooked", and every change to
+  a recipe (`/api/recipe`). Each is hidden, or done on the device.
+- **A copy needs the recipes it uses.** `planCodec.ts` still reads and writes what plan links held, but a household's
+  own recipes were never in them. A recipe is about 1.3 KB, and a QR code holds under 3 KB, so several
+  own recipes may not fit: a link or a file then.
+- **Opening a copy never silently replaces a plan.** It says what will change and asks. Meals have ids, so it can add
+  what is new; one removed on the phone could come back with an older copy.
+- **A link can come from anyone**: read it as strictly as what a phone sends to the server.
+- **A browser can lose it.** Safari may clear a site's data after about a week without a visit, unless the
+  app is on the home screen. Say so.
+- **The deploy must not carry the household's Worker**, its database or its list of people.
+- Security headers, which the app doesn't have yet.
+
+**Open questions**
+
+- Can guests edit recipes? Proposed: not at first; later, on the device.
+- What makes the QR code? It is a new library, or code of our own: ask the user.
+- What is its address, and which contact address goes on the privacy page?
+
+## H. Host your own
+
+**Waits for the feedback on the trial.** Everything, with sharing and an agent on the phone too, on someone's own free
+Cloudflare account. They are responsible for their copy, and the user never sees its data.
+
+**Agreed with the user** (2026-12-30): the login stays Cloudflare Access, which each copy sets up for itself.
+
+**To get right**
+
+- **It must be easy**, or only technical people get the best part. Start with a trial: set up a second copy in an empty
+  account, and note every step a person has to do by hand. An agent may be able to do much of it. Not tried.
+- **The user's own settings are in the code**: `ACCESS_TEAM` and `ACCESS_AUD` in `wrangler.jsonc`. A copy must
+  be able to set its own and still take updates without a conflict. "home" is in Zurich unless the list of
+  people says otherwise: the guide must say so.
+- **The guide is for someone who has never used Cloudflare**: the account, the login, the list of people,
+  Claude, updating, and removing it all again. The README's steps are the start.
+- **What is stored must stay readable for copies that update rarely**, as for a phone that was offline.
+- **Someone else tries it from scratch** before it is called done.
+
+**Open questions**
+
+- Does Cloudflare's "Deploy" button work with this Worker, its database and its required secret? Try it.
+- How does a copy get updates: a fork that is synced by hand, or something simpler?
+- Can a plan from L move into it?
+- A company that hosts open-source apps for people (PikaPods, for example) could run copies for those who can't.
+  It would need a version that runs outside Cloudflare, and L may bring that closer.
+
+## X. Delete a household
+
+"Reset" keeps the history, and a household that nobody is in keeps its data. Someone who leaves should
+be able to have it all gone.
+
+**Agreed with the user** (2026-12-30): the people the user hosts are told what is stored and that the user could
+technically see it, and it is deleted if they ask.
+
+**To get right**
+
+- **Everything goes**: every table, the history and what was set aside too. Cloudflare's restore points may keep it
+  for up to 30 days more; say so.
+- **A phone that was offline must not bring it back**: at `rev` 0 the next phone's plan becomes the
+  household's. The id is still never used again.
+- **Phones keep their last copy**, which the server can't erase.
+
+**Open questions**
+
+- Who does it, and where: the user by hand, or a person on the Household page? Proposed: by hand, as the
+  list of people is.
+- What about one person who leaves a household that stays: their hearts, and their id on recipes and resets?
+
 ## One version, on Cloudflare
 
 The user chose this on 2026-12-27, after first keeping a static version up to date
@@ -707,6 +878,29 @@ reasons.
   its matches for approval before saving; approved matches are remembered. Real prices
   go in the database, with date and shop.
 - **Spending view.** One screen. Per-item charts can follow.
+
+## Public accounts, maybe
+
+Discussed with the user on 2026-12-30 and put off: L, W and H give most of it,
+without holding strangers' data. What was settled, if it comes back:
+
+- **A private account is a household of one**; sharing is inviting someone into it. Claude is there from the start.
+- **On a site and a Cloudflare account of its own**, on the free plan, with at most 20 households at first, by invitation.
+- **Google is the only login at first**, for the app and for Claude. Try that first: it is the biggest unknown.
+  Our server decides who gets in, as Google only says who someone is.
+- **Members are admins or not, and at least one is.** Only admins invite. People manage their own profile
+  and household in the app.
+- **A small central database** for people, households and who is in which (proposed). Each household keeps its own.
+
+**The GDPR is followed to the letter, from the first account** (the user). At least: a privacy page with the user's name
+and contact, download and deletion of one's data, storage in the EU, a data agreement with Cloudflare, a record of
+what is processed, a plan for a breach (72 hours), and a review of the login. An operator outside the EU who offers it
+to people there very likely also needs a paid representative in the EU (Article 27). This is not legal
+advice: a privacy lawyer looks at it before launch.
+
+**Further off: improving each other's recipes**, which interests the user most: offer another household a change, with the
+reason, and try it once on a planned meal before keeping it. It needs neither public listings, votes nor comments.
+A copy by link (W) that holds one recipe would be a start.
 
 ## Cooking, later
 
