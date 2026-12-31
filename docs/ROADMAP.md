@@ -15,7 +15,8 @@ done, and so is what S needed before F; the rest of S is parked until a later st
 Cooking mode (K) is done but for saying when to start each preparation. So are recipes in the app (R)
 and likes and sorting (F).
 Several households, the rest of D, are done too (2026-12-30: someone wanted to try it).
-**Now: nothing is under way**; the next step is for the user to choose. Keep this line true.
+**Now: a round of styling**, "cut paper": the rules and the order of its pull requests are in
+[`decisions.md`](decisions.md). No step of the table is under way. Keep this line true.
 
 | Step                   | What it adds                                                    | Done when                                                               |
 | ---------------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------- |
