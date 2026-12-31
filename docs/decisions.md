@@ -96,7 +96,8 @@ One pull request at a time, each with screenshots, waiting for the user's OK bef
 | 9   | The plan           | A small picture of each dish, and in the sheets that pick one (mock first)                         |
 | 10  | The rest           | The recipe form, sheets, empty pages, the wide screen; `CLAUDE.md` and old images tidied           |
 
-To watch: every drawing is kept offline by the app, so number 3 measures what they add to the first download.
+Every drawing is kept offline by the app. Measured in number 3, compressed: 39 dishes are about 100 KB, the 171
+ingredients and items with one drawing per aisle 32 KB. The first download goes from about 377 to 516 KB.
 
 ## Opening it to others (2026-12-30)
 

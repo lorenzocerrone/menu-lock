@@ -39,6 +39,8 @@ on, then discuss the plan and the open questions with the user **before** writin
   list of what can never go or change, because a household's own recipes may use it.
 - `npm run people`: check a list of people (`people.json`, never committed) before it goes
   into Cloudflare.
+- `npm run art`: redraw the illustrations after changing `scripts/art/`: `public/images/dishes/` and
+  `food.svg`. Look at all of them, large and small, in `shots/art.html`.
 - `npm run icons`: regenerate the icon PNGs after changing `public/icons/icon.svg`.
 
 `npm run check` also validates every file in `data/`. Its messages name the file and the
@@ -51,7 +53,8 @@ In cloud sessions Chromium is pre-installed: never run `playwright install`.
 
 ```
 data/            ingredients.json (the dictionary), recipes/<id>.json, published.json (generated)
-public/          images/<id>.svg (+ placeholder.svg), icons/
+public/          images/dishes/<id>.svg and images/food.svg (cut paper, generated; no screen shows them yet),
+                 images/<id>.svg (+ placeholder.svg; the old ones, still shown), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
@@ -82,7 +85,7 @@ worker/          the server on Cloudflare: handle.ts (the door), access.ts (chec
 tests/server/    the server's tests
 tests/e2e/       Playwright flows (helpers.ts puts a plan on the phone); shared.spec.ts has two
                  phones and the real server, households.spec.ts two households on it, the others have no server
-scripts/         shots.ts, gen-schema.ts, gen-icons.ts, the one-off migration
+scripts/         art/ (the illustrations as simple shapes; cut.ts gives them their style), gen-art.ts, shots.ts, gen-schema.ts, gen-icons.ts, the one-off migration
 ```
 
 To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recipe/`).
