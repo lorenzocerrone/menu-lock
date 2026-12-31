@@ -7,6 +7,7 @@
   "cuisine": "Italian",
   "tags": ["salad", "no-cook"],
   "prep_time": 20,
+  "image": "panzanella.svg",
   "ingredients": [
     {
       "ingredient": "rustic_bread",

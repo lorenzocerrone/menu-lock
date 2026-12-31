@@ -8,6 +8,7 @@
   "tags": ["pasta", "quick"],
   "prep_time": 15,
   "cook_time": 12,
+  "image": "pasta_pesto.svg",
   "ingredients": [
     {
       "ingredient": "short_pasta",

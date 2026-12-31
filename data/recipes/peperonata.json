@@ -8,6 +8,7 @@
   "tags": ["side", "make-ahead"],
   "prep_time": 10,
   "cook_time": 35,
+  "image": "peperonata.svg",
   "ingredients": [
     {
       "ingredient": "bell_pepper",

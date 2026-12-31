@@ -8,6 +8,7 @@
   "tags": ["pasta", "classic"],
   "prep_time": 15,
   "cook_time": 30,
+  "image": "pasta_alla_norma.svg",
   "ingredients": [
     {
       "ingredient": "short_pasta",

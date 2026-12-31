@@ -8,6 +8,7 @@
   "tags": ["dessert", "make-ahead"],
   "prep_time": 15,
   "cook_time": 45,
+  "image": "ricotta_lemon_cake.svg",
   "ingredients": [
     {
       "ingredient": "ricotta",

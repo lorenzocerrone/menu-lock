@@ -8,6 +8,7 @@
   "tags": ["pasta", "classic"],
   "prep_time": 10,
   "cook_time": 25,
+  "image": "pasta_amatriciana.svg",
   "ingredients": [
     {
       "ingredient": "bucatini",

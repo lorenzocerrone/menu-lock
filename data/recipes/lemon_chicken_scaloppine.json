@@ -8,6 +8,7 @@
   "tags": ["main", "quick"],
   "prep_time": 10,
   "cook_time": 15,
+  "image": "lemon_chicken_scaloppine.svg",
   "ingredients": [
     {
       "ingredient": "chicken_breast",

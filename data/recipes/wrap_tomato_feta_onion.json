@@ -6,6 +6,7 @@
   "description": "Fresh, no-cook wraps with juicy tomatoes, crumbled feta and sharp red onion.",
   "tags": ["main", "quick", "no-cook"],
   "prep_time": 10,
+  "image": "wrap_tomato_feta_onion.svg",
   "ingredients": [
     {
       "ingredient": "tortilla",

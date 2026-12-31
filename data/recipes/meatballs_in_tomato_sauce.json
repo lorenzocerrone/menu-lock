@@ -8,6 +8,7 @@
   "tags": ["main", "comfort", "make-ahead"],
   "prep_time": 25,
   "cook_time": 40,
+  "image": "meatballs_in_tomato_sauce.svg",
   "ingredients": [
     {
       "ingredient": "ground_beef",

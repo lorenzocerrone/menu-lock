@@ -8,6 +8,7 @@
   "tags": ["main", "comfort", "make-ahead"],
   "prep_time": 20,
   "cook_time": 120,
+  "image": "beef_stew_wine_olives.svg",
   "ingredients": [
     {
       "ingredient": "stewing_beef",

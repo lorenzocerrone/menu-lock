@@ -8,6 +8,7 @@
   "tags": ["risotto", "comfort"],
   "prep_time": 10,
   "cook_time": 25,
+  "image": "radicchio_speck_risotto.svg",
   "ingredients": [
     {
       "ingredient": "arborio_rice",

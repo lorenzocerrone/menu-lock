@@ -7,6 +7,7 @@
   "tags": ["main"],
   "prep_time": 15,
   "cook_time": 40,
+  "image": "chicken_thighs_bacon_mustard.svg",
   "ingredients": [
     {
       "ingredient": "chicken_thigh",

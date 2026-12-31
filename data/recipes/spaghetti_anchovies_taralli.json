@@ -8,6 +8,7 @@
   "tags": ["pasta", "quick"],
   "prep_time": 5,
   "cook_time": 15,
+  "image": "spaghetti_anchovies_taralli.svg",
   "ingredients": [
     {
       "ingredient": "spaghetti",

@@ -8,6 +8,7 @@
   "tags": ["dessert", "make-ahead"],
   "prep_time": 15,
   "cook_time": 5,
+  "image": "panna_cotta.svg",
   "ingredients": [
     {
       "ingredient": "cream",

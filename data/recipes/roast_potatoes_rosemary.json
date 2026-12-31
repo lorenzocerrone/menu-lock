@@ -8,6 +8,7 @@
   "tags": ["side"],
   "prep_time": 10,
   "cook_time": 45,
+  "image": "roast_potatoes_rosemary.svg",
   "ingredients": [
     {
       "ingredient": "potato",

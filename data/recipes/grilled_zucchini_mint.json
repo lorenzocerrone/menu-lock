@@ -8,6 +8,7 @@
   "tags": ["side", "quick"],
   "prep_time": 10,
   "cook_time": 10,
+  "image": "grilled_zucchini_mint.svg",
   "ingredients": [
     {
       "ingredient": "zucchini",

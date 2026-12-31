@@ -8,6 +8,7 @@
   "tags": ["pasta", "comfort", "make-ahead", "classic"],
   "prep_time": 40,
   "cook_time": 150,
+  "image": "lasagna.svg",
   "ingredients": [
     {
       "ingredient": "lasagna_sheets",

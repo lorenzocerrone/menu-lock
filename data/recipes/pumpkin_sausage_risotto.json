@@ -8,6 +8,7 @@
   "tags": ["risotto", "comfort"],
   "prep_time": 15,
   "cook_time": 30,
+  "image": "pumpkin_sausage_risotto.svg",
   "ingredients": [
     {
       "ingredient": "arborio_rice",

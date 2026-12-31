@@ -8,6 +8,7 @@
   "tags": ["main"],
   "prep_time": 10,
   "cook_time": 20,
+  "image": "pork_loin_white_wine.svg",
   "ingredients": [
     {
       "ingredient": "pork_loin",

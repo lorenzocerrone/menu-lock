@@ -8,6 +8,7 @@
   "tags": ["risotto", "classic"],
   "prep_time": 5,
   "cook_time": 25,
+  "image": "saffron_risotto.svg",
   "ingredients": [
     {
       "ingredient": "arborio_rice",

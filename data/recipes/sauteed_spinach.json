@@ -8,6 +8,7 @@
   "tags": ["side", "quick"],
   "prep_time": 5,
   "cook_time": 5,
+  "image": "sauteed_spinach.svg",
   "ingredients": [
     {
       "ingredient": "spinach",

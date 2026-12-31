@@ -7,6 +7,7 @@
   "cuisine": "Italian",
   "tags": ["party", "quick", "no-cook"],
   "prep_time": 10,
+  "image": "prosciutto_breadsticks.svg",
   "ingredients": [
     {
       "ingredient": "breadsticks",

@@ -7,6 +7,7 @@
   "cuisine": "Italian",
   "tags": ["dessert", "make-ahead", "classic"],
   "prep_time": 30,
+  "image": "tiramisu.svg",
   "ingredients": [
     {
       "ingredient": "ladyfingers",

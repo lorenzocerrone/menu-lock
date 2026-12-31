@@ -8,6 +8,7 @@
   "tags": ["pasta", "comfort"],
   "prep_time": 15,
   "cook_time": 45,
+  "image": "pasta_sugo_finto.svg",
   "ingredients": [
     {
       "ingredient": "short_pasta",

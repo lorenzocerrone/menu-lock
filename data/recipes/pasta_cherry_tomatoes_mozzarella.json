@@ -8,6 +8,7 @@
   "tags": ["pasta", "quick"],
   "prep_time": 10,
   "cook_time": 15,
+  "image": "pasta_cherry_tomatoes_mozzarella.svg",
   "ingredients": [
     {
       "ingredient": "short_pasta",

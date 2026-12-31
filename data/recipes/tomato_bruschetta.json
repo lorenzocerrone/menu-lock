@@ -8,6 +8,7 @@
   "tags": ["party", "quick"],
   "prep_time": 10,
   "cook_time": 5,
+  "image": "tomato_bruschetta.svg",
   "ingredients": [
     {
       "ingredient": "rustic_bread",
