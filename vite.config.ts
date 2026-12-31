@@ -53,7 +53,7 @@ export default defineConfig({
 	],
 	preview: { port: 4173, strictPort: true },
 	test: {
-		include: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts"],
+		include: ["src/**/*.test.{ts,tsx}", "worker/**/*.test.ts", "scripts/**/*.test.ts"],
 		// Only Cloudflare has it; worker/household.test.ts brings its own.
 		alias: { "cloudflare:workers": new URL("worker/cloudflare.fake.ts", import.meta.url).pathname },
 	},

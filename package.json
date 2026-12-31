@@ -27,7 +27,8 @@
 		"people": "tsx scripts/check-people.ts",
 		"schema": "tsx scripts/gen-schema.ts && biome format --write schema",
 		"published": "tsx scripts/gen-published.ts && biome format --write data/published.json",
-		"icons": "tsx scripts/gen-icons.ts"
+		"icons": "tsx scripts/gen-icons.ts",
+		"art": "tsx scripts/gen-art.ts"
 	},
 	"dependencies": {
 		"@dnd-kit/core": "^6.3.1",
