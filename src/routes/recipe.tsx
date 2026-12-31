@@ -16,17 +16,19 @@ import {
 } from "../lib/format";
 import { canEdit } from "../lib/own";
 import { findMeal, isItem, type RecipeMeal } from "../lib/plan";
-import type { Step } from "../lib/steps";
+import { type Step, toolsOf } from "../lib/steps";
 import { useApp, useLastCooked } from "../state/app";
 import { wakeSound } from "../state/sound";
+import { FoodArt, RecipeArt, ToolArt } from "../ui/Art";
 import { DayPicker } from "../ui/DayPicker";
 import { HeartButton, LikedBy } from "../ui/Hearts";
 import { RecipeDelete } from "../ui/RecipeDelete";
 import { RecipeMark } from "../ui/RecipeMark";
 import { Roll } from "../ui/Roll";
-import { imageCrop, imageTransition, imageUrl } from "../ui/recipeImage";
+import { imageTransition } from "../ui/recipeImage";
 import { Sheet } from "../ui/Sheet";
 import { Stepper } from "../ui/Stepper";
+import { StepScene } from "../ui/StepScene";
 import { buttonPaper, buttonPrimary } from "../ui/styles";
 import { toast } from "../ui/toast";
 
@@ -75,7 +77,7 @@ function Steps({ steps }: { steps: readonly Step[] }) {
 						className={`flex w-full gap-3 rounded-card border border-rule-soft bg-inset p-3 text-left shadow-card ${done.has(i) ? "text-faint" : ""}`}
 					>
 						<span className="font-bold font-mono text-sienna">{formatStepNumber(i)}</span>
-						<span>
+						<span className="min-w-0 flex-1">
 							<span className="strike" data-on={done.has(i)}>
 								{step.text}
 							</span>
@@ -85,6 +87,10 @@ function Steps({ steps }: { steps: readonly Step[] }) {
 								</span>
 							) : null}
 						</span>
+						<StepScene
+							step={step}
+							className={`-my-1 size-16 transition-[opacity,filter] ${done.has(i) ? "opacity-35 grayscale" : ""}`}
+						/>
 					</button>
 				</li>
 			))}
@@ -136,12 +142,18 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 				</div>
 			</div>
 			<div
-				className={`mt-4 border border-rule-soft bg-inset p-2 shadow-lift ${mark ? "pb-1" : "pb-4"}`}
+				className={`mt-4 rounded-card border border-rule-soft bg-inset p-2 shadow-lift ${mark ? "pb-1" : "pb-4"}`}
 			>
-				<img src={imageUrl(recipe)} alt="" className={imageCrop} style={imageTransition(recipe)} />
+				<RecipeArt
+					recipe={recipe}
+					className="block aspect-[3/2] w-full rounded-[5px] wide:aspect-[16/9]"
+					style={imageTransition(recipe)}
+				/>
 				<div className="px-2">
 					<div className="mt-3 flex items-start justify-between gap-2">
-						<h2 className="font-bold text-2xl leading-tight">{recipe.title}</h2>
+						<h2 className="text-balance font-bold text-3xl leading-tight tracking-tight">
+							{recipe.title}
+						</h2>
 						<div className="-mt-2 -mr-2">
 							<HeartButton recipe={recipe.id} />
 						</div>
@@ -180,8 +192,9 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 					{lines.map((line, i) => (
 						<li
 							key={i}
-							className="flex min-h-line items-baseline border-rule-soft border-b py-2 last:border-b-0"
+							className="flex min-h-13 items-center border-rule-soft border-b py-1.5 last:border-b-0"
 						>
+							<FoodArt name={line.key} className="mr-3 size-9" />
 							<span className="min-w-0">
 								{line.name}
 								{line.note ? <span className="text-muted">, {line.note}</span> : null}
@@ -194,7 +207,7 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 									</span>
 								) : null}
 							</span>
-							<span className="mx-1.5 min-w-3 flex-1 -translate-y-1 border-rule border-b-2 border-dotted" />
+							<span className="mx-1.5 min-w-3 flex-1 translate-y-[0.35em] border-rule border-b-2 border-dotted" />
 							<span className="shrink-0 font-mono text-sm">
 								<Roll>{formatPlannedAmount(line, servings, recipe.servings)}</Roll>
 							</span>
@@ -203,8 +216,9 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 					{skipped.map((line, i) => (
 						<li
 							key={`skipped-${i}`}
-							className="flex min-h-line items-baseline border-rule-soft border-b py-2 last:border-b-0"
+							className="flex min-h-13 items-center border-rule-soft border-b py-1.5 last:border-b-0"
 						>
+							<FoodArt name={line.key} className="mr-3 size-9 opacity-35 grayscale" />
 							<span className="min-w-0 flex-1">
 								<span className="text-faint line-through">{line.name}</span>
 								<span className="block font-mono text-sienna text-xs">left out</span>
@@ -217,7 +231,14 @@ function RecipeView({ recipe, planned }: { recipe: Recipe; planned: Planned | nu
 			<section className="mt-6">
 				<h3 className="font-bold text-xl">Steps</h3>
 				{equipment ? (
-					<p className="mt-1 font-mono text-muted text-xs">Have ready: {equipment}</p>
+					<div className="mt-3 flex items-center gap-4 rounded-card border border-rule border-dashed px-3 pt-1 pb-3">
+						<div className="flex shrink-0 flex-wrap items-end gap-2">
+							{[...toolsOf(recipe.steps).keys()].slice(0, 3).map((tool) => (
+								<ToolArt key={tool} tool={tool} className="size-12" />
+							))}
+						</div>
+						<p className="pt-2 font-mono text-muted text-xs">Have ready: {equipment}</p>
+					</div>
 				) : null}
 				<Steps steps={recipe.steps} />
 			</section>

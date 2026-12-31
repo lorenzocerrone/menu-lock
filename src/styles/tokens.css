@@ -15,6 +15,7 @@
 	--danger: #9b3b2e;
 	--rule: rgb(62 51 36 / 0.42);
 	--rule-soft: rgb(62 51 36 / 0.12);
+	--shade: rgb(62 51 36 / 0.38);
 	color-scheme: light;
 }
 
@@ -31,6 +32,7 @@
 		--danger: #e08a7a;
 		--rule: rgb(237 228 208 / 0.4);
 		--rule-soft: rgb(237 228 208 / 0.1);
+		--shade: rgb(0 0 0 / 0.6);
 		color-scheme: dark;
 	}
 }
@@ -42,6 +44,11 @@
 	--tape: color-mix(in srgb, var(--sienna) 30%, var(--panel));
 	/* The veil behind an open sheet: dark in both themes. */
 	--scrim: rgb(28 20 10 / 0.45);
+	/* The bottom edge of a pressed-out button, darker than its face. */
+	--sienna-edge: color-mix(in srgb, var(--sienna) 74%, black);
+	--danger-edge: color-mix(in srgb, var(--danger) 74%, black);
+	/* A pale wash behind a drawing. */
+	--wash: color-mix(in srgb, var(--sienna) 9%, var(--inset));
 	/* The height of one ruled line. */
 	--line: 2.75rem;
 }
@@ -61,12 +68,22 @@
 	--color-rule-soft: var(--rule-soft);
 	--color-rule-mid: var(--rule-mid);
 	--color-scrim: var(--scrim);
-	/* A paper card resting on the page, and one that floats above it. */
-	--shadow-card: 0 2px 0 var(--rule-soft);
-	--shadow-lift: 0 2px 0 var(--rule-soft), 0 10px 20px -10px var(--rule);
+	--color-wash: var(--wash);
+	/* A paper card resting on the page, and one that floats above it: a hard edge, then a soft fall. */
+	--shadow-card: 0 1.5px 0 var(--rule-soft), 0 4px 10px -6px var(--shade);
+	--shadow-lift:
+		0 1.5px 0 var(--rule-soft), 0 3px 6px -3px var(--shade), 0 16px 28px -14px var(--shade);
+	/* Buttons stand out of the page, and go in when pressed. */
+	--shadow-key:
+		0 2.5px 0 var(--sienna-edge), 0 6px 12px -6px var(--shade),
+		inset 0 1px 0 rgb(255 255 255 / 0.18);
+	--shadow-key-danger:
+		0 2.5px 0 var(--danger-edge), 0 6px 12px -6px var(--shade),
+		inset 0 1px 0 rgb(255 255 255 / 0.18);
+	--shadow-key-paper: 0 2.5px 0 var(--rule-mid), 0 6px 12px -8px var(--shade);
 	--spacing-line: var(--line);
 	--font-sans: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
 	--font-mono: "Space Mono", ui-monospace, "SF Mono", Menlo, monospace;
-	--radius-card: 6px;
+	--radius-card: 10px;
 	--breakpoint-wide: 720px;
 }

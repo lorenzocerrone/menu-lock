@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import type { Recipe } from "../lib/data";
 import { formatRecipeMeta } from "../lib/format";
+import { RecipeArt } from "./Art";
 import { SmallHearts } from "./Hearts";
 import { spring } from "./motion";
-import { imageCrop, imageTransition, imageUrl } from "./recipeImage";
+import { imageTransition } from "./recipeImage";
 
 type Props = {
 	recipe: Recipe;
@@ -21,18 +22,18 @@ type Props = {
 export function RecipeCard({ recipe, index, planned, cooked, select }: Props) {
 	const content = (
 		<>
-			<img
-				src={imageUrl(recipe)}
-				alt=""
-				loading="lazy"
-				className={imageCrop}
+			<RecipeArt
+				recipe={recipe}
+				className="block aspect-[3/2] w-full rounded-[5px]"
 				style={imageTransition(recipe)}
 			/>
-			<h3 className="mt-2 font-bold text-sm leading-tight">{recipe.title}</h3>
+			<h3 className="mt-2.5 text-balance px-0.5 font-bold text-[0.95rem] leading-tight">
+				{recipe.title}
+			</h3>
 			{planned ? <span className="sr-only">planned: {planned}</span> : null}
 			<SmallHearts recipe={recipe.id} />
 			{cooked ? <p className="mt-0.5 font-mono text-[0.68rem] text-sienna">{cooked}</p> : null}
-			<p className="mt-1 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
+			<p className="mt-1.5 flex flex-wrap gap-x-2 px-0.5 font-mono text-[0.68rem] text-muted">
 				{formatRecipeMeta(recipe).map((part) => (
 					<span key={part} className="whitespace-nowrap">
 						{part}
@@ -40,7 +41,7 @@ export function RecipeCard({ recipe, index, planned, cooked, select }: Props) {
 				))}
 			</p>
 			{recipe.tags.length > 0 ? (
-				<p className="mt-0.5 flex flex-wrap gap-x-2 font-mono text-[0.68rem] text-muted">
+				<p className="mt-0.5 flex flex-wrap gap-x-2 px-0.5 font-mono text-[0.68rem] text-muted">
 					{recipe.tags.map((tag) => (
 						<span key={tag} className="whitespace-nowrap">
 							{tag}
@@ -57,7 +58,7 @@ export function RecipeCard({ recipe, index, planned, cooked, select }: Props) {
 			animate={{ opacity: 1, y: 0, rotate: index % 2 === 0 ? -0.8 : 0.7 }}
 			exit={{ opacity: 0, scale: 0.9 }}
 			transition={spring}
-			className="relative border border-rule-soft bg-inset shadow-lift"
+			className="relative rounded-card border border-rule-soft bg-inset shadow-lift"
 		>
 			{planned ? (
 				<span
@@ -74,7 +75,7 @@ export function RecipeCard({ recipe, index, planned, cooked, select }: Props) {
 					type="button"
 					aria-pressed={select.on}
 					onClick={select.flip}
-					className={`block w-full p-2 pb-3 text-left ${select.on ? "outline-2 outline-sienna" : ""}`}
+					className={`block w-full rounded-card p-2 pb-3 text-left ${select.on ? "outline-2 outline-sienna" : ""}`}
 				>
 					<span
 						aria-hidden="true"

@@ -18,10 +18,19 @@ import { spring } from "./motion";
 import { Roll } from "./Roll";
 import { Toasts } from "./Toasts";
 
+/** `icon`: drawn in a box of 24 × 24, in the colour of the label. */
 const TABS = [
-	{ to: "/", label: "Plan" },
-	{ to: "/recipes", label: "Recipes" },
-	{ to: "/grocery", label: "Grocery" },
+	{ to: "/", label: "Plan", icon: "M4 6h16v14H4zM4 10.5h16M8.5 3.5V7M15.5 3.5V7M8 14.5h3" },
+	{
+		to: "/recipes",
+		label: "Recipes",
+		icon: "M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20",
+	},
+	{
+		to: "/grocery",
+		label: "Grocery",
+		icon: "M3.5 9.5h17l-1.800 10.5H5.300zM8 9.5l3-6M16 9.5l-3-6M9.5 13v3.5M14.5 13v3.5",
+	},
 ] as const;
 
 /**
@@ -152,7 +161,7 @@ export function Shell({ children }: { children?: ReactNode }) {
 					aria-label="Sections"
 					className="fixed inset-x-0 bottom-0 z-10 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] wide:static wide:mt-3 wide:px-0 wide:pb-0"
 				>
-					<div className="vt-tabs mx-auto flex max-w-md rounded-card border border-rule-soft bg-inset p-1 shadow-lift wide:mx-0 wide:shadow-card">
+					<div className="vt-tabs mx-auto flex max-w-md rounded-[15px] border border-rule-soft bg-inset p-1 shadow-lift wide:mx-0 wide:rounded-card wide:shadow-card">
 						{TABS.map((tab) => {
 							const current = pathname === tab.to;
 							return (
@@ -161,15 +170,22 @@ export function Shell({ children }: { children?: ReactNode }) {
 									to={tab.to}
 									viewTransition
 									aria-current={current ? "page" : undefined}
-									className={`relative flex min-h-11 flex-1 items-center justify-center font-mono text-sm ${current ? "text-on-sienna" : "text-muted"}`}
+									className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 font-mono text-xs transition-colors wide:min-h-11 wide:flex-row wide:gap-2 wide:text-sm ${current ? "text-on-sienna" : "text-muted"}`}
 								>
 									{current ? (
 										<motion.span
 											layoutId="tab-pill"
 											transition={spring}
-											className="absolute inset-0 rounded-[4px] bg-sienna"
+											className="absolute inset-0 rounded-[11px] bg-sienna shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] wide:rounded-[7px]"
 										/>
 									) : null}
+									<svg
+										aria-hidden="true"
+										viewBox="0 0 24 24"
+										className="relative size-5 fill-none stroke-current stroke-[1.7] [stroke-linecap:round] [stroke-linejoin:round]"
+									>
+										<path d={tab.icon} />
+									</svg>
 									<span className="relative">
 										{tab.label}
 										{tab.to === "/grocery" && left > 0 ? (

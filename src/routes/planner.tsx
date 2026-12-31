@@ -38,11 +38,13 @@ import {
 	entries,
 	findMeal,
 	isEmpty,
+	isItem,
 	lastDate,
 	type MealEntry,
 	mealCount,
 } from "../lib/plan";
 import { useApp, useNeeds, usePlanProgress } from "../state/app";
+import { FoodArt, RecipeArt } from "../ui/Art";
 import { ExtraInput } from "../ui/ExtraInput";
 import { MealSheet } from "../ui/MealSheet";
 import { MealShopping } from "../ui/MealShopping";
@@ -64,6 +66,21 @@ const nearest: CollisionDetection = (args) => {
 	return closestCenter({ ...args, collisionRect: { ...collisionRect, left } });
 };
 const dayId = (date: IsoDate) => `${DAY}${date}`;
+
+/** What is planned, in small: the dish, or the item. */
+function MealArt({ entry }: { entry: MealEntry }) {
+	const recipe = useApp((s) => (isItem(entry) ? undefined : s.data.recipeById.get(entry.recipe)));
+	const size = "size-12 shrink-0 rounded-card";
+	if (recipe) return <RecipeArt recipe={recipe} className={size} />;
+	return (
+		<span className={`${size} flex items-center justify-center bg-wash`}>
+			<FoodArt
+				name={isItem(entry) && entry.item.kind === "catalog" ? entry.item.key : ""}
+				className="size-9"
+			/>
+		</span>
+	);
+}
 
 function MealName({ entry }: { entry: MealEntry }) {
 	const data = useApp((s) => s.data);
@@ -114,15 +131,16 @@ function Meal({ entry, needs, onOpen, onShop }: MealProps) {
 				{...attributes}
 				{...listeners}
 				aria-label={`Move ${title}`}
-				className="flex w-11 shrink-0 cursor-grab touch-none items-center justify-center font-mono text-muted"
+				className="-mr-2 flex w-11 shrink-0 cursor-grab touch-none items-center justify-center font-mono text-faint tracking-[-0.25em]"
 			>
 				⋮⋮
 			</button>
 			<button
 				type="button"
 				onClick={onOpen}
-				className="flex min-w-0 flex-1 items-center py-2 pr-2 text-left"
+				className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pr-2 text-left"
 			>
+				<MealArt entry={entry} />
 				<MealName entry={entry} />
 			</button>
 			{needs.length > 0 ? (
@@ -130,7 +148,7 @@ function Meal({ entry, needs, onOpen, onShop }: MealProps) {
 					type="button"
 					onClick={onShop}
 					aria-label={formatToBuyFor(left, title)}
-					className="flex w-17 shrink-0 flex-col items-center justify-center border-rule border-l border-dashed font-mono"
+					className="flex w-15 shrink-0 flex-col items-center justify-center border-rule border-l border-dashed font-mono"
 				>
 					{left > 0 ? (
 						<>
@@ -199,7 +217,7 @@ function Day({ date, today, meals, needs, onAdd, onOpen, onShop }: DayProps) {
 				<span className="text-[0.65rem] uppercase tracking-widest">
 					{WEEKDAY_SHORT[weekday(date)]}
 				</span>
-				<span className="font-bold text-2xl leading-none">{ymd(date)[2]}</span>
+				<span className="font-bold text-3xl leading-none tracking-tight">{ymd(date)[2]}</span>
 				<span className={`flex h-7 items-center text-lg ${isToday ? "" : "text-sienna"}`}>+</span>
 			</button>
 			<div className="min-w-0 flex-1">
@@ -323,7 +341,12 @@ export function PlannerPage() {
 				<DragOverlay>
 					{draggedEntry ? (
 						<div className="flex min-h-18 -rotate-1 scale-[1.03] items-center rounded-card border border-rule-soft bg-inset pr-3 shadow-lift">
-							<span className="w-11 shrink-0 text-center font-mono text-muted">⋮⋮</span>
+							<span className="-mr-2 w-11 shrink-0 text-center font-mono text-faint tracking-[-0.25em]">
+								⋮⋮
+							</span>
+							<span className="mr-2.5">
+								<MealArt entry={draggedEntry} />
+							</span>
 							<MealName entry={draggedEntry} />
 						</div>
 					) : null}

@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { type Dictionary, foodsOf, lookup } from "../lib/data";
 import { suggest } from "../lib/extras";
 import { capitalize } from "../lib/grocery";
+import { FoodArt } from "./Art";
 import { input, rowButton } from "./styles";
 
 type SearchProps = {
@@ -71,7 +72,8 @@ export function IngredientSearch(props: SearchProps) {
 								onClick={() => onPick(s.key)}
 								className={`${rowButton} last:border-b-0`}
 							>
-								<span>{s.name}</span>
+								<FoodArt name={s.key} />
+								<span className="min-w-0 flex-1">{s.name}</span>
 								<span className="font-mono text-muted text-xs">
 									{exclude.has(s.key) ? taken : s.aisle}
 								</span>

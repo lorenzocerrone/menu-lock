@@ -29,6 +29,7 @@ import { day, type EntryId, isItem, plannedDates, type RecipeMeal } from "../lib
 import { isTicked } from "../lib/ticks";
 import { store, useApp, useGrocery, useNeeds } from "../state/app";
 import { groceryList } from "../state/store";
+import { FoodArt } from "../ui/Art";
 import { Chip } from "../ui/Chip";
 import { ExtraInput } from "../ui/ExtraInput";
 import { MealSheet } from "../ui/MealSheet";
@@ -78,6 +79,7 @@ function Extras() {
 						const { name, quantity } = formatExtra(item, dictionary);
 						return (
 							<li key={id} className="flex min-h-11 items-center gap-3 border-rule-soft border-b">
+								<FoodArt name={item.kind === "catalog" ? item.key : ""} />
 								<span className="min-w-0 flex-1 truncate">
 									{name}
 									{when ? <span className="font-mono text-muted text-xs"> · {when}</span> : null}
@@ -168,6 +170,7 @@ function Meals({ meals }: { meals: readonly { date: IsoDate; meal: RecipeMeal }[
 const Row = memo(function Row({ line, on }: { line: GroceryLine; on: boolean }) {
 	return (
 		<ShoppingLine
+			food={line.key}
 			name={line.name}
 			quantity={formatLineQuantity(line)}
 			note={formatSources(line)}
@@ -215,11 +218,12 @@ export function GroceryPage() {
 			</p>
 
 			{total === 0 ? (
-				<div className="rounded-card border border-rule-soft bg-inset p-4 shadow-card">
+				<div className="flex flex-col items-center rounded-card border border-rule-soft bg-inset px-4 py-8 text-center shadow-card">
+					<FoodArt name="" className="mb-3 size-24" />
 					<p className="font-mono text-muted text-sm">
 						{shopped ? "0 to buy. All done." : "0 to buy. Suspicious."}
 					</p>
-					<Link to="/" className={`${buttonPaper} mt-3`}>
+					<Link to="/" className={`${buttonPaper} mt-4`}>
 						Pin some meals
 					</Link>
 				</div>

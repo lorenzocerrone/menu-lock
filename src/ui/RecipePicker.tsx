@@ -9,9 +9,9 @@ import {
 } from "../lib/format";
 import { recipeDates } from "../lib/plan";
 import { useApp, useFound, useLastCooked } from "../state/app";
+import { RecipeArt } from "./Art";
 import { SmallHearts } from "./Hearts";
 import { RecipeFilters } from "./RecipeFilters";
-import { imageUrl } from "./recipeImage";
 import { buttonPaper, input, rowButton } from "./styles";
 
 type Props = {
@@ -75,12 +75,7 @@ export function RecipePicker({ recipes, onPick, onExtra }: Props) {
 								onClick={() => onPick(recipe)}
 								className="flex min-h-14 w-full items-center gap-3 border-rule-soft border-b py-2 text-left"
 							>
-								<img
-									src={imageUrl(recipe)}
-									alt=""
-									loading="lazy"
-									className="h-10 w-16 shrink-0 object-cover object-top"
-								/>
+								<RecipeArt recipe={recipe} className="size-14 shrink-0 rounded-card" />
 								<span className="min-w-0 flex-1">
 									<span className="block truncate font-medium">{recipe.title}</span>
 									<span className="block truncate font-mono text-[0.68rem] text-muted">

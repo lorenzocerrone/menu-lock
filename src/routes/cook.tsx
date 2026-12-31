@@ -22,9 +22,12 @@ import {
 	formatStepSetup,
 	formatStepState,
 } from "../lib/format";
+import { toolsOf } from "../lib/steps";
 import { useApp, useCookingView } from "../state/app";
 import { setMuted, useSound } from "../state/sound";
+import { FoodArt, RecipeArt, ToolArt } from "../ui/Art";
 import { StepActions, StepClock } from "../ui/StepActions";
+import { StepScene } from "../ui/StepScene";
 import { MiniTree, StepMap } from "../ui/StepTree";
 import { buttonDanger, buttonPaper, buttonPrimary } from "../ui/styles";
 import { TimerCard } from "../ui/TimerCard";
@@ -58,8 +61,12 @@ function Lines({
 				return (
 					<li
 						key={i}
-						className="flex break-inside-avoid items-baseline border-rule-soft border-b py-2 wide:py-2.5"
+						className="flex break-inside-avoid items-center border-rule-soft border-b py-1.5 wide:py-2"
 					>
+						<FoodArt
+							name={("instead" in line && line.instead?.key) || line.key}
+							className={`mr-3 ${big ? "size-10 wide:size-12" : "size-9"} ${leftOut ? "opacity-35 grayscale" : ""}`}
+						/>
 						<span className="min-w-0">
 							<span className={leftOut ? "text-faint line-through" : ""}>{line.name}</span>
 							{note ? <span className="text-muted">, {note}</span> : null}
@@ -72,7 +79,7 @@ function Lines({
 						</span>
 						{leftOut ? null : (
 							<>
-								<span className="mx-1.5 min-w-3 flex-1 -translate-y-1 border-rule border-b-2 border-dotted" />
+								<span className="mx-1.5 min-w-3 flex-1 translate-y-[0.35em] border-rule border-b-2 border-dotted" />
 								<span className="shrink-0 font-mono text-[0.9em]">
 									{formatStepAmount(used, servings, recipeServings)}
 								</span>
@@ -95,9 +102,24 @@ function GetOut({ cooking, view }: { cooking: Cooking; view: CookingView }) {
 	];
 	return (
 		<>
-			<h2 className="font-bold text-2xl leading-tight wide:text-4xl">{recipe.title}</h2>
+			<RecipeArt
+				recipe={recipe}
+				className="-mt-2 block aspect-[2/1] w-full rounded-card wide:aspect-[3/1]"
+			/>
+			<h2 className="text-balance font-bold text-3xl leading-tight tracking-tight wide:text-4xl">
+				{recipe.title}
+			</h2>
 			{equipment ? (
-				<p className="font-mono text-muted text-sm wide:text-base">Have ready: {equipment}</p>
+				<div className="rounded-card bg-wash px-4 pt-1 pb-3">
+					<div className="flex flex-wrap items-end gap-3">
+						{[...toolsOf(recipe.steps).keys()].map((tool) => (
+							<ToolArt key={tool} tool={tool} className="size-14 wide:size-18" />
+						))}
+					</div>
+					<p className="mt-2 font-mono text-muted text-sm wide:text-base">
+						Have ready: {equipment}
+					</p>
+				</div>
 			) : null}
 			<div>
 				<h3 className="font-bold text-xl">Get out</h3>
@@ -115,6 +137,16 @@ type Shown = {
 	onMark: (one: StepNow, done: boolean) => void;
 };
 
+/** The picture of a step, on a round of paper of its own: it steams while the step can be done. */
+function Scene({ one, className }: { one: StepNow; className: string }) {
+	const now = one.state === "ready" || one.state === "going";
+	return (
+		<span className={`flex shrink-0 items-center justify-center rounded-full bg-wash ${className}`}>
+			<StepScene step={one.step} steam={now} className="size-[74%]" />
+		</span>
+	);
+}
+
 /** One step, as large as the screen allows. */
 function BigStep({ one, cooking, view, now, onMark }: Shown & { one: StepNow }) {
 	const { recipe } = view;
@@ -123,6 +155,10 @@ function BigStep({ one, cooking, view, now, onMark }: Shown & { one: StepNow }) 
 	return (
 		<>
 			<div aria-live="polite" className="space-y-3 wide:space-y-4">
+				<Scene
+					one={one}
+					className="float-right -mt-2 mb-1 ml-4 size-28 [shape-outside:circle()] wide:-mt-3 wide:ml-6 wide:size-44"
+				/>
 				<p className="font-bold font-mono text-sienna text-sm wide:text-lg">
 					{formatStepOf(number, recipe.steps.length, step.preparation)}
 				</p>
@@ -181,9 +217,10 @@ function StepCard({
 			<button
 				type="button"
 				onClick={onOpen}
-				className="block w-full text-left font-bold text-[1.4rem] leading-tight"
+				className="flex w-full items-center justify-between gap-3 text-left font-bold text-[1.4rem] leading-tight"
 			>
-				{step.text}
+				<span className="min-w-0">{step.text}</span>
+				<Scene one={one} className="size-22" />
 			</button>
 			{timer || lines.length === 0 ? null : (
 				<Lines lines={lines} servings={cooking.servings} recipeServings={recipe.servings} />
@@ -224,7 +261,11 @@ function MoreSteps({
 								onClick={() => onOpen(one.number)}
 								className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-card px-3.5 text-left text-muted ${done ? "" : "border border-rule border-dashed"}`}
 							>
-								<span className={done ? "line-through" : ""}>{one.name}</span>
+								<StepScene
+									step={one.step}
+									className={`-my-0.5 size-10 ${done ? "opacity-35 grayscale" : ""}`}
+								/>
+								<span className={`min-w-0 flex-1 ${done ? "line-through" : ""}`}>{one.name}</span>
 								<span className="shrink-0 font-mono text-sm">{formatStepState(one, now)}</span>
 							</button>
 						</li>
@@ -238,7 +279,7 @@ function MoreSteps({
 /** Three of them fit side by side on a small phone. */
 const headButton = "whitespace-nowrap px-2.5! text-xs! wide:px-4! wide:text-sm!";
 const sheet =
-	"relative flex flex-col gap-4 border border-rule-soft bg-inset px-5 pt-7 pb-5 shadow-lift wide:gap-5 wide:px-8 wide:pt-9 wide:pb-7";
+	"relative flex flex-col gap-4 rounded-card border border-rule-soft bg-inset px-5 pt-7 pb-5 shadow-lift wide:gap-5 wide:px-8 wide:pt-9 wide:pb-7";
 
 function CookingScreen({ cooking, view }: { cooking: Cooking; view: CookingView }) {
 	const { goToStep, markStep, finishCooking, resumeCooking } = useApp((s) => s);
@@ -290,7 +331,8 @@ function CookingScreen({ cooking, view }: { cooking: Cooking; view: CookingView 
 	);
 	const finished = (
 		<>
-			<h2 className="font-bold text-2xl wide:text-4xl">Every step is done</h2>
+			<RecipeArt recipe={recipe} className="block aspect-[2/1] w-full rounded-card" />
+			<h2 className="font-bold text-3xl tracking-tight wide:text-4xl">Every step is done</h2>
 			<button
 				type="button"
 				onClick={() => end("Enjoy your meal")}
@@ -408,6 +450,7 @@ export function CookPage() {
 	if (cooking && view) return <CookingScreen cooking={cooking} view={view} />;
 	return (
 		<div className="pt-3">
+			<ToolArt tool="pot" className="-mt-6 mb-2 size-28" />
 			<h2 className="font-bold text-2xl">
 				{cooking ? "This app doesn’t have the recipe" : "Nothing is being cooked"}
 			</h2>

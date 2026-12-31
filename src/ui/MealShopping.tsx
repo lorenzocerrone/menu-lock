@@ -68,6 +68,7 @@ export function MealShopping({ id, title, onClose, onOpenMeal }: Props) {
 				{[...needs.filter((n) => !n.bought), ...needs.filter((n) => n.bought)].map((need) => (
 					<ShoppingLine
 						key={need.own.key}
+						food={need.own.key}
 						name={need.own.name}
 						quantity={formatLineQuantity(need.own)}
 						note={note(need)}
