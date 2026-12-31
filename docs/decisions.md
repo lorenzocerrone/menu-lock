@@ -98,6 +98,21 @@ One pull request at a time, each with screenshots, waiting for the user's OK bef
 
 To watch: every drawing is kept offline by the app, so number 3 measures what they add to the first download.
 
+## Opening it to others (2026-12-30)
+
+Discussed with the user; nothing is built. [`ROADMAP.md`](ROADMAP.md) has the steps (L, W, H, X).
+
+- **First a trial, to get feedback**: the app on a person's own computer, where an agent and the page share one plan, and
+  a public guest version that a copy of the plan can be sent to.
+- **On the computer it is a normal program first**, for any agent or none. Installing it from Claude's desktop app is a
+  wrapper around it, so that it isn't tied to one company's app.
+- **No strangers' data on the user's servers.** That keeps the costs at nothing, and leaves few of the duties that
+  come with holding personal data. It is why the live plan is on their computer, and why a phone gets a copy.
+- **No live plan behind a secret link**: the user wasn't convinced.
+- **Hosting your own waits for the feedback.** Public accounts are put off, not ruled out; what was settled
+  about them is in the roadmap.
+- **The user's own app stays private**, for their household and a short list of people they know.
+
 ## Roadmap step D, second part: several households (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided.
