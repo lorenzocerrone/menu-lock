@@ -4,8 +4,10 @@
  *
  *   npm run shots            builds, then runs this
  *   tsx scripts/shots.ts     reuses the existing dist/
+ *   tsx scripts/shots.ts recipe cook   only the screens whose names start with one of these
  */
 import { mkdir, rm } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { chromium } from "@playwright/test";
 import { preview } from "vite";
 import { formatNotListed, STOPPED } from "../src/lib/format";
@@ -129,6 +131,24 @@ const OWN = JSON.stringify({
 				],
 			},
 		},
+		{
+			id: "dal-k3f9",
+			version: 1,
+			hidden: false,
+			by: "Zoe",
+			date: "2026-01-12",
+			recipe: {
+				id: "dal-k3f9",
+				title: "Our Lentil Dal",
+				author: "Zoe",
+				servings: 4,
+				tags: ["comfort"],
+				ingredients: ["lentils", "onion", "chopped_tomatoes", "ginger", "salt", "garlic"].map(
+					(ingredient) => ({ ingredient }),
+				),
+				steps: ["Chop the onion and the ginger.", "Fry the onion.", "Simmer until soft."],
+			},
+		},
 		{ id: "lasagna", version: 1, hidden: true, by: "Ada", date: "2026-01-12", recipe: null },
 		{ id: "affogato", version: 1, hidden: true, by: "Zoe", date: "2026-01-04", recipe: null },
 	],
@@ -191,6 +211,7 @@ const SCREENS = [
 	},
 	{ name: "recipe", hash: "#/recipe/carbonara", plan: true },
 	{ name: "recipe-own", hash: "#/recipe/carbonara", plan: true, own: true },
+	{ name: "recipe-ours", hash: "#/recipe/dal-k3f9", own: true },
 	{ name: "recipe-changes", hash: "#/recipe/carbonara", own: true, open: /^Your version/ },
 	{ name: "recipe-delete", hash: "#/recipe/carbonara", plan: true, own: true, open: /^Delete$/ },
 	{ name: "edit", hash: "#/recipe/carbonara/edit" },
@@ -251,89 +272,105 @@ const server = await preview({ preview: { port: 4174, strictPort: false } });
 const origin = server.resolvedUrls?.local[0];
 if (!origin) throw new Error("vite preview did not report a local URL");
 
-await rm(OUT, { recursive: true, force: true });
+if (process.argv.length === 2) await rm(OUT, { recursive: true, force: true });
 await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch();
-try {
-	for (const viewport of VIEWPORTS) {
-		for (const colorScheme of SCHEMES) {
-			for (const screen of SCREENS) {
-				// A fresh context (and so fresh storage) per screen: one screen's plan must not leak into the next.
-				const context = await browser.newContext({
-					viewport: { width: viewport.width, height: viewport.height },
-					deviceScaleFactor: 2,
-					colorScheme,
-					reducedMotion: "reduce",
-				});
-				const page = await context.newPage();
-				if ("plan" in screen)
-					await page.addInitScript((plan) => localStorage.setItem("menu-lock.state", plan), PLAN);
-				if ("cooking" in screen)
-					await page.addInitScript(
-						(state) => localStorage.setItem("menu-lock.state", state),
-						cooking(screen.cooking),
-					);
-				if ("own" in screen) {
-					await page.addInitScript((own) => localStorage.setItem("menu-lock.recipes", own), OWN);
-					await page.route("**/api/recipe-changes*", (route) =>
-						route.fulfill({ json: { changes: CHANGES } }),
-					);
-				}
-				if (screen.name.startsWith("household"))
-					for (const [what, n] of [
-						["history", 64],
-						["purchases", 212],
-					] as const)
-						await page.route(`**/api/${what}?*`, (route) =>
-							route.fulfill({ json: Array.from({ length: n }, () => 0) }),
-						);
-				if ("draft" in screen)
-					await page.addInitScript(
-						(draft) => localStorage.setItem("menu-lock.draft.carbonara", draft),
-						DRAFT,
-					);
-				if ("dropped" in screen)
-					await page.addInitScript(() =>
-						localStorage.setItem("menu-lock.state", '{"version":1,"reset":"r","dropped":3}'),
-					);
-				if ("unused" in screen)
-					await page.routeWebSocket("**/api/household?*", (socket) => socket.send(NEW_HOUSEHOLD));
-				if ("moved" in screen)
-					await page.addInitScript(() => localStorage.setItem("menu-lock.moved", "yes"));
-				if ("refused" in screen)
-					await page.route("**/api/me", (route) =>
-						route.fulfill({
-							status: 403,
-							json: { refused: formatNotListed("eve@example.com", "unlisted", []) },
-						}),
-					);
-				if ("stopped" in screen)
-					await page.route("**/api/me", (route) => route.fulfill({ json: { stopped: STOPPED } }));
-				await page.goto(origin + screen.hash);
-				await page.evaluate(async () => {
-					await document.fonts.ready;
-					// Full-page shots: load the images below the fold too.
-					for (const img of document.images) img.loading = "eager";
-					await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
-				});
-				// Things fixed to the viewport would land mid-page in a full-page shot.
-				await page.addStyleTag({
-					content: 'nav[aria-label="Sections"], [data-fixed] { position: static !important; }',
-				});
-				const sheet = "open" in screen && screen.open;
-				if (sheet) await page.getByRole("button", { name: sheet }).first().click();
-				if ("type" in screen) await page.getByRole("dialog").getByRole("textbox").fill(screen.type);
-				if ("pick" in screen)
-					for (const name of screen.pick) await page.getByRole("button", { name }).click();
-				await page.waitForTimeout(sheet ? 800 : 400); // let entrance animations settle
-				const path = `${OUT}/${screen.name}.${viewport.name}.${colorScheme}.png`;
-				await page.screenshot({ path, fullPage: !sheet || "full" in screen });
-				console.log(path);
-				await context.close();
-			}
-		}
+/** One screen, in one size and one scheme. */
+async function shoot(
+	screen: (typeof SCREENS)[number],
+	viewport: (typeof VIEWPORTS)[number],
+	colorScheme: (typeof SCHEMES)[number],
+) {
+	// A fresh context (and so fresh storage) per screen: one screen's plan must not leak into the next.
+	const context = await browser.newContext({
+		viewport: { width: viewport.width, height: viewport.height },
+		deviceScaleFactor: 2,
+		colorScheme,
+		reducedMotion: "reduce",
+	});
+	const page = await context.newPage();
+	if ("plan" in screen)
+		await page.addInitScript((plan) => localStorage.setItem("menu-lock.state", plan), PLAN);
+	if ("cooking" in screen)
+		await page.addInitScript(
+			(state) => localStorage.setItem("menu-lock.state", state),
+			cooking(screen.cooking),
+		);
+	if ("own" in screen) {
+		await page.addInitScript((own) => localStorage.setItem("menu-lock.recipes", own), OWN);
+		await page.route("**/api/recipe-changes*", (route) =>
+			route.fulfill({ json: { changes: CHANGES } }),
+		);
 	}
+	if (screen.name.startsWith("household"))
+		for (const [what, n] of [
+			["history", 64],
+			["purchases", 212],
+		] as const)
+			await page.route(`**/api/${what}?*`, (route) =>
+				route.fulfill({ json: Array.from({ length: n }, () => 0) }),
+			);
+	if ("draft" in screen)
+		await page.addInitScript(
+			(draft) => localStorage.setItem("menu-lock.draft.carbonara", draft),
+			DRAFT,
+		);
+	if ("dropped" in screen)
+		await page.addInitScript(() =>
+			localStorage.setItem("menu-lock.state", '{"version":1,"reset":"r","dropped":3}'),
+		);
+	if ("unused" in screen)
+		await page.routeWebSocket("**/api/household?*", (socket) => socket.send(NEW_HOUSEHOLD));
+	if ("moved" in screen)
+		await page.addInitScript(() => localStorage.setItem("menu-lock.moved", "yes"));
+	if ("refused" in screen)
+		await page.route("**/api/me", (route) =>
+			route.fulfill({
+				status: 403,
+				json: { refused: formatNotListed("eve@example.com", "unlisted", []) },
+			}),
+		);
+	if ("stopped" in screen)
+		await page.route("**/api/me", (route) => route.fulfill({ json: { stopped: STOPPED } }));
+	await page.goto(origin + screen.hash);
+	await page.evaluate(async () => {
+		await document.fonts.ready;
+		// Full-page shots: load the images below the fold too.
+		for (const img of document.images) img.loading = "eager";
+		await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
+	});
+	// Things fixed to the viewport would land mid-page in a full-page shot.
+	await page.addStyleTag({
+		content: 'nav[aria-label="Sections"], [data-fixed] { position: static !important; }',
+	});
+	const sheet = "open" in screen && screen.open;
+	if (sheet) await page.getByRole("button", { name: sheet }).first().click();
+	if ("type" in screen) await page.getByRole("dialog").getByRole("textbox").fill(screen.type);
+	if ("pick" in screen)
+		for (const name of screen.pick) await page.getByRole("button", { name }).click();
+	await page.waitForTimeout(sheet ? 800 : 400); // let entrance animations settle
+	const path = `${OUT}/${screen.name}.${viewport.name}.${colorScheme}.png`;
+	await page.screenshot({ path, fullPage: !sheet || "full" in screen });
+	console.log(path);
+	await context.close();
+}
+
+const wanted = process.argv.slice(2);
+const jobs = VIEWPORTS.flatMap((viewport) =>
+	SCHEMES.flatMap((scheme) =>
+		SCREENS.filter(
+			({ name }) => wanted.length === 0 || wanted.some((start) => name.startsWith(start)),
+		).map((screen) => () => shoot(screen, viewport, scheme)),
+	),
+);
+try {
+	// A few at a time: each has a context of its own, so none sees another's plan.
+	await Promise.all(
+		Array.from({ length: Math.min(4, availableParallelism()) }, async () => {
+			for (let job = jobs.shift(); job; job = jobs.shift()) await job();
+		}),
+	);
 } finally {
 	await browser.close();
 	await server.close();
