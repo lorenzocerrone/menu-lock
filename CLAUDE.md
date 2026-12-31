@@ -38,6 +38,7 @@ on, then discuss the plan and the open questions with the user **before** writin
   list of what can never go or change, because a household's own recipes may use it.
 - `npm run people`: check a list of people (`people.json`, never committed) before it goes
   into Cloudflare.
+- `npm run art`: redraw the illustrations after changing `scripts/art/`: `public/images/*.svg` and `src/ui/drawn.ts`.
 - `npm run icons`: regenerate the icon PNGs after changing `public/icons/icon.svg`.
 
 `npm run check` also validates every file in `data/`. Its messages name the file and the
@@ -50,7 +51,7 @@ In cloud sessions Chromium is pre-installed: never run `playwright install`.
 
 ```
 data/            ingredients.json (the dictionary), recipes/<id>.json, published.json (generated)
-public/          images/<id>.svg (+ placeholder.svg), icons/
+public/          images/<id>.svg (a dish each), images/art.svg (ingredients, items and tools; generated), icons/
 schema/          JSON Schemas for the data files (generated)
 src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforces it)
                  schema, data, units, dates, plan, planCodec, changes, edits, household, grocery,
@@ -60,6 +61,7 @@ src/lib/         PURE logic: no React, no DOM, no clock, no store (Biome enforce
                  readShared (what the server stored, leaving out only what can't be read),
                  cooking (the dish being cooked: which steps are done, which can be done now, its timers),
                  cookingTools (cooking it with an AI app),
+                 scene (the picture of a step: its tool and what goes in),
                  own (the household's own recipes, laid over the shared ones), recipeChanges (changing
                  one for good, its history, going back), recipeForm (one being edited in the app), steps (a recipe's steps, their details, and the tree they make),
                  format, stored; fixtures.ts is for tests only
@@ -70,7 +72,7 @@ src/state/       the store (store.ts), its one instance and hooks (app.ts), the 
                  sound.ts (a timer that is done rings)
 src/ui/          reusable components: Shell, Sheet, Chip, Stepper, RecipeCard, RecipeFilters,
                  RecipePicker, DayPicker, MealSheet, MealShopping, MealChanges, ShoppingLine,
-                 ExtraInput, IngredientSearch, Field, RecipeFields, LineSheet, StepSheet, NewIngredient (all of the form that edits a recipe), ItemEditor, CookingStrip, StepTree, StepActions, TimerCard, RecipeMark, RecipeDelete, PageTitle, Stamp, Roll, Underline, Toasts;
+                 ExtraInput, IngredientSearch, Field, RecipeFields, LineSheet, StepSheet, NewIngredient (all of the form that edits a recipe), ItemEditor, CookingStrip, StepTree, StepActions, TimerCard, RecipeMark, RecipeDelete, Art (every drawing), StepScene, PageTitle, Stamp, Roll, Underline, Toasts;
                  styles.ts, motion.ts
 src/routes/      pages: planner (`/`), recipes, recipe, editRecipe (`/recipe/$id/edit`, and `/recipe/new`), household (`/household`: the deleted recipes, both resets), deleted (`/deleted`), grocery, cook (`/cook`, cards on a phone, a map beside one step on a wide screen); the route table is src/router.tsx
 src/styles/      tokens.css (every colour and font), paper.css (textures), base.css
@@ -81,7 +83,7 @@ worker/          the server on Cloudflare: handle.ts (the door), access.ts (chec
 tests/server/    the server's tests
 tests/e2e/       Playwright flows (helpers.ts puts a plan on the phone); shared.spec.ts has two
                  phones and the real server, households.spec.ts two households on it, the others have no server
-scripts/         shots.ts, gen-schema.ts, gen-icons.ts, the one-off migration
+scripts/         art/ (the illustrations, as code) and gen-art.ts, shots.ts (`tsx scripts/shots.ts recipe cook`: only some screens), gen-schema.ts, gen-icons.ts, the one-off migration
 ```
 
 To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recipe/`).
@@ -142,6 +144,8 @@ To add or change a recipe, use the `add-recipe` skill (`.claude/skills/add-recip
 - **State changes go through the store's actions** (`useApp((s) => s.addMeal)`), never
   around them: they are what keeps the screen, storage and the server in step. What the
   household shares (plan, extras, ticks, purchases, what is being cooked) changes only as an `Edit` (`src/lib/edits.ts`).
+- **Illustrations** are drawn in `scripts/art/`, never by hand in `public/images/`. Show them with `RecipeArt`,
+  `FoodArt`, `ToolArt` and `StepScene`: they fall back by themselves for what has no drawing. They are decoration: the words say it all.
 - Tap targets are at least 44px; text uses `text-ink`, `text-muted`, `text-sienna` or
   `text-danger` (`text-faint` is for decoration and done things only).
 - Keep the dependency list as it is. Ask before adding a library.

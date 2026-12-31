@@ -115,8 +115,10 @@ For "make the carbonara serve 4", "swap the cream for yogurt", "fix step 3":
 - `cuisine` and `tags` are optional. Guess them only when obvious (and list them under
   Guesses); otherwise leave them out. Never write a `vegetarian` tag: it is computed.
 - Always write a one-sentence `description` (from the input, or plainly in your words).
-- No `image` field: the recipe gets the shared placeholder. Only set it when the user
-  provides an illustration, saved as `public/images/<id>.svg`. No real photos.
+- Draw the dish: an entry in `DISHES` in `scripts/art/dishes.ts` (from above, the plate in the
+  middle, made of the shapes that are there), then `npm run art`, look at
+  `public/images/<id>.svg`, and set `"image": "<id>.svg"`. A new ingredient gets its drawing in
+  `scripts/art/food.ts`, in a box of 48 × 48. No real photos.
 - Never rename a recipe `id` or a dictionary key, and never change what an existing
   dictionary entry means (its `unit` or `per_piece`): other recipes and shared links
   depend on them. A wrong entry is its own task; tell the user.

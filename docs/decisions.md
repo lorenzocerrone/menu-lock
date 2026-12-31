@@ -17,6 +17,32 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## A round of styling, and illustrations everywhere (2026-12-31)
+
+The user, unsure where the project goes next, asked for a round of UI styling: less basic, more
+polished, and more illustrations, "in particular in the recipes, in the ingredients/items and in
+cooking mode". The paper design stays; this refines it.
+
+- **One hand draws everything**: an ink line (`#43382a`) around flat colour, with a shade and a
+  highlight. The drawings are code (`scripts/art/`), written out by `npm run art`: random parts are
+  seeded, so running it again changes nothing that wasn't changed. No library, no image service.
+- **Every ingredient and item has a drawing** (171), and each aisle has one for what has none: the
+  household's own ingredients and what is typed by hand. They are symbols of one file,
+  `public/images/art.svg`, so it is fetched once and kept offline with the rest.
+- **Every shared recipe has its dish**, from above on a table cloth, with what it is made of around it.
+  The plate is in the middle of 480 × 320, so the same file is cut to a card, a square or a banner.
+- **A recipe without a drawing** (the household's) gets its first five telling ingredients on a plate
+  (`OwnDish` in `src/ui/Art.tsx`), so none looks unfinished.
+- **A step's picture is its tool with what goes into it** (`src/lib/scene.ts`), from the step's details;
+  for a step that is only text it is guessed from the words. What is hot steams while the step can be
+  done, unless the phone asks for less motion.
+- **All of it is decoration**: hidden from screen readers, always beside the words.
+- **Changed in the design rules below**: corners are 10px; `shadow-card` and `shadow-lift` have a soft
+  fall under their hard edge; buttons stand out of the page and go in when pressed (`shadow-key`);
+  chips are round; the tabs have icons.
+- The carbonara's old drawing is replaced. `placeholder.svg` is no longer shown, but stays: older
+  versions of the app on a phone may still ask for it.
+
 ## Opening it to others (2026-12-30)
 
 Discussed with the user; nothing is built. [`ROADMAP.md`](ROADMAP.md) has the steps (L, W, H, X).
@@ -809,9 +835,7 @@ keeps B's clarity and takes notebook touches from A. A and C are deleted.
   reducedMotion="user"` wraps the app, so every animation honours the system setting.
 - **Tabs**: a paper strip with a sienna pill that slides to the current tab; floating
   at the bottom on phones, at the top from 720px.
-- **Illustrations**: the 25 old SVGs have their title and cuisine drawn in, so they are
-  cropped to the icon (`aspect-[8/3] object-top`). Redrawing them is the later
-  illustration session of plan §10.
+- **Illustrations**: see "A round of styling, and illustrations everywhere" (2026-12-31).
 
 Where it lives: `src/styles/tokens.css` (colours, fonts, `--line`, the two shadows),
 `src/styles/paper.css` (grain, receipt, tape, plan lines), `src/ui/` (`Shell`,
