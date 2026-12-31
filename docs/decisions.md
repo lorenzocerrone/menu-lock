@@ -17,6 +17,87 @@ is now the one to edit).
 
 Also done: the `add-recipe` skill (plan §9), in `.claude/skills/add-recipe/`.
 
+## The round of styling: cut paper (settled 2026-12-31)
+
+The user found the app basic: too much text, a household page that isn't where people look for it,
+and paper that lacks personality. A first attempt restyled everything without asking, on
+`claude/affectionate-hamilton-jvc05o`. It is not approved as a design, and stays as it is, to pick code from.
+Its drawings were "a good base", but felt disconnected from the app.
+
+Settled on mocks of a recipe, cooking mode and the profile, phone size, light and dark. Three styles were
+shown: kitchen print, notebook pen and cut paper. **The user picked cut paper.** Nothing is built yet.
+
+### The rules
+
+They add to the [design rules of phase 1](#design-rules), and win where the two disagree. Two voices, sienna
+as the only accent of the interface, the receipt and the notebook plan stay.
+
+**Drawings**
+
+- **Every shape is a piece of coloured paper**: a slightly angular edge, as cut with scissors, no ink outline,
+  a small hard shadow under it, a thin light edge. Things are built of layers.
+- **The colours are muted towards the paper**, and more so in the dark. Drawings may use any colour;
+  the interface may not.
+- **Pale things** (egg, garlic, milk, paper) get a thin brown edge and a firmer shadow, or they fade into the card.
+- **One script gives all drawings the style** from the simple shapes in `scripts/art/`, so that a new
+  drawing is only its shapes. Its output is plain paths: no SVG filters, which are slow on a phone.
+- **A dish is its plate on a paper cloth**, from above, and nothing else: **no ingredients in the corners**
+  (the user: they "could just be removed"). The cloth has stripes, checks or dots in a muted colour, a
+  scalloped lower edge, and is a little wider than its card.
+- **A cooking step is its tool with what is in it, from above**, showing what is happening: butter melting in
+  the pan, not a packet standing in it. It lies on the card, without a disc behind it.
+- **Ingredients and items** have a drawing on every line. The amount of drawings and the space they take
+  are right (the user).
+- **Drawings don't move.** Loops were tried, as stop-motion and smooth, and neither worked for the user.
+  Movement at single moments (a step opening, Done, a timer ending) may be mocked later, on its own.
+- **They are decoration**: hidden from screen readers, and never the only way to tell something.
+
+**Paper**
+
+- **Personality comes from small things**: a few coloured flecks in the page, as in recycled paper; tape on
+  the dish and on the current cooking step; hand-cut edges on the round initials.
+- **Tilt**: pictures and cooking cards lie up to half a degree crooked. **Lists are straight**, to be read easily.
+- **Corners are 10px**, and cards have a soft fall under their hard edge.
+
+**Fewer words**
+
+- **An icon replaces a word when most apps use it for the same thing**: back, close, more (⋯), heart, time,
+  people, sound, stop. The main action of a card keeps its word, with an icon: "Done".
+- **Every icon has a name for screen readers**, the word it replaced, and a tap target of 44px.
+- **What is rarely done or removes something goes behind ⋯**: edit and delete a recipe, stop cooking.
+- **The tabs are drawings without words**: a calendar, a recipe book, a basket with the number left to buy.
+- **A recipe's page** shows its time, when it was last cooked and the initials of who likes it. Its cuisine and
+  tags are no longer on it, but the filters keep them. The tools are drawn beside "Steps".
+
+**Profile**
+
+- **A round initial at the top right opens it**, on every page but cooking and the recipe form. It replaces the
+  link and the page "Household": your name, your home and who is in it, the deleted recipes, starting over.
+- **What a reset erases is said in the question that follows the tap**, not on the page. That question still says
+  how much is lost, that there is no undo, and asks for the word to be typed.
+
+Not mocked yet: the plan, the grocery list, the recipe form and the wide screen. The pull request of each
+starts with a mock.
+
+### The order of building (proposed)
+
+One pull request at a time, each with screenshots, waiting for the user's OK before the next.
+
+| #   | Pull request       | What it changes                                                                                    |
+| --- | ------------------ | -------------------------------------------------------------------------------------------------- |
+| 1   | The rules          | This section                                                                                       |
+| 2   | Faster screenshots | `scripts/shots.ts` from the branch: in parallel, or only some screens                              |
+| 3   | The drawings       | The style script, all dishes, ingredients and items; a sheet of them to look at, no screen changes |
+| 4   | Tabs and profile   | Tabs without words, the initial at the top right, the profile page                                 |
+| 5   | The recipe list    | Cards with cloth and tape, fewer words, the flecked page, shadows and corners                      |
+| 6   | A recipe           | The picture, a drawing on each ingredient, ⋯                                                       |
+| 7   | The grocery list   | A drawing on each line of the receipt (mock first)                                                 |
+| 8   | Cooking mode       | The tools drawn from above, a picture per step, buttons with icons                                 |
+| 9   | The plan           | A small picture of each dish, and in the sheets that pick one (mock first)                         |
+| 10  | The rest           | The recipe form, sheets, empty pages, the wide screen; `CLAUDE.md` and old images tidied           |
+
+To watch: every drawing is kept offline by the app, so number 3 measures what they add to the first download.
+
 ## Roadmap step D, second part: several households (started 2026-12-30)
 
 [`ROADMAP.md`](ROADMAP.md) has what the user decided.
@@ -758,6 +839,8 @@ B Receipt, C Lockfile). **The user picked B on all fronts**, with one change: th
 keeps B's clarity and takes notebook touches from A. A and C are deleted.
 
 ### Design rules
+
+The [cut paper rules](#the-rules) of 2026-12-31 add to these, and win where they disagree.
 
 - **Everything is a paper object on a grainy page.** The page is `bg-paper` with
   `.paper-grain`. Things on it are `bg-inset` cards with a hairline `border-rule-soft`,
